@@ -324,7 +324,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data10", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data11", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -332,7 +332,7 @@ const L = h => LABEL[h] || h;
 const MONTHS = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
 const MONTHS_EN = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const MONTHS_N = MONTHS_EN;
-const LONG = /^(Text|Description|Pros|Cons|Verdict|Connection|Character|Timecodes|Reviews of other movies|Plan and script|Also|Draft|Oscar chances|Original|Translation|Prompt text|Where mentioned)$/;
+const LONG = /^(Text|Connection|Character|Timecodes|Reviews of other movies|Plan and script|Also|Draft|Oscar chances|Original|Translation|Prompt text|Where mentioned)$/;
 
 const params = new URLSearchParams(location.search);
 const DEMO = params.has("demo");
@@ -901,9 +901,9 @@ async function saveSection(f, sec, text){
   catch(e){ toast(e.message, 3500); }
 }
 
-function reviewBody(x, en){
-  return `${x["Description"]||""}\n\n❤️ ${en?"PROS":"ПЛЮСЫ"}\n${x["Pros"]||""}\n\n💔 ${en?"CONS":"МИНУСЫ"}\n${x["Cons"]||""}\n\n${x["Verdict"]||""}`;
-}
+const reviewSkel = en => `\n\n❤️ ${en?"PROS":"ПЛЮСЫ"}\n\n\n💔 ${en?"CONS":"МИНУСЫ"}\n\n\n`;
+function reviewBody(x){ return String((x && x["Text"]) || "").replace(/\s+$/,""); }
+const reviewEmpty = (x, en) => { const t = reviewBody(x); return !t.trim() || t.trim() === reviewSkel(en).trim(); };
 function panelReview(P, f){
   const vers = ["Русский","Английский"];
   const cur = kubVer[f.ID] || "Русский";
@@ -913,20 +913,15 @@ function panelReview(P, f){
   P.innerHTML = `<div class="rvbar"><div class="lseg">${vers.map(x=>`<button data-v="${esc(x)}" aria-pressed="${x===cur}">${x==="Русский"?FLAG_RU+"RU":FLAG_US+"EN"}</button>`).join("")}</div>
     <button class="cbtn" id="copyRv" aria-label="Copy">${icon.copy}</button></div>
   <div class="rv">
-    <textarea class="inl" data-k="Description" placeholder="Description" rows="1">${esc(v("Description"))}</textarea>
-    <div class="lbl">❤️ ${en?"PROS":"ПЛЮСЫ"}</div>
-    <textarea class="inl" data-k="Pros" placeholder="${en?"Pros":"Плюсы"}" rows="1">${esc(v("Pros"))}</textarea>
-    <div class="lbl">💔 ${en?"CONS":"МИНУСЫ"}</div>
-    <textarea class="inl" data-k="Cons" placeholder="${en?"Cons":"Минусы"}" rows="1">${esc(v("Cons"))}</textarea>
-    <div class="lbl" style="height:4px"></div>
-    <textarea class="inl" data-k="Verdict" placeholder="${en?"Verdict":"Вывод"}" rows="1">${esc(v("Verdict"))}</textarea>
+    <textarea class="inl" data-k="Text" rows="1"></textarea>
     <div class="tagl"><span>${en?"#MovieReview":"#ОбзорФильма"}</span><input data-k="Movie hashtag" value="${esc(v("Movie hashtag"))}" placeholder="#hashtag" autocapitalize="off" autocorrect="off" spellcheck="false"><span>${en?"#ReelRussian":"#ОскарОбзор"}</span></div>
   </div>`;
+  $('textarea[data-k="Text"]', P).value = r && String(r["Text"]||"").trim() ? v("Text") : reviewSkel(en);
   P.querySelectorAll("textarea.inl").forEach(autoGrow);
   P.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { flushPending(); kubVer[f.ID] = b.dataset.v; panelReview(P, f); });
   $("#copyRv").onclick = () => {
     const x = rows("Review texts").find(y => fid(y)===String(f.ID) && y["Version"]===cur) || {};
-    copyText(`${reviewBody(x, en)}\n________________\n${tagLine(x, en)}`);
+    copyText(`${reviewBody(x)}\n________________\n${tagLine(x, en)}`);
   };
   let creating = null;
   P.querySelectorAll("[data-k]").forEach(el => {
@@ -936,7 +931,7 @@ function panelReview(P, f){
       if (row){ row[el.dataset.k] = el.value; markEdited(f.ID); queueUpdate("Review texts", row._row, row["Movie ID"], {[el.dataset.k]: el.value}, 1500); return; }
       if (creating) return;
       creating = api({action:"append", sheet:"Review texts", values:{"Movie ID":+f.ID, "Version":cur, [el.dataset.k]: el.value}})
-        .then(() => { markEdited(f.ID); saveCache(); P.querySelectorAll("[data-k]").forEach(o => { if (o!==el && o.value) { const nr = rows("Review texts").find(x => fid(x)===String(f.ID) && x["Version"]===cur); if (nr) queueUpdate("Review texts", nr._row, nr["Movie ID"], {[o.dataset.k]: o.value}); } }); })
+        .then(() => { markEdited(f.ID); saveCache(); P.querySelectorAll("[data-k]").forEach(o => { if (o.value) { const nr = rows("Review texts").find(x => fid(x)===String(f.ID) && x["Version"]===cur); if (nr) queueUpdate("Review texts", nr._row, nr["Movie ID"], {[o.dataset.k]: o.value}); } }); })
         .catch(e => toast(e.message,3500)).finally(() => { creating = null; });
     });
     el.addEventListener("blur", () => flushPending());
@@ -1036,8 +1031,8 @@ function viewPrompts(){
     const t = String(p["Prompt text"]||""), f = filmById($("#pf").value); if (!f) return t;
     if (REVIEW_IN.test(String(p["Title"]||"").trim())){
       const x = rows("Review texts").find(y => fid(y)===String(f.ID) && y["Version"]==="Русский");
-      if (!x || ![x["Description"],x["Pros"],x["Cons"],x["Verdict"]].some(v => String(v||"").trim())) return null;
-      return t.replace(/Provided Input/g, () => reviewBody(x, false));
+      if (!x || reviewEmpty(x, false)) return null;
+      return t.replace(/Provided Input/g, () => reviewBody(x));
     }
     const name = (f["Original title"]||f["Title"]) + (f["Year"]?` (${f["Year"]})`:""); return t.replace(/Provided Input/g, name);
   };
