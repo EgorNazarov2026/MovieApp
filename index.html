@@ -240,7 +240,7 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px;padding:0 2px
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data2", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data3", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -302,8 +302,10 @@ function posterHTML(f){
   const h = hue(f["Title"]||f.ID);
   return `<div class="poster" style="background:linear-gradient(160deg,hsl(${h} 45% 34%),hsl(${(h+40)%360} 55% 16%))"><div class="ph">${esc(f["Title"]||"")}</div>${sc}</div>`;
 }
-function stagesOf(id){ return rows("Stages").filter(r => fid(r)===String(id)); }
-function progress(id){ const s=stagesOf(id); if(!s.length) return null; return s.filter(r=>truthy(r["Done"])).length / s.length; }
+const stageRow = id => rows("Stages").find(r => fid(r)===String(id));
+const stageNames = () => headers("Stages").filter(h => h !== "Movie ID");
+function stagesOf(id){ const r = stageRow(id); return r ? stageNames().map(n => ({name:n, done:truthy(r[n])})) : []; }
+function progress(id){ const s=stagesOf(id); if(!s.length) return null; return s.filter(x=>x.done).length / s.length; }
 
 /* ============ данные ============ */
 async function load(force){
@@ -356,7 +358,7 @@ function demoApi(p){
   if (p.action==="append"){ sh.rows.push(Object.assign({}, p.values)); reindex(sh); }
   if (p.action==="delete"){ sh.rows = sh.rows.filter(x=>x._row!==p.row); reindex(sh); }
   if (p.action==="newFilm"){ const id = Math.max(0,...rows("Movies").map(f=>+f.ID||0))+1; DATA["Movies"].rows.push(Object.assign({},p.values,{ID:id}));
-    rows("Stage list").forEach(s=>DATA["Stages"].rows.push({"Movie ID":id,"Stage":s["Stage"],"Done":false,"Note":"","Date":""}));
+    const sr = {"Movie ID":id}; stageNames().forEach(n=>sr[n]=false); DATA["Stages"].rows.push(sr);
     Object.values(DATA).forEach(reindex); return {ok:true,id}; }
   if (p.action==="deleteFilm"){ Object.entries(DATA).forEach(([n,s])=>{ s.rows=s.rows.filter(r=> n==="Movies"? String(r.ID)!==String(p.id) : fid(r)!==String(p.id)); reindex(s); }); }
   if (p.action==="upload"){ return {ok:true,url:"data:"+p.mime+";base64,"+p.data}; }
@@ -425,7 +427,7 @@ function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger})
     const id = "f_"+Math.random().toString(36).slice(2);
     if (h === "Done") return `<label class="f row" style="gap:10px"><input type="checkbox" data-h="${esc(h)}" ${truthy(v)?"checked":""} style="width:22px;height:22px"> <span style="margin:0;font-size:16px;color:var(--ink)">Done</span></label>`;
     if (h === "Date") return `<label class="f"><span>${esc(L(h))}</span><input type="date" data-h="${esc(h)}" value="${esc(toISO(v))}"></label>`;
-    const isImg = (h === "Poster") || (sheet==="Materials" && h==="Link");
+    const isImg = (h === "Poster");
     const long = LONG.test(h) && !/Hashtags/.test(h) ? true : (String(v).length > 80);
     const input = long
       ? `<textarea data-h="${esc(h)}" id="${id}" rows="${Math.min(18, Math.max(4, String(v).split("\n").length+1))}">${esc(v)}</textarea>`
@@ -498,7 +500,8 @@ async function shrink(file){
 function toISO(v){
   if (!v) return "";
   if (/^\d{4}-\d{2}-\d{2}/.test(v)) return String(v).slice(0,10);
-  const m = String(v).match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/); if (m) return `${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;
+  let m = String(v).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (m) return `${m[3]}-${m[1].padStart(2,"0")}-${m[2].padStart(2,"0")}`;
+  m = String(v).match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/); if (m) return `${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;
   return "";
 }
 function parseRuDate(s){
@@ -527,7 +530,6 @@ function route(){
   if (!DATA && !h.startsWith("#/settings")) return viewWelcome();
   const p = h.slice(2).split("/").map(decodeURIComponent);
   if (p[0]==="film" && p[1]) return viewFilm(p[1], p[2]);
-  if (p[0]==="person" && p[1]) return viewPerson(p[1]);
   if (p[0]==="search") return viewSearch(p[1]||"");
   if (p[0]==="calendar") return viewCalendar(p[1]);
   if (p[0]==="prompts") return viewPrompts();
@@ -544,11 +546,10 @@ function viewWelcome(){
 }
 
 /* ============ экран: библиотека ============ */
-const CHECKS = [["Research",["Справка о фильме"]],["English text",["Английский текст кубик"]],["Posted on channels",["Разместил кубики"]]];
+const CHECKS = ["Research","English text","Reviews posted"];
 function marks(id){
-  const st = stagesOf(id);
-  const ok = names => names.every(n => { const r = st.find(x => x["Stage"]===n); return r && truthy(r["Done"]); });
-  return `<div class="marks">${CHECKS.map(([t,n]) => `<i class="mk ${ok(n)?"on":""}" title="${t}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg></i>`).join("")}</div>`;
+  const r = stageRow(id) || {};
+  return `<div class="marks">${CHECKS.map(t => `<i class="mk ${truthy(r[t])?"on":""}" title="${t}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg></i>`).join("")}</div>`;
 }
 function viewLibrary(){
   setTop("Movies", false);
@@ -586,14 +587,12 @@ function viewFilm(id, tab){
   const f = filmById(id);
   if (!f){ setTop("Movie", true); $("#view").innerHTML = `<div class="empty">Movie not found</div>`; return; }
   setTop(f["Title"], true);
-  const people = rows("People").filter(r=>fid(r)===String(id));
-  const crew = role => people.filter(p=>new RegExp(role,"i").test(p["Role"])).map(p=>`<a href="#/person/${encodeURIComponent(p["Name"])}">${esc(p["Name"])}</a>`).join(", ");
   const spr = rows("Research").filter(r=>fid(r)===String(id));
   const types = SPRAVKI_ORDER.filter(t => spr.some(r=>r["Section"]===t)).concat([...new Set(spr.map(r=>r["Section"]))].filter(t=>!SPRAVKI_ORDER.includes(t)));
   const tabs = [["kub","Review"]].concat(types.map(t=>["s:"+t, SPRAVKA_TAB[t]||t]));
-  if (!types.includes("Связи") && rows("Connections").some(r=>fid(r)===String(id))) tabs.push(["s:Связи","Connections"]);
-  tabs.push(["people","People"],["lb","Letterboxd"],["stages","Stages"],["video","Video"],["mat","Materials"],["src","Sources"]);
-  const cur = tab || filmTab[id] || "kub";
+  tabs.push(["lb","Letterboxd"],["stages","Stages"]);
+  let cur = tab || filmTab[id] || "kub";
+  if (!tabs.some(t=>t[0]===cur)) cur = "kub";
   filmTab[id] = cur;
   const pr = progress(id);
   const fact = (k, v) => v ? `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>` : "";
@@ -601,10 +600,10 @@ function viewFilm(id, tab){
   $("#view").innerHTML = `
   <div class="hero">${posterHTML(f)}
     <div><h1>${esc(f["Title"])}</h1><p class="orig">${esc(f["Original title"]||"")}</p>
-    <div class="badges">${badge(f["My score"]!==""&&f["My score"]!=null?f["My score"]+"/10":"","my score","me")}${badge(f["Rotten Tomatoes"],"Rotten Tomatoes")}${badge(f["Metacritic"],"Metacritic")}${pr!==null?badge(Math.round(pr*100)+"%","stages done"):""}</div>
+    <div class="badges">${badge(f["Rotten Tomatoes"],"Rotten Tomatoes")}${badge(f["Metacritic"],"Metacritic")}${pr!==null?badge(Math.round(pr*100)+"%","stages done"):""}</div>
     <div class="row">${isURL(f.IMDb)?`<a class="btn small" href="${esc(f.IMDb)}" target="_blank" rel="noopener">${icon.ext} IMDb</a>`:""}${isURL(f.Letterboxd)?`<a class="btn small" href="${esc(f.Letterboxd)}" target="_blank" rel="noopener">${icon.ext} Letterboxd</a>`:`<a class="btn small" href="https://letterboxd.com/search/${encodeURIComponent(f["Original title"]||f["Title"])}/" target="_blank" rel="noopener">${icon.ext} Find on Letterboxd</a>`}
       <button class="btn small" id="editFilm">${icon.edit} Edit</button></div></div></div>
-  <dl class="facts">${fact("Director", crew("Режисс"))}${fact("Writer", crew("Сценари"))}${fact("Composer", crew("Композит"))}${fact("US release", esc(f["US release"]))}${fact("Russia release", esc(f["Russia release"]))}${fact("Runtime", esc(f["Runtime"]))}${fact("Distributor", esc(f["Distributor"]))}${fact("Budget", esc(f["Budget"]))}${fact("Box office", esc(f["Box office"]))}${fact("Oscar chances", esc(f["Oscar chances"]))}</dl>
+  ${f["US release"]?`<dl class="facts">${fact("US release", esc(f["US release"]))}</dl>`:""}
   <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-t="${esc(k)}" aria-selected="${k===cur}">${esc(l)}</button>`).join("")}</div>
   <section class="panel" id="panel"></section>`;
   $(".tabs").onclick = e => { const b = e.target.closest("button"); if(!b) return; filmTab[id]=b.dataset.t; history.replaceState(null,"","#/film/"+encodeURIComponent(id)+"/"+encodeURIComponent(b.dataset.t)); viewFilm(id, b.dataset.t); };
@@ -620,16 +619,17 @@ function viewFilm(id, tab){
   const P = $("#panel");
   if (cur==="kub") return panelKub(P, f);
   if (cur.startsWith("s:")) return panelSpravka(P, f, cur.slice(2));
-  if (cur==="people") return panelPeople(P, f);
   if (cur==="lb") return panelLB(P, f);
   if (cur==="stages") return panelStages(P, f);
-  if (cur==="video") return panelVideo(P, f);
-  if (cur==="mat") return panelMat(P, f);
-  if (cur==="src") return panelSrc(P, f);
 }
 function addBtn(label, fn){ return Object.assign(document.createElement("button"),{className:"btn small",innerHTML:icon.plus+" "+esc(label),onclick:fn}); }
 
 const kubVer = {};
+function tagLine(r, en){
+  let m = String(r["Movie hashtag"]||"").trim().replace(/\s+/g,"");
+  if (m && !m.startsWith("#")) m = "#"+m;
+  return [en ? "#MovieReview" : "#ОбзорФильма", m, en ? "#ReelRussian" : "#ОскарОбзор"].filter(Boolean).join(" ");
+}
 function panelKub(P, f){
   const all = rows("Review texts").filter(r=>fid(r)===String(f.ID));
   const vers = all.map(r=>r["Version"]);
@@ -642,12 +642,12 @@ function panelKub(P, f){
     <div class="lbl">❤️ ${en?"PROS":"ПЛЮСЫ"}</div><p>${inline(esc(r["Pros"])).replace(/\n/g,"<br>")}</p>
     <div class="lbl">💔 ${en?"CONS":"МИНУСЫ"}</div><p>${inline(esc(r["Cons"])).replace(/\n/g,"<br>")}</p>
     <p>${inline(esc(r["Verdict"])).replace(/\n/g,"<br>")}</p>
-    <div class="tags">${String(r["Hashtags"]||"").split(/\s+/).filter(Boolean).map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div></div>`
+    <div class="tags">${tagLine(r, en).split(" ").map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div></div>`
   : `<div class="empty">No review text yet</div>`}`;
   P.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { kubVer[f.ID]=b.dataset.v; panelKub(P,f); });
   const B = $("#kubBtns");
   if (r){
-    const full = `${r["Description"]}\n\n❤️ ${en?"PROS":"ПЛЮСЫ"}\n${r["Pros"]}\n\n💔 ${en?"CONS":"МИНУСЫ"}\n${r["Cons"]}\n\n${r["Verdict"]}\n________________\n${r["Hashtags"]}`;
+    const full = `${r["Description"]}\n\n❤️ ${en?"PROS":"ПЛЮСЫ"}\n${r["Pros"]}\n\n💔 ${en?"CONS":"МИНУСЫ"}\n${r["Cons"]}\n\n${r["Verdict"]}\n________________\n${tagLine(r, en)}`;
     B.append(Object.assign(document.createElement("button"),{className:"btn small",innerHTML:icon.copy+" Copy",onclick:()=>copyText(full)}));
     B.append(Object.assign(document.createElement("button"),{className:"btn small",innerHTML:icon.edit+" Edit",onclick:()=>sheetForm({title:"Review text · "+L(cur), sheet:"Review texts", row:r, hide:["Movie ID"], onDone:rerender})}));
   }
@@ -660,132 +660,65 @@ function panelSpravka(P, f, type){
   const vers = [...new Set(all.map(r=>String(r["Version"]||"")))];
   let cur = sprVer[f.ID+type] !== undefined && vers.includes(sprVer[f.ID+type]) ? sprVer[f.ID+type] : vers[vers.length-1];
   const secs = all.filter(r=>String(r["Version"]||"")===cur).sort((a,b)=>(+a["Order"]||0)-(+b["Order"]||0));
-  let links = "";
-  if (type==="Связи"){
-    const L = rows("Connections").filter(r=>fid(r)===String(f.ID));
-    if (L.length) links = `<h2>Related movies</h2><div class="list">${L.map((l,i)=>{
-      const inApp = l["ID in app"] ? filmById(l["ID in app"]) : null;
-      return `<div class="item"><div class="main"><b>${inApp?`<a href="#/film/${encodeURIComponent(inApp.ID)}">${esc(l["Movie"])}</a>`:esc(l["Movie"])}${l["Year"]?` <span class="muted">(${esc(l["Year"])})</span>`:""}</b><div class="sub">${esc(l["Connection"])}</div></div><button class="iconbtn" data-link="${i}" aria-label="Edit">${icon.edit}</button></div>`;}).join("")}</div>`;
-  }
+  const links = "";
   P.innerHTML = `<div class="row" style="justify-content:space-between">${vers.length>1?`<div class="seg">${vers.map(v=>`<button data-v="${esc(v)}" aria-pressed="${v===cur}">${esc(v||"main")}</button>`).join("")}</div>`:"<span></span>"}<div class="row" id="sBtns"></div></div>
   ${links}
   ${secs.map((s,i)=>`<div class="sec"><h2>${inline(esc(s["Heading"]))}</h2><button class="iconbtn edit" data-i="${i}" aria-label="Edit section">${icon.edit}</button><div class="text">${renderText(s["Text"])}</div></div>`).join("") || (links?"":`<div class="empty">Empty</div>`)}`;
   P.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { sprVer[f.ID+type]=b.dataset.v; panelSpravka(P,f,type); });
   P.querySelectorAll("[data-i]").forEach(b => b.onclick = () => sheetForm({title:"Research section", sheet:"Research", row:secs[+b.dataset.i], hide:["Movie ID"], onDone:rerender}));
-  if (type==="Связи"){ const L = rows("Connections").filter(r=>fid(r)===String(f.ID));
-    P.querySelectorAll("[data-link]").forEach(b => b.onclick = () => sheetForm({title:"Connection", sheet:"Connections", row:L[+b.dataset.link], hide:["Movie ID"], onDone:rerender}));
-    $("#sBtns").append(addBtn("Connection", ()=>sheetForm({title:"New connection", sheet:"Connections", preset:{"Movie ID":+f.ID}, hide:["Movie ID"], onDone:rerender})));
-  }
   const nextOrder = (Math.max(0,...secs.map(s=>+s["Order"]||0))+1);
   $("#sBtns").append(addBtn("Section", ()=>sheetForm({title:"New section", sheet:"Research", preset:{"Movie ID":+f.ID,"Section":type,"Version":cur,"Order":nextOrder}, hide:["Movie ID"], onDone:rerender})));
-}
-
-function panelPeople(P, f){
-  const ppl = rows("People").filter(r=>fid(r)===String(f.ID));
-  const actors = ppl.filter(p=>/Актёр|Актер|Актриса/i.test(p["Role"]));
-  const crew = ppl.filter(p=>!actors.includes(p));
-  const card = p => { const others = rows("People").filter(x=>x["Name"]===p["Name"] && fid(x)!==String(f.ID)).length;
-    return `<div class="item person" data-n="${esc(p["Name"])}"><div class="main"><b>${esc(p["Name"])}</b><div class="sub">${esc(p["Role"])}${p["Character"]?" · "+esc(p["Character"]):""}${others?` · ${others} more ${others===1?"movie":"movies"}`:""}</div><div class="sub">${esc(p["Name (English)"]||"")}</div></div><button class="iconbtn" data-e="${ppl.indexOf(p)}" aria-label="Edit">${icon.edit}</button></div>`; };
-  P.innerHTML = `<div class="row" style="justify-content:flex-end" id="pBtns"></div>${crew.length?`<h2>Crew</h2><div class="ppl">${crew.map(card).join("")}</div>`:""}${actors.length?`<h2>Cast</h2><div class="ppl">${actors.map(card).join("")}</div>`:""}${ppl.length?"":`<div class="empty">Empty</div>`}`;
-  P.querySelectorAll(".person").forEach(el => el.onclick = e => { if (e.target.closest("[data-e]")) return; location.hash = "#/person/"+encodeURIComponent(el.dataset.n); });
-  P.querySelectorAll("[data-e]").forEach(b => b.onclick = () => sheetForm({title:"Person", sheet:"People", row:ppl[+b.dataset.e], hide:["Movie ID"], onDone:rerender}));
-  $("#pBtns").append(addBtn("Person", ()=>sheetForm({title:"New person", sheet:"People", preset:{"Movie ID":+f.ID}, hide:["Movie ID"], onDone:rerender})));
 }
 
 const lbState = {};
 function panelLB(P, f){
   const all = rows("Letterboxd quotes").filter(r=>fid(r)===String(f.ID));
-  const st = lbState[f.ID] || (lbState[f.ID] = {q:"", tag:""});
-  const tagsAll = [...new Set(all.flatMap(r=>String(r["Tags"]||"").split(/[,;]\s*/).filter(Boolean)))];
-  P.innerHTML = `<div class="lib-tools"><input class="q" type="search" placeholder="Search quote, translation or author" value="${esc(st.q)}"><div id="lbBtns" class="row"></div></div>
-    ${tagsAll.length?`<div class="chips"><button class="chip" data-tag="" aria-pressed="${!st.tag}">All</button>${tagsAll.map(t=>`<button class="chip" data-tag="${esc(t)}" aria-pressed="${st.tag===t}">${esc(t)}</button>`).join("")}</div>`:""}
+  const st = lbState[f.ID] || (lbState[f.ID] = {q:""});
+  P.innerHTML = `<div class="lib-tools"><input class="q" type="search" placeholder="Search quote or translation" value="${esc(st.q)}"><div id="lbBtns" class="row"></div></div>
     <div id="lbList"></div>`;
   const draw = () => {
     const q = norm(st.q);
-    const list = all.filter(r => (!st.tag || String(r["Tags"]).includes(st.tag)) && (!q || norm(r["Original"]+" "+r["Translation"]+" "+r["Author"]).includes(q)));
+    const list = all.filter(r => !q || norm(r["Original"]+" "+r["Translation"]).includes(q));
     $("#lbList").innerHTML = list.length ? list.map(r=>`<blockquote><p class="orig">“${esc(r["Original"])}”</p><p class="tr">${esc(r["Translation"])}</p>
-      <p class="small muted" style="margin:6px 0 0">${esc(r["Author"]||"")} ${esc(r["Stars"]||"")} ${isURL(r["Link"])?`<a href="${esc(r["Link"])}" target="_blank" rel="noopener">review</a>`:""} <button class="btn small" data-e="${all.indexOf(r)}" style="margin-left:6px">${icon.edit}</button></p></blockquote>`).join("")
+      <p class="small muted" style="margin:6px 0 0">${isURL(r["Link"])?`<a href="${esc(r["Link"])}" target="_blank" rel="noopener">review</a>`:""} <button class="btn small" data-e="${all.indexOf(r)}" style="margin-left:6px">${icon.edit}</button></p></blockquote>`).join("")
       : `<div class="empty">${all.length?"Nothing found":"No quotes yet. There is a prompt for them in Prompts."}</div>`;
     P.querySelectorAll("[data-e]").forEach(b => b.onclick = () => sheetForm({title:"Letterboxd quote", sheet:"Letterboxd quotes", row:all[+b.dataset.e], hide:["Movie ID"], onDone:rerender}));
   };
   draw();
   $(".q",P).oninput = e => { st.q = e.target.value; draw(); };
-  P.querySelectorAll("[data-tag]").forEach(b => b.onclick = () => { st.tag = b.dataset.tag; panelLB(P,f); });
   $("#lbBtns").append(addBtn("Quote", ()=>sheetForm({title:"New quote", sheet:"Letterboxd quotes", preset:{"Movie ID":+f.ID}, hide:["Movie ID"], onDone:rerender})));
 }
 
 function panelStages(P, f){
+  const r = stageRow(f.ID);
+  if (!r){ P.innerHTML = `<div class="empty">No stage row for this movie in the Stages tab</div>`; return; }
   const st = stagesOf(f.ID);
-  const done = st.filter(r=>truthy(r["Done"])).length;
-  P.innerHTML = `<div class="row" style="justify-content:space-between"><p class="muted" style="margin:0">${done} of ${st.length} done</p><div id="stBtns"></div></div>
+  const done = st.filter(x=>x.done).length;
+  P.innerHTML = `<p class="muted" style="margin:0">${done} of ${st.length} done</p>
   <div class="prog" style="height:6px;margin:8px 0 14px"><i style="width:${st.length?Math.round(done/st.length*100):0}%"></i></div>
-  <div class="list">${st.map((r,i)=>`<div class="item stage ${truthy(r["Done"])?"done":""}" data-i="${i}"><span class="ck">${truthy(r["Done"])?icon.check:""}</span><div class="main"><b>${esc(r["Stage"])} ${esc(r["Note"]||"")}</b>${r["Date"]?`<div class="sub">${esc(fmtDate(r["Date"]))}</div>`:""}</div><button class="iconbtn" data-e="${i}" aria-label="Edit">${icon.edit}</button></div>`).join("")}</div>`;
-  P.querySelectorAll(".stage").forEach(el => el.onclick = async e => {
-    if (e.target.closest("[data-e]")) return;
-    const r = st[+el.dataset.i]; const nv = !truthy(r["Done"]);
-    const values = {"Done": nv}; if (nv && !r["Date"]) values["Date"] = new Date().toISOString().slice(0,10);
+  <div class="list">${st.map((x,i)=>`<div class="item stage ${x.done?"done":""}" data-i="${i}"><span class="ck">${x.done?icon.check:""}</span><div class="main"><b>${esc(x.name)}</b></div></div>`).join("")}</div>`;
+  P.querySelectorAll(".stage").forEach(el => el.onclick = async () => {
+    const x = st[+el.dataset.i]; const values = {[x.name]: !x.done};
     Object.assign(r, values); panelStages(P, f);
     try{ await api({action:"update", sheet:"Stages", row:r._row, expect:r["Movie ID"], values}); panelStages(P, filmById(f.ID)||f); }
     catch(err){ toast(err.message,3500); await load(true).catch(()=>{}); rerender(); }
   });
-  P.querySelectorAll("[data-e]").forEach(b => b.onclick = () => sheetForm({title:"Stage", sheet:"Stages", row:st[+b.dataset.e], hide:["Movie ID"], onDone:rerender}));
-  $("#stBtns").append(addBtn("Stage", ()=>sheetForm({title:"New stage", sheet:"Stages", preset:{"Movie ID":+f.ID,"Done":false}, hide:["Movie ID"], onDone:rerender})));
 }
 function fmtDate(v){ const d = toISO(v); if(!d) return v; const [y,m,dd] = d.split("-"); return `${MONTHS_EN[+m-1]} ${+dd}, ${y}`; }
 
-function panelVideo(P, f){
-  const r = rows("Video").find(x=>fid(x)===String(f.ID));
-  const tags = (rows("Templates").find(t=>t["Title"]==="Теги ролика")||{})["Text"]||"";
-  const fields = ["Video title","Timecodes","Reviews of other movies","Hashtags","Plan and script","Also","Video link","Promotion","Draft"];
-  P.innerHTML = `<div class="row" style="justify-content:flex-end" id="vBtns"></div>
-  ${r ? fields.map(k => r[k] ? `<div class="box"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(L(k))}</h3><button class="btn small" data-c="${esc(k)}">${icon.copy}</button></div><div class="text" style="margin-top:8px">${isURL(r[k])?`<a href="${esc(r[k])}" target="_blank" rel="noopener">${esc(r[k])}</a>`:renderText(r[k])}</div></div>` : "").join("") : ""}
-  ${r && fields.some(k=>!r[k]) ? `<p class="muted small">Empty fields: ${fields.filter(k=>!r[k]).map(k=>esc(L(k))).join(", ")}. Fill them in with Edit.</p>`:""}
-  ${tags?`<div class="box"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Tags</h3><button class="btn small" id="cTags">${icon.copy}</button></div><div class="text small" style="margin-top:8px">${renderText(tags)}</div></div>`:""}`;
-  P.querySelectorAll("[data-c]").forEach(b => b.onclick = () => copyText(String(r[b.dataset.c])));
-  const ct = $("#cTags"); if (ct) ct.onclick = () => copyText(tags);
-  $("#vBtns").append(r ? Object.assign(document.createElement("button"),{className:"btn small",innerHTML:icon.edit+" Edit",onclick:()=>sheetForm({title:"Video", sheet:"Video", row:r, hide:["Movie ID"], onDone:rerender})})
-    : addBtn("Fill in", ()=>sheetForm({title:"Video", sheet:"Video", preset:{"Movie ID":+f.ID,"Video title":f["Title"]+" -","Hashtags":"#ОбзорФильма #"+String(f["Title"]).replace(/[^A-Za-zА-Яа-яЁё0-9]/g,"")+" #ОскарОбзор"}, hide:["Movie ID"], onDone:rerender})));
-}
-
-function panelMat(P, f){
-  const all = rows("Materials").filter(r=>fid(r)===String(f.ID));
-  P.innerHTML = `<div class="row" style="justify-content:flex-end" id="mBtns"></div>
-  <div class="list">${all.map((r,i)=>{ const u=r["Link"]; const img = isURL(u) && (/thumbnail\?id=|\.(jpe?g|png|webp|gif)(\?|$)/i.test(u) || /^data:image/.test(u));
-    return `<div class="item">${img?`<img src="${esc(u)}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px">`:""}<div class="main"><b>${esc(r["Title"]||r["Type"]||"Material")}</b><div class="sub">${esc(r["Type"]||"")}</div>${isURL(u)?`<a class="small" href="${esc(u)}" target="_blank" rel="noopener" style="word-break:break-all">${esc(u.length>70?u.slice(0,70)+"…":u)}</a>`:""}</div><button class="iconbtn" data-e="${i}" aria-label="Edit">${icon.edit}</button></div>`;}).join("") || `<div class="empty">No materials yet</div>`}</div>`;
-  P.querySelectorAll("[data-e]").forEach(b => b.onclick = () => sheetForm({title:"Material", sheet:"Materials", row:all[+b.dataset.e], hide:["Movie ID"], onDone:rerender}));
-  $("#mBtns").append(addBtn("Material", ()=>sheetForm({title:"New material", sheet:"Materials", preset:{"Movie ID":+f.ID}, hide:["Movie ID"], onDone:rerender})));
-}
-
-function panelSrc(P, f){
-  const all = rows("Sources").filter(r=>fid(r)===String(f.ID));
-  P.innerHTML = `<div class="row" style="justify-content:flex-end" id="srcBtns"></div>
-  <div class="list">${all.map((r,i)=>`<div class="item"><div class="main"><b>${isURL(r["Link"])?`<a href="${esc(r["Link"])}" target="_blank" rel="noopener">${esc(r["Outlet"])}</a>`:esc(r["Outlet"])}</b><div class="sub">${esc(r["Where mentioned"]||"")}</div></div><button class="iconbtn" data-e="${i}" aria-label="Edit">${icon.edit}</button></div>`).join("") || `<div class="empty">Empty</div>`}</div>`;
-  P.querySelectorAll("[data-e]").forEach(b => b.onclick = () => sheetForm({title:"Source", sheet:"Sources", row:all[+b.dataset.e], hide:["Movie ID"], onDone:rerender}));
-  $("#srcBtns").append(addBtn("Source", ()=>sheetForm({title:"New source", sheet:"Sources", preset:{"Movie ID":+f.ID}, hide:["Movie ID"], onDone:rerender})));
-}
-
-/* ============ экран: человек ============ */
-function viewPerson(name){
-  setTop(name, true);
-  const rs = rows("People").filter(r=>r["Name"]===name);
-  $("#view").innerHTML = `<h1 style="margin-top:20px">${esc(name)}</h1><p class="muted">${esc(rs[0]?.["Name (English)"]||"")}</p>
-  <div class="grid">${rs.map(r=>{ const f = filmById(fid(r)); if(!f) return ""; return `<a class="card" href="#/film/${encodeURIComponent(f.ID)}/people">${posterHTML(f)}<div class="t">${esc(f["Title"])}</div><div class="o">${esc(r["Role"])}${r["Character"]?" · "+esc(r["Character"]):""}</div></a>`; }).join("")}</div>`;
-}
-
-/* ============ экран: поиск ============ */
-const SHEET_EN = {"Movies":"Movie","People":"People","Stages":"Stages","Review texts":"Review","Video":"Video","Research":"Research","Connections":"Connections","Letterboxd quotes":"Letterboxd","Materials":"Materials","Sources":"Sources","Prompts":"Prompts"};
-const SHEET_TAB = {"Review texts":"kub","People":"people","Letterboxd quotes":"lb","Stages":"stages","Video":"video","Materials":"mat","Sources":"src","Connections":"s:Связи"};
+const SHEET_EN = {"Movies":"Movie","Review texts":"Review","Research":"Research","Letterboxd quotes":"Letterboxd","Prompts":"Prompts"};
+const SHEET_TAB = {"Review texts":"kub","Letterboxd quotes":"lb"};
 function viewSearch(q0){
   setTop("Search", false);
   $("#view").innerHTML = `<div class="lib-tools"><input class="q" type="search" placeholder="Word or phrase across all movies" value="${esc(q0)}" autofocus></div><div id="res"></div>`;
   const run = q => {
     const nq = norm(q.trim());
     history.replaceState(null,"","#/search/"+encodeURIComponent(q));
-    if (nq.length < 2){ $("#res").innerHTML = `<p class="muted">Searches titles, people, review texts, research, quotes, connections, stages and materials.</p>`; return; }
+    if (nq.length < 2){ $("#res").innerHTML = `<p class="muted">Searches titles, review texts, research, quotes and prompts.</p>`; return; }
     const words = nq.split(/\s+/);
     const hits = [];
     Object.entries(DATA).forEach(([sheet, s]) => {
-      if (["Templates","Stage list"].includes(sheet)) return;
+      if (["Templates","Stages"].includes(sheet)) return;
       s.rows.forEach(r => {
         const text = s.headers.map(h=>r[h]).filter(v=>v!==""&&v!=null).join(" · ");
         const nt = norm(text);
@@ -815,10 +748,8 @@ function viewCalendar(ym){
   const now = new Date();
   let [y,m] = (ym||`${now.getFullYear()}-${now.getMonth()+1}`).split("-").map(Number);
   const events = [];
-  rows("Stages").forEach(r => { const d = toISO(r["Date"]); if (!d) return; const f = filmById(fid(r)); events.push({d, title:f?f["Title"]:"", kind:r["Stage"], ok:truthy(r["Done"]), href:"#/film/"+encodeURIComponent(fid(r))+"/stages"}); });
   rows("Movies").forEach(f => {
-    parseRuDate(f["US release"]).forEach((d,i)=>events.push({d, title:f["Title"], kind:i===0?"US release":"US release (another date)", rel:true, href:"#/film/"+encodeURIComponent(f.ID)}));
-    parseRuDate(f["Russia release"]).forEach(d=>events.push({d, title:f["Title"], kind:"Russia release", rel:true, href:"#/film/"+encodeURIComponent(f.ID)}));
+    const d = toISO(f["US release"]); if (d) events.push({d, title:f["Title"], kind:"US release", rel:true, href:"#/film/"+encodeURIComponent(f.ID)});
   });
   const key = `${y}-${String(m).padStart(2,"0")}`;
   const mon = events.filter(e=>e.d.startsWith(key)).sort((a,b)=>a.d.localeCompare(b.d));
@@ -826,8 +757,8 @@ function viewCalendar(ym){
   const prev = m===1?`${y-1}-12`:`${y}-${m-1}`, next = m===12?`${y+1}-1`:`${y}-${m+1}`;
   const wd = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
   $("#view").innerHTML = `<div class="cal-head"><a class="iconbtn" href="#/calendar/${prev}" aria-label="Previous month"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></a><h2>${MONTHS_N[m-1]} ${y}</h2><a class="iconbtn" href="#/calendar/${next}" aria-label="Next month"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></a></div>
-  ${Object.keys(days).length ? Object.entries(days).map(([d,es])=>{ const dt=new Date(d+"T12:00:00"); return `<div class="day"><div class="d">${dt.getDate()}<small>${wd[dt.getDay()]}</small></div><div>${es.map(e=>`<a class="ev ${e.rel?"rel":e.ok?"ok":""}" href="${e.href}"><b>${esc(e.title)}</b><div class="k">${esc(e.kind)}${e.rel?"":e.ok?" · done":" · planned"}</div></a>`).join("")}</div></div>`; }).join("")
-    : `<div class="empty">Nothing this month.<br><span class="small">Stage dates and release dates show up here.</span></div>`}`;
+  ${Object.keys(days).length ? Object.entries(days).map(([d,es])=>{ const dt=new Date(d+"T12:00:00"); return `<div class="day"><div class="d">${dt.getDate()}<small>${wd[dt.getDay()]}</small></div><div>${es.map(e=>`<a class="ev ${e.rel?"rel":e.ok?"ok":""}" href="${e.href}"><b>${esc(e.title)}</b><div class="k">${esc(e.kind)}</div></a>`).join("")}</div></div>`; }).join("")
+    : `<div class="empty">Nothing this month.<br><span class="small">US release dates show up here.</span></div>`}`;
 }
 
 /* ============ экран: промпты ============ */
@@ -857,7 +788,7 @@ function viewSettings(){
   <details style="margin:0 0 14px"><summary class="small muted" style="cursor:pointer">Access key (if set in the script)</summary><input type="text" id="key" style="margin-top:8px" value="${esc(localStorage.getItem(LS_KEY)||"")}"></details>
   <div class="row"><button class="btn primary" id="save">Save and load</button><a class="btn" href="https://docs.google.com/spreadsheets/d/1ELYG3fuqWpCj4JXUfbvIJr36I8pDKpp8n0P6xPvA0q8/edit" target="_blank" rel="noopener">${icon.ext} Open table</a></div>
   <p class="muted small" style="margin-top:14px">${DEMO?"Demo mode: changes are not saved.":t?"Data loaded: "+new Date(t).toLocaleString("en-US"):""}</p>
-  <p class="muted small">Movies: ${rows("Movies").length} · research sections: ${rows("Research").length} · people: ${rows("People").length}</p></div>`;
+  <p class="muted small">Movies: ${rows("Movies").length} · research sections: ${rows("Research").length}</p></div>`;
   $("#save").onclick = async () => {
     API = $("#api").value.trim(); localStorage.setItem(LS_API, API);
     const k = $("#key").value.trim(); if (k) localStorage.setItem(LS_KEY, k); else localStorage.removeItem(LS_KEY);

@@ -124,19 +124,11 @@ function newFilm_(values) {
   values['ID'] = id;
   sh.appendRow(hs.map(function (h) { return values[h] !== undefined ? values[h] : ''; }));
 
-  // этапы из «Список этапов»
-  var list = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Stage list');
+  // одна строка этапов на фильм, все галочки сняты
   var st = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Stages');
-  if (list && st && list.getLastRow() > 1) {
-    var stages = list.getRange(2, 1, list.getLastRow() - 1, 2).getValues()
-      .filter(function (r) { return r[1] !== ''; })
-      .sort(function (a, b) { return Number(a[0]) - Number(b[0]); });
+  if (st) {
     var sh2 = headers_(st);
-    var rows = stages.map(function (r) {
-      var v = {}; v[FILM_KEY] = id; v['Stage'] = r[1]; v['Done'] = false;
-      return sh2.map(function (h) { return v[h] !== undefined ? v[h] : ''; });
-    });
-    if (rows.length) st.getRange(st.getLastRow() + 1, 1, rows.length, sh2.length).setValues(rows);
+    st.appendRow(sh2.map(function (h) { return h === FILM_KEY ? id : false; }));
   }
   return id;
 }
