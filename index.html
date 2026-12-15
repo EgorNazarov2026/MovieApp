@@ -324,7 +324,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data11", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data12", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -734,7 +734,20 @@ const CK = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="
 const FLAG_RU = '<svg width="20" height="14" viewBox="0 0 22 15"><rect width="22" height="5" fill="#fff"/><rect y="5" width="22" height="5" fill="#1c57a5"/><rect y="10" width="22" height="5" fill="#d52b1e"/></svg>';
 const FLAG_US = '<svg width="20" height="14" viewBox="0 0 26 15">'+Array.from({length:13},(_,i)=>`<rect y="${(i*15/13).toFixed(3)}" width="26" height="${(15/13).toFixed(3)}" fill="${i%2?"#fff":"#b22234"}"/>`).join("")+'<rect width="11" height="8.1" fill="#3c3b6e"/></svg>';
 const shortVal = v => String(v ?? "").split(/\s*\(/)[0].trim();
-function autoGrow(t){ t.style.height = "auto"; t.style.height = (t.scrollHeight+2) + "px"; }
+/* высота окна под текст: меряем в невидимой копии, само окно не сжимается и экран не прыгает */
+function autoGrow(t){
+  let c = t._m;
+  if (!c || !c.isConnected){
+    c = t._m = t.cloneNode(false);
+    c.removeAttribute("id"); c.removeAttribute("data-k"); c.tabIndex = -1; c.setAttribute("aria-hidden","true");
+    c.style.cssText = "position:absolute;visibility:hidden;pointer-events:none;left:-9999px;top:0;height:0;min-height:0;overflow:hidden";
+    t.parentNode.appendChild(c);
+  }
+  c.style.width = t.clientWidth + "px";
+  c.value = t.value;
+  const h = (c.scrollHeight + 2) + "px";
+  if (t.style.height !== h) t.style.height = h;
+}
 function tagLine(r, en){
   let m = String(r["Movie hashtag"]||"").trim().replace(/\s+/g,"");
   if (m && !m.startsWith("#")) m = "#"+m;
@@ -901,9 +914,9 @@ async function saveSection(f, sec, text){
   catch(e){ toast(e.message, 3500); }
 }
 
-const reviewSkel = en => `\n\n❤️ ${en?"PROS":"ПЛЮСЫ"}\n\n\n💔 ${en?"CONS":"МИНУСЫ"}\n\n\n`;
+const reviewSkel = (en, f) => `${f ? String((en ? f["Original title"] : f["Title"]) || f["Title"] || "").toUpperCase() + (f["Year"] ? ` (${f["Year"]})` : "") + " - " : ""}\n\n❤️ ${en?"PROS":"ПЛЮСЫ"}\n\n\n💔 ${en?"CONS":"МИНУСЫ"}\n\n\n`;
 function reviewBody(x){ return String((x && x["Text"]) || "").replace(/\s+$/,""); }
-const reviewEmpty = (x, en) => { const t = reviewBody(x); return !t.trim() || t.trim() === reviewSkel(en).trim(); };
+const reviewEmpty = (x, en, f) => { const t = reviewBody(x).trim(); return !t || t === reviewSkel(en, f).trim() || t === reviewSkel(en).trim(); };
 function panelReview(P, f){
   const vers = ["Русский","Английский"];
   const cur = kubVer[f.ID] || "Русский";
@@ -916,7 +929,7 @@ function panelReview(P, f){
     <textarea class="inl" data-k="Text" rows="1"></textarea>
     <div class="tagl"><span>${en?"#MovieReview":"#ОбзорФильма"}</span><input data-k="Movie hashtag" value="${esc(v("Movie hashtag"))}" placeholder="#hashtag" autocapitalize="off" autocorrect="off" spellcheck="false"><span>${en?"#ReelRussian":"#ОскарОбзор"}</span></div>
   </div>`;
-  $('textarea[data-k="Text"]', P).value = r && String(r["Text"]||"").trim() ? v("Text") : reviewSkel(en);
+  $('textarea[data-k="Text"]', P).value = r && String(r["Text"]||"").trim() ? v("Text") : reviewSkel(en, f);
   P.querySelectorAll("textarea.inl").forEach(autoGrow);
   P.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { flushPending(); kubVer[f.ID] = b.dataset.v; panelReview(P, f); });
   $("#copyRv").onclick = () => {
@@ -1021,17 +1034,15 @@ function viewPrompts(){
   setTop("Prompts", false);
   const films = rows("Movies").slice().sort(byEdited);
   const pr = rows("Prompts").slice().sort((a,b)=>(+a["No."]||0)-(+b["No."]||0));
-  let sel = localStorage.getItem("movieapp.pfilm");
-  if (!films.some(f=>String(f.ID)===String(sel))) sel = (films[0]||{}).ID || "";
+  const sel = (films[0]||{}).ID || "";
   $("#view").innerHTML = `<div class="pfilm"><select id="pf" aria-label="Movie">${films.map(f=>`<option value="${esc(f.ID)}" ${String(f.ID)===String(sel)?"selected":""}>${esc(f["Original title"]||f["Title"])}</option>`).join("")}</select></div>
   <div class="plist">${pr.map((p,i)=>`<button class="prow" data-i="${i}">${esc(p["Title"])}</button>`).join("") || `<div class="empty">No prompts yet</div>`}</div>`;
-  $("#pf").onchange = e => localStorage.setItem("movieapp.pfilm", e.target.value);
   const REVIEW_IN = /^(ИСПРАВЬ ТЕКСТ|ПЕРЕВЕДИ)$/;
   const fill = p => {
     const t = String(p["Prompt text"]||""), f = filmById($("#pf").value); if (!f) return t;
     if (REVIEW_IN.test(String(p["Title"]||"").trim())){
       const x = rows("Review texts").find(y => fid(y)===String(f.ID) && y["Version"]==="Русский");
-      if (!x || reviewEmpty(x, false)) return null;
+      if (!x || reviewEmpty(x, false, f)) return null;
       return t.replace(/Provided Input/g, () => reviewBody(x));
     }
     const name = (f["Original title"]||f["Title"]) + (f["Year"]?` (${f["Year"]})`:""); return t.replace(/Provided Input/g, name);
