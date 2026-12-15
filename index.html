@@ -32,7 +32,7 @@
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:17px;line-height:1.55;
-  padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+  padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 a{color:var(--accent)}
 button{font:inherit;color:inherit}
 .wrap{max-width:1040px;margin:0 auto;padding:0 18px}
@@ -59,6 +59,7 @@ svg{flex-shrink:0}
 .backbtn svg{width:22px;height:22px;flex:none;display:block}
 .sync{display:inline-flex;align-items:center;gap:6px;border:0;background:none;font:inherit;font-size:13.5px;font-weight:600;color:var(--muted);white-space:nowrap;padding:8px 0 8px 6px;cursor:pointer;transition:opacity .4s ease;flex:none}
 .sync:empty{display:none}
+.toplink{color:var(--accent);font-weight:700;font-size:15px;text-decoration:none;padding:8px 0 8px 10px;flex:none}
 .sync.ok{color:var(--good)}
 .sync.err{color:var(--accent)}
 .sync.fade{opacity:0}
@@ -68,20 +69,18 @@ svg{flex-shrink:0}
 @keyframes lb{from{left:-35%}to{left:100%}}
 
 /* нижняя панель: плавающая, подпись только у выбранного */
-.nav{--ease:cubic-bezier(.4,0,.2,1);position:fixed;left:50%;transform:translate(-50%,0);bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:40;
-  display:flex;gap:4px;padding:6px;background:var(--bar);border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.28);
-  transition:transform .7s var(--ease),opacity .7s var(--ease)}
-.nav.off{transform:translate(-50%,calc(100% + 40px));opacity:0;pointer-events:none}
-.nav .pill{position:absolute;top:6px;left:6px;height:46px;width:46px;border-radius:999px;background:var(--bar-active);z-index:0;
-  transition:left .55s var(--ease),width .55s var(--ease)}
-.nav button{position:relative;z-index:1;display:flex;align-items:center;justify-content:flex-start;overflow:hidden;border:0;background:transparent;color:var(--bar-ink);
-  height:46px;min-width:46px;padding:0 12px;border-radius:999px;cursor:pointer;-webkit-tap-highlight-color:transparent;
-  transition:width .55s var(--ease),color .45s var(--ease)}
-.nav button svg{width:22px;height:22px;flex:none;display:block}
-.nav button span{position:absolute;left:42px;top:50%;transform:translateY(-50%);opacity:0;font-size:14.5px;font-weight:700;white-space:nowrap;transition:opacity .25s ease}
-.nav button[aria-current="page"]{color:var(--bar-active-ink)}
-.nav button[aria-current="page"] span{position:static;transform:none;margin-left:8px;opacity:1;transition:opacity .35s ease .3s}
-.nav.instant .pill,.nav.instant button,.nav.instant button span{transition:none!important}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:space-around;align-items:center;
+  height:calc(52px + env(safe-area-inset-bottom,0px));padding:0 6px env(safe-area-inset-bottom,0px);
+  background:color-mix(in srgb,var(--surface) 92%,transparent);-webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);
+  border-top:1px solid var(--line)}
+.nav button{flex:1;display:flex;align-items:center;justify-content:center;height:52px;border:0;background:none;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.nav button svg{width:26px;height:26px;flex:none;display:block;transition:transform .25s cubic-bezier(.4,0,.2,1)}
+.nav button svg .f{transition:fill .25s ease}
+.nav button svg .k{transition:stroke .25s ease}
+.nav button[aria-current="page"] svg{stroke-width:2.1}
+.nav button[aria-current="page"] svg .f{fill:currentColor}
+.nav button[aria-current="page"] svg .k{stroke:var(--surface)}
+.nav button:active svg{transform:scale(.86)}
 #view{animation:fadein .28s ease}
 #view.swap{animation:none}
 @keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -119,7 +118,6 @@ label.f > span{display:block;font-size:13.5px;color:var(--muted);margin-bottom:4
 .prog i{display:block;height:100%;background:var(--accent)}
 .fab{position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom,0px));transition:bottom .7s cubic-bezier(.4,0,.2,1);z-index:35;width:54px;height:54px;border-radius:999px;border:0;background:var(--accent);color:var(--accent-ink);box-shadow:0 8px 22px rgba(0,0,0,.25);cursor:pointer;display:flex;align-items:center;justify-content:center}
 .fab svg{width:26px;height:26px}
-body.navoff .fab{bottom:calc(18px + env(safe-area-inset-bottom,0px))}
 .empty{padding:40px 0;text-align:center;color:var(--muted)}
 
 /* карточка фильма */
@@ -195,7 +193,7 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px;padding:0 2px
 @media (min-width:760px){.sheet-bg{align-items:center}.sheet{border-radius:20px}}
 .sheet h3{font-family:var(--serif);font-size:22px;margin:0 0 12px}
 .sheet .actions{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;position:sticky;bottom:-18px;background:var(--bg);padding:12px 0 4px}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:80;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:700;font-size:14.5px;box-shadow:0 8px 20px rgba(0,0,0,.25);max-width:90vw}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(68px + env(safe-area-inset-bottom,0px));z-index:80;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:700;font-size:14.5px;box-shadow:0 8px 20px rgba(0,0,0,.25);max-width:90vw}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px}
 @keyframes sp{to{transform:rotate(360deg)}}
 .welcome{max-width:620px;margin:30px auto}
@@ -208,16 +206,17 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px;padding:0 2px
   <button class="backbtn hidden" id="back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span>Назад</span></button>
   <div class="title" id="title">Фильмы</div>
   <button class="sync" id="sync" aria-live="polite"></button>
+  <a class="toplink hidden" id="setlink" href="#/settings">Настройки</a>
 </div><div class="loadbar" id="loadbar"><i></i></div></header>
 
 <main class="wrap" id="view"></main>
 
-<nav class="nav" aria-label="Разделы"><i class="pill" aria-hidden="true"></i>
-  <button data-go="#/" aria-label="Фильмы"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg><span>Фильмы</span></button>
-  <button data-go="#/search" aria-label="Поиск"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>Поиск</span></button>
-  <button data-go="#/calendar" aria-label="Календарь"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Календарь</span></button>
-  <button data-go="#/prompts" aria-label="Промпты"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg><span>Промпты</span></button>
-  <button data-go="#/settings" aria-label="Настройки"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Настройки</span></button>
+<nav class="nav" aria-label="Разделы">
+  <button data-go="#/" aria-label="Фильмы"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect class="f" x="3" y="4" width="18" height="16" rx="3"/><path class="k" d="M7.5 4v16M16.5 4v16M3 9.5h4.5M3 14.5h4.5M16.5 9.5H21M16.5 14.5H21"/></svg></button>
+  <button data-go="#/search" aria-label="Поиск"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5l-4.6-4.6"/></svg></button>
+  <button class="add" id="addFilm" aria-label="Новый фильм"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/></svg></button>
+  <button data-go="#/calendar" aria-label="Календарь"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect class="f" x="3" y="5" width="18" height="16" rx="3"/><path class="k" d="M3 10h18"/><path d="M8 3v4M16 3v4"/></svg></button>
+  <button data-go="#/prompts" aria-label="Промпты"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="f" d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-5 4z"/><path class="k" d="M8.5 9h7M8.5 12h4.5"/></svg></button>
 </nav>
 
 <script>
@@ -493,10 +492,11 @@ function parseRuDate(s){
 function setTop(title, back){
   $("#title").textContent = title;
   $("#back").classList.toggle("hidden", !back);
+  $("#setlink").classList.toggle("hidden", (location.hash||"#/") !== "#/" && location.hash !== "#");
   document.title = title + " · Movie App";
 }
 function setNav(hash){
-  const sec = hash.startsWith("#/search") ? "#/search" : hash.startsWith("#/calendar") ? "#/calendar" : hash.startsWith("#/prompts") ? "#/prompts" : hash.startsWith("#/settings") ? "#/settings" : "#/";
+  const sec = hash.startsWith("#/search") ? "#/search" : hash.startsWith("#/calendar") ? "#/calendar" : hash.startsWith("#/prompts") ? "#/prompts" : hash.startsWith("#/settings") ? "" : "#/";
   setActive(sec);
 }
 function route(){
@@ -563,7 +563,6 @@ function viewLibrary(){
   $(".q").addEventListener("input", e => { libState.q = e.target.value; draw(); });
   $("#sort").onchange = e => { libState.sort = e.target.value; draw(); };
   $("#filters").onclick = e => { const c = e.target.closest(".chip"); if(!c) return; libState.filter = c.dataset.f; draw(); };
-  addFab("Новый фильм", () => newFilm());
 }
 function addFab(label, fn){
   const b = document.createElement("button"); b.className="fab"; b.setAttribute("aria-label", label); b.innerHTML = icon.plus; b.onclick = fn;
@@ -854,7 +853,7 @@ function viewPrompts(){
 
 /* ============ экран: настройки ============ */
 function viewSettings(){
-  setTop("Настройки", false);
+  setTop("Настройки", true);
   const t = localStorage.getItem(LS_TIME);
   $("#view").innerHTML = `<div style="max-width:640px;margin-top:16px">
   <label class="f"><span>Ссылка на таблицу (веб-приложение Apps Script)</span><input type="url" id="api" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(API)}"></label>
@@ -872,71 +871,22 @@ function viewSettings(){
 }
 
 /* ============ запуск ============ */
-document.querySelectorAll(".nav button").forEach(b => b.onclick = () => { if (b.getAttribute("aria-current")==="page" && location.hash.split("/").length<=2){ scrollTo({top:0,behavior:"smooth"}); return; } location.hash = b.dataset.go; });
+document.querySelectorAll(".nav button[data-go]").forEach(b => b.onclick = () => { if (b.getAttribute("aria-current")==="page" && location.hash.split("/").length<=2){ scrollTo({top:0,behavior:"smooth"}); return; } location.hash = b.dataset.go; });
 
-/* бегунок меню: кнопки и подложка двигаются одним плавным движением */
-const NAV = $(".nav"), PILL = $(".nav .pill");
-let navClear = 0;
-function placePill(animate){
-  const btns = [...NAV.querySelectorAll("button")];
-  const act = NAV.querySelector('button[aria-current="page"]');
-  if (!act) return;
-  if (!animate){
-    NAV.classList.add("instant");
-    btns.forEach(b => b.style.width = "");
-    PILL.style.left = act.offsetLeft + "px"; PILL.style.width = act.offsetWidth + "px";
-    void NAV.offsetWidth; NAV.classList.remove("instant");
-  }
-}
-function setActive(sec){
-  const btns = [...NAV.querySelectorAll("button")];
-  const cur = NAV.querySelector('button[aria-current="page"]');
-  if (cur && cur.dataset.go === sec) return;
-  const first = !cur || !PILL.style.width;
-  const before = btns.map(b => b.getBoundingClientRect().width);
-  NAV.classList.add("instant");
-  btns.forEach(b => { b.style.width = ""; b.setAttribute("aria-current", b.dataset.go===sec ? "page" : "false"); });
-  const after = btns.map(b => b.getBoundingClientRect().width);
-  if (first){ placePill(false); NAV.classList.remove("instant"); return; }
-  // конечное место подложки
-  btns.forEach((b,i) => b.style.width = after[i] + "px");
-  const act = NAV.querySelector('button[aria-current="page"]');
-  const tx = act.offsetLeft, tw = after[btns.indexOf(act)];
-  // вернуть прежние ширины и плавно перейти к новым
-  btns.forEach((b,i) => b.style.width = before[i] + "px");
-  void NAV.offsetWidth;
-  NAV.classList.remove("instant");
-  requestAnimationFrame(() => {
-    btns.forEach((b,i) => b.style.width = after[i] + "px");
-    PILL.style.left = tx + "px"; PILL.style.width = tw + "px";
-  });
-  clearTimeout(navClear);
-  navClear = setTimeout(() => { NAV.classList.add("instant"); btns.forEach(b => b.style.width = ""); placePill(false); }, 650);
-}
-
-/* меню прячется, когда им не пользуются, и появляется при прокрутке */
-let navTimer = 0;
-function showNav(){
-  NAV.classList.remove("off"); document.body.classList.remove("navoff");
-  clearTimeout(navTimer);
-  navTimer = setTimeout(() => { if (!NAV.matches(":hover")) { NAV.classList.add("off"); document.body.classList.add("navoff"); } }, 3000);
-}
-addEventListener("scroll", showNav, {passive:true});
-addEventListener("touchstart", e => { if (!e.target.closest(".nav")) showNav(); }, {passive:true});
-addEventListener("wheel", showNav, {passive:true});
-NAV.addEventListener("pointerdown", showNav);
-NAV.addEventListener("mouseleave", showNav);
-addEventListener("resize", () => placePill(false));
+/* меню */
+const NAV = $(".nav");
+function setActive(sec){ NAV.querySelectorAll("button[data-go]").forEach(b => b.setAttribute("aria-current", b.dataset.go===sec ? "page" : "false")); }
+$("#addFilm").onclick = () => { if (!DATA) { location.hash = "#/settings"; return; } newFilm(); };
 $("#back").onclick = () => { if (history.length > 1) history.back(); else location.hash = "#/"; };
 $("#sync").onclick = async () => { if (DEMO || busy) return; try{ await load(true); rerender(); }catch(e){} };
 document.addEventListener("visibilitychange", () => { if (document.visibilityState==="visible" && !DEMO && API && !document.querySelector(".sheet-bg")) load(true).then(rerender).catch(()=>{}); });
 addEventListener("hashchange", () => {
   const v = $("#view"); v.classList.add("swap"); void v.offsetWidth; v.classList.remove("swap");
-  route(); scrollTo(0,0); showNav();
+  route(); scrollTo(0,0);
 });
 (async () => {
   try{ await load(false); }catch(e){}
-  route(); showNav();
+  route();
   if (!DEMO && API && localStorage.getItem(LS_DATA)) { load(true).then(()=>{ if(!document.querySelector(".sheet-bg")) rerender(); }).catch(()=>{}); }
 })();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("./sw.js").catch(()=>{});
