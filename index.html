@@ -304,7 +304,7 @@ textarea.paste{width:100%;min-height:220px;margin-top:14px;font-size:15px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data5", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data6", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -388,7 +388,7 @@ async function load(force){
     const r = await fetch(API, {method:"GET"});
     const j = await r.json();
     if (!j.ok) throw new Error(j.error||"Error");
-    DATA = j.data; saveCache();
+    DATA = clean(j.data); saveCache();
     setSync("ok");
   }catch(e){
     setSync("err", "Offline. Retry");
@@ -408,13 +408,14 @@ async function api(payload){
     const r = await fetch(API, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify(payload)});
     const j = await r.json();
     if (!j.ok) throw new Error(j.error||"Error");
-    if (j.data) DATA = j.data;
+    if (j.data) DATA = clean(j.data);
     saveCache();
     if (busy===1 && !pending.size) setSync("ok");
     return j;
   } catch(e){ setSync("err", "Not saved"); throw e; }
   finally { busy--; }
 }
+function clean(D){ Object.values(D||{}).forEach(t => { const k = (t.headers||[])[0]; if (k) t.rows = t.rows.filter(r => r[k] !== "" && r[k] != null); }); return D; }
 /* отложенное сохранение: правки копятся и уходят одним запросом */
 const pending = new Map(); let flushTimer = 0;
 function nowStamp(){ const d = new Date(); let h = d.getHours(), ap = h>=12?"PM":"AM"; h = h%12||12; const p2 = n=>String(n).padStart(2,"0"); return `${p2(d.getMonth()+1)}/${p2(d.getDate())}/${d.getFullYear()}, ${h}:${p2(d.getMinutes())} ${ap}`; }
