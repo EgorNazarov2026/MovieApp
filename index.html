@@ -16,7 +16,7 @@
   --ink:#1c1b19; --muted:#5d5a55; --line:#d8d5cf;
   --accent:#8c1d24; --accent-ink:#ffffff; --accent-soft:#f3e2e2;
   --good:#2f6b3a; --good-soft:#e2efe3;
-  --bar:#111111; --bar-ink:#f4f4f2; --bar-active:#ffffff; --bar-active-ink:#111111;
+  --bar:#111111; --bar-ink:rgba(255,255,255,.62); --bar-active:rgba(255,255,255,.17); --bar-active-ink:#ffffff;
   --radius:14px;
   --serif:Georgia,"Times New Roman",serif;
 }
@@ -26,7 +26,7 @@
     --ink:#ece8e1; --muted:#aaa39a; --line:#3a3631;
     --accent:#d96a70; --accent-ink:#1c0f10; --accent-soft:#372224;
     --good:#7fbf89; --good-soft:#1f2e21;
-    --bar:#000000; --bar-ink:#d6d2cb; --bar-active:#ece8e1; --bar-active-ink:#111111;
+    --bar:#000000; --bar-ink:rgba(255,255,255,.6); --bar-active:rgba(255,255,255,.17); --bar-active-ink:#ffffff;
   }
 }
 *{box-sizing:border-box}
@@ -46,7 +46,7 @@ p{margin:0 0 10px}
 .hidden{display:none!important}
 
 /* шапка страницы */
-.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);
+.top{position:sticky;position:-webkit-sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);
   -webkit-backdrop-filter:saturate(160%) blur(14px);backdrop-filter:saturate(160%) blur(14px);
   border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
 .top .wrap{display:flex;align-items:center;gap:10px;min-height:56px}
@@ -57,23 +57,31 @@ svg{flex-shrink:0}
 .iconbtn:active{transform:scale(.94)}
 .backbtn{display:inline-flex;align-items:center;gap:2px;border:0;background:none;color:var(--accent);font-weight:700;font-size:16px;padding:8px 6px 8px 0;cursor:pointer;flex:none}
 .backbtn svg{width:22px;height:22px;flex:none;display:block}
-.sync{font-size:12px;color:var(--muted);white-space:nowrap}
+.sync{display:inline-flex;align-items:center;gap:6px;border:0;background:none;font:inherit;font-size:13.5px;font-weight:600;color:var(--muted);white-space:nowrap;padding:8px 0 8px 6px;cursor:pointer;transition:opacity .4s ease;flex:none}
+.sync:empty{display:none}
+.sync.ok{color:var(--good)}
+.sync.err{color:var(--accent)}
+.sync.fade{opacity:0}
+.loadbar{position:absolute;left:0;right:0;bottom:-1px;height:2px;overflow:hidden;opacity:0;transition:opacity .3s ease}
+.loadbar.on{opacity:1}
+.loadbar i{position:absolute;top:0;bottom:0;width:35%;background:var(--accent);border-radius:2px;animation:lb 1.1s ease-in-out infinite}
+@keyframes lb{from{left:-35%}to{left:100%}}
 
 /* нижняя панель: плавающая, подпись только у выбранного */
-.nav{position:fixed;left:50%;transform:translate(-50%,0);bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:40;
+.nav{--ease:cubic-bezier(.4,0,.2,1);position:fixed;left:50%;transform:translate(-50%,0);bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:40;
   display:flex;gap:4px;padding:6px;background:var(--bar);border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.28);
-  transition:transform .45s cubic-bezier(.22,.9,.3,1),opacity .35s ease}
-.nav.instant button span{transition:none!important}
+  transition:transform .7s var(--ease),opacity .7s var(--ease)}
 .nav.off{transform:translate(-50%,calc(100% + 40px));opacity:0;pointer-events:none}
-.nav .pill{position:absolute;top:6px;left:6px;height:46px;width:46px;border-radius:999px;background:var(--bar-active);z-index:0;will-change:left,width}
-.nav button{position:relative;z-index:1;display:flex;align-items:center;border:0;background:transparent;color:var(--bar-ink);height:46px;min-width:46px;padding:0 12px;border-radius:999px;cursor:pointer;transition:color .35s ease;-webkit-tap-highlight-color:transparent}
-.nav button svg{width:22px;height:22px;flex:none}
-.nav button svg{transition:transform .2s ease}
-.nav button span{display:inline-block;overflow:hidden;max-width:0;opacity:0;margin-left:0;font-size:14.5px;font-weight:700;white-space:nowrap;
-  transition:max-width .45s cubic-bezier(.22,.9,.3,1),opacity .3s ease,margin-left .45s cubic-bezier(.22,.9,.3,1)}
+.nav .pill{position:absolute;top:6px;left:6px;height:46px;width:46px;border-radius:999px;background:var(--bar-active);z-index:0;
+  transition:left .55s var(--ease),width .55s var(--ease)}
+.nav button{position:relative;z-index:1;display:flex;align-items:center;justify-content:flex-start;overflow:hidden;border:0;background:transparent;color:var(--bar-ink);
+  height:46px;min-width:46px;padding:0 12px;border-radius:999px;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  transition:width .55s var(--ease),color .45s var(--ease)}
+.nav button svg{width:22px;height:22px;flex:none;display:block}
+.nav button span{position:absolute;left:42px;top:50%;transform:translateY(-50%);opacity:0;font-size:14.5px;font-weight:700;white-space:nowrap;transition:opacity .25s ease}
 .nav button[aria-current="page"]{color:var(--bar-active-ink)}
-.nav button[aria-current="page"] span{max-width:120px;opacity:1;margin-left:8px;transition-delay:0s,.08s,0s}
-.nav button:active svg{transform:scale(.88)}
+.nav button[aria-current="page"] span{position:static;transform:none;margin-left:8px;opacity:1;transition:opacity .35s ease .3s}
+.nav.instant .pill,.nav.instant button,.nav.instant button span{transition:none!important}
 #view{animation:fadein .28s ease}
 #view.swap{animation:none}
 @keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -109,7 +117,7 @@ label.f > span{display:block;font-size:13.5px;color:var(--muted);margin-bottom:4
 .card .o{font-size:13px;color:var(--muted);line-height:1.25}
 .prog{height:4px;background:var(--surface2);border-radius:99px;margin-top:7px;overflow:hidden}
 .prog i{display:block;height:100%;background:var(--accent)}
-.fab{position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom,0px));transition:bottom .45s cubic-bezier(.22,.9,.3,1);z-index:35;width:54px;height:54px;border-radius:999px;border:0;background:var(--accent);color:var(--accent-ink);box-shadow:0 8px 22px rgba(0,0,0,.25);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.fab{position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom,0px));transition:bottom .7s cubic-bezier(.4,0,.2,1);z-index:35;width:54px;height:54px;border-radius:999px;border:0;background:var(--accent);color:var(--accent-ink);box-shadow:0 8px 22px rgba(0,0,0,.25);cursor:pointer;display:flex;align-items:center;justify-content:center}
 .fab svg{width:26px;height:26px}
 body.navoff .fab{bottom:calc(18px + env(safe-area-inset-bottom,0px))}
 .empty{padding:40px 0;text-align:center;color:var(--muted)}
@@ -199,8 +207,8 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px;padding:0 2px
 <header class="top"><div class="wrap">
   <button class="backbtn hidden" id="back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span>Назад</span></button>
   <div class="title" id="title">Фильмы</div>
-  <span class="sync" id="sync"></span>
-</div></header>
+  <button class="sync" id="sync" aria-live="polite"></button>
+</div><div class="loadbar" id="loadbar"><i></i></div></header>
 
 <main class="wrap" id="view"></main>
 
@@ -251,7 +259,14 @@ function toast(msg, ms=2200){
   const t = document.createElement("div"); t.className="toast"; t.textContent=msg;
   document.body.appendChild(t); setTimeout(()=>t.remove(), ms);
 }
-function setSync(text){ $("#sync").innerHTML = text; }
+let syncTimer = 0;
+function setSync(state, text){
+  const el = $("#sync"); clearTimeout(syncTimer);
+  el.className = "sync" + (state==="ok"?" ok":state==="err"?" err":"");
+  $("#loadbar").classList.toggle("on", state==="load");
+  el.innerHTML = state==="load" ? `<span class="spin"></span>${esc(text||"Обновляю…")}` : esc(text||"");
+  if (state==="ok") syncTimer = setTimeout(() => { el.classList.add("fade"); syncTimer = setTimeout(() => { el.innerHTML=""; el.className="sync"; }, 450); }, 2200);
+}
 async function copyText(s){
   try{ await navigator.clipboard.writeText(s); toast("Скопировано"); }
   catch(e){
@@ -275,7 +290,7 @@ function progress(id){ const s=stagesOf(id); if(!s.length) return null; return s
 async function load(force){
   if (DEMO){
     if (!DATA || force){ DATA = await (await fetch("./demo-data.json")).json(); }
-    setSync("демо"); return;
+    setSync("", "демо"); return;
   }
   if (!force){
     const cached = localStorage.getItem(LS_DATA);
@@ -283,15 +298,15 @@ async function load(force){
     if (DATA) return;
   }
   if (!API){ return; }
-  setSync('<span class="spin"></span>');
+  setSync("load", "Обновляю…");
   try{
     const r = await fetch(API, {method:"GET"});
     const j = await r.json();
     if (!j.ok) throw new Error(j.error||"Ошибка");
     DATA = j.data; saveCache();
-    setSync("");
+    setSync("ok", "Обновлено");
   }catch(e){
-    setSync(DATA ? "офлайн" : "");
+    setSync("err", "Нет связи. Повторить");
     if (!DATA) throw e;
     toast("Нет связи с таблицей, показана сохранённая копия");
   }
@@ -302,15 +317,17 @@ function saveCache(){
 async function api(payload){
   if (DEMO) return demoApi(payload);
   if (!API) throw new Error("Не указана ссылка на таблицу (Настройки)");
-  busy++; setSync('<span class="spin"></span>');
+  busy++; setSync("load", payload.action==="upload" ? "Загружаю…" : "Сохраняю…");
   try{
     const key = localStorage.getItem(LS_KEY); if (key) payload.key = key;
     const r = await fetch(API, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify(payload)});
     const j = await r.json();
     if (!j.ok) throw new Error(j.error||"Ошибка");
     DATA = j.data; saveCache();
+    if (busy===1) setSync("ok", payload.action==="upload" ? "Загружено" : "Сохранено");
     return j;
-  } finally { busy--; if(!busy) setSync(""); }
+  } catch(e){ setSync("err", "Не сохранилось"); throw e; }
+  finally { busy--; }
 }
 /* демо-режим: изменения только в памяти */
 function demoApi(p){
@@ -480,8 +497,7 @@ function setTop(title, back){
 }
 function setNav(hash){
   const sec = hash.startsWith("#/search") ? "#/search" : hash.startsWith("#/calendar") ? "#/calendar" : hash.startsWith("#/prompts") ? "#/prompts" : hash.startsWith("#/settings") ? "#/settings" : "#/";
-  document.querySelectorAll(".nav button").forEach(b => b.setAttribute("aria-current", b.dataset.go===sec ? "page" : "false"));
-  movePill();
+  setActive(sec);
 }
 function route(){
   const h = location.hash || "#/";
@@ -858,23 +874,44 @@ function viewSettings(){
 /* ============ запуск ============ */
 document.querySelectorAll(".nav button").forEach(b => b.onclick = () => { if (b.getAttribute("aria-current")==="page" && location.hash.split("/").length<=2){ scrollTo({top:0,behavior:"smooth"}); return; } location.hash = b.dataset.go; });
 
-/* бегунок меню плавно едет за выбранной кнопкой */
+/* бегунок меню: кнопки и подложка двигаются одним плавным движением */
 const NAV = $(".nav"), PILL = $(".nav .pill");
-let pillX = null, pillW = null, pillRaf = 0;
-function movePill(){
-  cancelAnimationFrame(pillRaf);
-  const t0 = performance.now();
-  const step = now => {
-    const b = NAV.querySelector('button[aria-current="page"]');
-    if (!b) return;
-    const tx = b.offsetLeft, tw = b.offsetWidth;
-    if (pillX === null){ pillX = tx; pillW = tw; }
-    pillX += (tx - pillX) * 0.2; pillW += (tw - pillW) * 0.2;
-    PILL.style.left = pillX + "px"; PILL.style.width = pillW + "px";
-    if (now - t0 < 650 || (now - t0 < 1400 && (Math.abs(tx-pillX) > .3 || Math.abs(tw-pillW) > .3))) pillRaf = requestAnimationFrame(step);
-    else { PILL.style.left = tx + "px"; PILL.style.width = tw + "px"; pillX = tx; pillW = tw; }
-  };
-  pillRaf = requestAnimationFrame(step);
+let navClear = 0;
+function placePill(animate){
+  const btns = [...NAV.querySelectorAll("button")];
+  const act = NAV.querySelector('button[aria-current="page"]');
+  if (!act) return;
+  if (!animate){
+    NAV.classList.add("instant");
+    btns.forEach(b => b.style.width = "");
+    PILL.style.left = act.offsetLeft + "px"; PILL.style.width = act.offsetWidth + "px";
+    void NAV.offsetWidth; NAV.classList.remove("instant");
+  }
+}
+function setActive(sec){
+  const btns = [...NAV.querySelectorAll("button")];
+  const cur = NAV.querySelector('button[aria-current="page"]');
+  if (cur && cur.dataset.go === sec) return;
+  const first = !cur || !PILL.style.width;
+  const before = btns.map(b => b.getBoundingClientRect().width);
+  NAV.classList.add("instant");
+  btns.forEach(b => { b.style.width = ""; b.setAttribute("aria-current", b.dataset.go===sec ? "page" : "false"); });
+  const after = btns.map(b => b.getBoundingClientRect().width);
+  if (first){ placePill(false); NAV.classList.remove("instant"); return; }
+  // конечное место подложки
+  btns.forEach((b,i) => b.style.width = after[i] + "px");
+  const act = NAV.querySelector('button[aria-current="page"]');
+  const tx = act.offsetLeft, tw = after[btns.indexOf(act)];
+  // вернуть прежние ширины и плавно перейти к новым
+  btns.forEach((b,i) => b.style.width = before[i] + "px");
+  void NAV.offsetWidth;
+  NAV.classList.remove("instant");
+  requestAnimationFrame(() => {
+    btns.forEach((b,i) => b.style.width = after[i] + "px");
+    PILL.style.left = tx + "px"; PILL.style.width = tw + "px";
+  });
+  clearTimeout(navClear);
+  navClear = setTimeout(() => { NAV.classList.add("instant"); btns.forEach(b => b.style.width = ""); placePill(false); }, 650);
 }
 
 /* меню прячется, когда им не пользуются, и появляется при прокрутке */
@@ -882,15 +919,16 @@ let navTimer = 0;
 function showNav(){
   NAV.classList.remove("off"); document.body.classList.remove("navoff");
   clearTimeout(navTimer);
-  navTimer = setTimeout(() => { if (!NAV.matches(":hover")) { NAV.classList.add("off"); document.body.classList.add("navoff"); } }, 2500);
+  navTimer = setTimeout(() => { if (!NAV.matches(":hover")) { NAV.classList.add("off"); document.body.classList.add("navoff"); } }, 3000);
 }
 addEventListener("scroll", showNav, {passive:true});
 addEventListener("touchstart", e => { if (!e.target.closest(".nav")) showNav(); }, {passive:true});
 addEventListener("wheel", showNav, {passive:true});
 NAV.addEventListener("pointerdown", showNav);
 NAV.addEventListener("mouseleave", showNav);
-addEventListener("resize", () => { pillX = null; movePill(); });
+addEventListener("resize", () => placePill(false));
 $("#back").onclick = () => { if (history.length > 1) history.back(); else location.hash = "#/"; };
+$("#sync").onclick = async () => { if (DEMO || busy) return; try{ await load(true); rerender(); }catch(e){} };
 document.addEventListener("visibilitychange", () => { if (document.visibilityState==="visible" && !DEMO && API && !document.querySelector(".sheet-bg")) load(true).then(rerender).catch(()=>{}); });
 addEventListener("hashchange", () => {
   const v = $("#view"); v.classList.add("swap"); void v.offsetWidth; v.classList.remove("swap");
@@ -898,7 +936,7 @@ addEventListener("hashchange", () => {
 });
 (async () => {
   try{ await load(false); }catch(e){}
-  NAV.classList.add("instant"); route(); showNav(); pillX = null; movePill(); setTimeout(()=>NAV.classList.remove("instant"), 50);
+  route(); showNav();
   if (!DEMO && API && localStorage.getItem(LS_DATA)) { load(true).then(()=>{ if(!document.querySelector(".sheet-bg")) rerender(); }).catch(()=>{}); }
 })();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("./sw.js").catch(()=>{});
