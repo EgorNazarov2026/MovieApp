@@ -295,6 +295,10 @@ html,body{max-width:100%;overflow-x:hidden}
 input,textarea,select{font-size:16px}
 textarea.paste,.rv .tagl input{font-size:16px}
 #view{overflow-wrap:anywhere}
+.fhero{border-bottom:1px solid var(--line);margin-bottom:6px}
+.strow2{display:flex;align-items:center;gap:7px;flex-wrap:nowrap;margin-top:8px;white-space:nowrap}
+.strow2 .stc{font-size:12.5px;gap:3px}.strow2 .stc svg{width:15px;height:15px}
+.strow2 .more{margin-left:auto;font-size:12.5px}
 </style>
 </head>
 <body>
@@ -320,7 +324,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data8", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data9", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -375,14 +379,24 @@ async function copyText(s){
   }
 }
 function hue(str){ let h=0; for(const c of String(str)) h=(h*31+c.charCodeAt(0))%360; return h; }
+const localPoster = {};
+function driveId(src){ const m = String(src||"").match(/[?&]id=([^&]+)/) || String(src||"").match(/\/d\/([^/=?]+)/); return m ? m[1] : ""; }
+function posterRetry(img){
+  const n = +(img.dataset.try || 0); img.dataset.try = n + 1;
+  const id = driveId(img.dataset.src || img.src); if (!id || n > 8) return;
+  const w = img.dataset.w || 600;
+  setTimeout(() => { img.src = n % 2 === 0 ? `https://lh3.googleusercontent.com/d/${id}=w${w}` : `https://drive.google.com/thumbnail?id=${id}&sz=w${w}&t=${Date.now()}`; }, n === 0 ? 0 : 4000);
+}
 function posterURL(src, w){ src = String(src||"").trim(); if (/drive\.google\.com\/thumbnail/.test(src)) return src.replace(/([?&]sz=)w\d+/, "$1w"+w).replace(/(thumbnail\?id=[^&]+)$/, "$1&sz=w"+w); return src; }
 function posterHTML(f, w=200){
   const src = f["Poster"];
-  if (isURL(src)) return `<div class="poster"><img decoding="async" ${w>300?'fetchpriority="high"':'loading="lazy"'} src="${esc(posterURL(src,w))}" alt="" onload="this.classList.add('ok')"></div>`;
+  const loc = localPoster[f.ID] && localPoster[f.ID].url === src ? localPoster[f.ID].data : "";
+  if (loc) return `<div class="poster"><img src="${loc}" alt="" class="ok"></div>`;
+  if (isURL(src)) return `<div class="poster"><img decoding="async" ${w>300?'fetchpriority="high"':'loading="lazy"'} src="${esc(posterURL(src,w))}" data-src="${esc(src)}" data-w="${w}" alt="" onload="this.classList.add('ok')" onerror="posterRetry(this)"></div>`;
   const h = hue(f["Title"]||f.ID);
   return `<div class="poster" style="background:linear-gradient(160deg,hsl(${h} 45% 34%),hsl(${(h+40)%360} 55% 16%))"></div>`;
 }
-function preloadPosters(){ rows("Movies").forEach(f => { if (isURL(f["Poster"])) { const im = new Image(); im.decoding = "async"; im.src = posterURL(f["Poster"], 600); } }); }
+function preloadPosters(){ rows("Movies").forEach(f => { if (isURL(f["Poster"]) && !localPoster[f.ID]) { const im = new Image(); im.decoding = "async"; im.src = posterURL(f["Poster"], 600); } }); }
 const stageRow = id => rows("Status").find(r => fid(r)===String(id));
 const stageNames = () => headers("Status").filter(h => h !== "Movie ID" && h !== "Title");
 function stagesOf(id){ const r = stageRow(id); return r ? stageNames().map(n => ({name:n, done:truthy(r[n])})) : []; }
@@ -725,7 +739,7 @@ function editFilm(f){
 }
 function statusRowHTML(id){
   const r = stageRow(id) || {};
-  return `<span class="lab">STATUS</span>${CHECKS.map((n,i)=>`<button class="stc ${truthy(r[n])?"on":""}" data-st="${esc(n)}">${CK}<span>${esc(CHECK_LABELS[i])}</span></button>`).join("")}<a class="more" href="#/status/${encodeURIComponent(id)}">More ›</a>`;
+  return `${CHECKS.map((n,i)=>`<button class="stc ${truthy(r[n])?"on":""}" data-st="${esc(n)}">${CK}<span>${esc(CHECK_LABELS[i])}</span></button>`).join("")}<a class="more" href="#/status/${encodeURIComponent(id)}">More ›</a>`;
 }
 function toggleStatus(id, name){
   const r = stageRow(id); if (!r) { toast("No status row for this movie"); return false; }
@@ -750,8 +764,7 @@ function viewFilm(id, tab){
   <div class="fhero" id="fhero">${posterHTML(f, 600)}
     <div style="min-width:0"><h1 class="ttl-u">${esc(f["Title"])}</h1><p class="orig">${esc(f["Original title"]||"")}</p>
     <div class="rchips">${chips.map(([l,v,u])=>`<a class="rchip" href="${esc(u)}" target="_blank" rel="noopener"><i>${l}</i>${esc(shortVal(v))}</a>`).join("")}</div>
-    ${toISO(f["US release"]) ? `<a class="reldate" href="#/calendar/${toISO(f["US release"]).slice(0,7)}/${+toISO(f["US release"]).slice(8)}">${+toISO(f["US release"]).slice(8)} ${MONTHS_EN[+toISO(f["US release"]).slice(5,7)-1]}</a>` : (f["US release"] ? `<div class="rel">${esc(f["US release"])}</div>` : "")}</div></div>
-  <div class="strow" id="strow">${statusRowHTML(id)}</div>
+    ${toISO(f["US release"]) ? `<a class="reldate" href="#/calendar/${toISO(f["US release"]).slice(0,7)}/${+toISO(f["US release"]).slice(8)}">${+toISO(f["US release"]).slice(8)} ${MONTHS_EN[+toISO(f["US release"]).slice(5,7)-1]}</a>` : (f["US release"] ? `<div class="rel">${esc(f["US release"])}</div>` : "")}<div class="strow2" id="strow">${statusRowHTML(id)}</div></div></div>
   <div class="fsticky"><div class="mseg" role="tablist"><button data-m="research" aria-selected="${main==="research"}">Research</button><button data-m="review" aria-selected="${main==="review"}">Review</button></div>
   ${main==="research" ? `<div class="ridx" id="ridx"></div>` : ""}</div>
   <section class="panel" id="panel"></section>
@@ -798,6 +811,7 @@ function pickPoster(f){
       setSync("load");
       const data = await shrink(file);
       const r = await api({action:"upload", name:file.name, mime:data.mime, data:data.b64, lite:true});
+      localPoster[f.ID] = {url: r.url, data: "data:"+data.mime+";base64,"+data.b64};
       f["Poster"] = r.url; markEdited(f.ID);
       await api({action:"update", sheet:"Movies", row:f._row, expect:f.ID, values:{"Poster": r.url}, lite:true});
       saveCache();
