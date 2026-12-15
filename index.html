@@ -86,9 +86,10 @@ svg{flex-shrink:0}
 .nav button[aria-current="page"] svg .f{fill:currentColor}
 .nav button[aria-current="page"] svg .k{stroke:var(--surface)}
 .nav button:active svg{transform:scale(.86)}
-#view{animation:fadein .28s ease}
+#view{animation:fadein .22s ease-out}
 #view.swap{animation:none}
-@keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+#panel{animation:fadein .18s ease-out}
 
 /* поля */
 input[type=text],input[type=search],input[type=url],input[type=date],input[type=number],select,textarea{
@@ -114,7 +115,8 @@ label.f > span{display:block;font-size:13.5px;color:var(--muted);margin-bottom:4
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px;margin:8px 0 20px}
 .card{display:block;text-decoration:none;color:inherit;cursor:pointer;border:0;background:none;padding:0;text-align:left}
 .poster{position:relative;aspect-ratio:2/3;border-radius:12px;overflow:hidden;background:var(--surface2);box-shadow:0 1px 0 var(--line)}
-.poster img{width:100%;height:100%;object-fit:cover;display:block}
+.poster img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .25s ease;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;pointer-events:none}
+.poster img.ok{opacity:1}
 .poster .ph{position:absolute;inset:0;display:flex;align-items:flex-end;padding:12px;color:#fff;font-family:var(--serif);font-weight:700;font-size:18px;line-height:1.15}
 .poster .score{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.72);color:#fff;border-radius:999px;font-weight:800;font-size:14px;padding:3px 9px}
 .card .t{font-weight:700;font-size:15px;line-height:1.25;margin:8px 0 2px}
@@ -255,7 +257,7 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px;padding:0 2px
 .rtext h2{font-size:21px;margin:18px 0 6px}
 textarea.inl{display:block;width:100%;border:0;background:transparent;padding:0;margin:0;font:inherit;font-size:16px;line-height:1.55;color:var(--ink);resize:none;outline:none;min-height:1.6em;overflow:hidden;border-radius:0}
 textarea.inl:focus{outline:none;box-shadow:none}
-textarea.rawedit{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 14px;min-height:300px;font-size:15px}
+textarea.rawedit{font-size:17px;line-height:1.55;min-height:300px;padding:0;margin:0}
 textarea.paste{width:100%;min-height:220px;margin-top:14px;font-size:15px}
 .rvbar{display:flex;align-items:center;gap:8px;margin:6px 0 10px}
 .lseg{display:inline-flex;background:var(--surface2);border-radius:9px;padding:3px}
@@ -279,6 +281,16 @@ textarea.paste{width:100%;min-height:220px;margin-top:14px;font-size:15px}
 .prow.flash{animation:pflash .7s ease-out}
 @keyframes pflash{0%{background:var(--accent);color:var(--accent-ink)}100%{background:transparent}}
 .thumbprev{width:64px;height:96px;border-radius:6px;object-fit:cover;background:var(--surface2);display:block}
+body.editing .nav{display:none}
+body.editing{padding-bottom:40vh}
+.pmenu{position:absolute;z-index:70;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 34px rgba(0,0,0,.22);overflow:hidden;min-width:190px;animation:pm .16s ease-out}
+.pmenu button{display:block;width:100%;text-align:left;border:0;background:none;font:inherit;font-size:16px;font-weight:600;padding:13px 16px;color:var(--ink);cursor:pointer}
+.pmenu button+button{border-top:1px solid var(--line)}
+.pmenu button:active{background:var(--surface2)}
+@keyframes pm{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+.fhero .poster{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;cursor:pointer}
+.reldate{display:inline-block;margin-top:8px;font-size:13px;font-weight:700;color:var(--accent);text-decoration:none}
+.day.hl{background:var(--accent-soft);border-radius:12px;margin:0 -10px;padding:10px}
 </style>
 </head>
 <body>
@@ -304,7 +316,7 @@ textarea.paste{width:100%;min-height:220px;margin-top:14px;font-size:15px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data6", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data7", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -359,13 +371,14 @@ async function copyText(s){
   }
 }
 function hue(str){ let h=0; for(const c of String(str)) h=(h*31+c.charCodeAt(0))%360; return h; }
-function posterHTML(f){
+function posterURL(src, w){ src = String(src||"").trim(); if (/drive\.google\.com\/thumbnail/.test(src)) return src.replace(/([?&]sz=)w\d+/, "$1w"+w).replace(/(thumbnail\?id=[^&]+)$/, "$1&sz=w"+w); return src; }
+function posterHTML(f, w=200){
   const src = f["Poster"];
-  const sc = "";
-  if (isURL(src)) return `<div class="poster"><img loading="lazy" src="${esc(src)}" alt="">${sc}</div>`;
+  if (isURL(src)) return `<div class="poster"><img decoding="async" ${w>300?'fetchpriority="high"':'loading="lazy"'} src="${esc(posterURL(src,w))}" alt="" onload="this.classList.add('ok')"></div>`;
   const h = hue(f["Title"]||f.ID);
-  return `<div class="poster" style="background:linear-gradient(160deg,hsl(${h} 45% 34%),hsl(${(h+40)%360} 55% 16%))">${sc}</div>`;
+  return `<div class="poster" style="background:linear-gradient(160deg,hsl(${h} 45% 34%),hsl(${(h+40)%360} 55% 16%))"></div>`;
 }
+function preloadPosters(){ rows("Movies").forEach(f => { if (isURL(f["Poster"])) { const im = new Image(); im.decoding = "async"; im.src = posterURL(f["Poster"], 600); } }); }
 const stageRow = id => rows("Status").find(r => fid(r)===String(id));
 const stageNames = () => headers("Status").filter(h => h !== "Movie ID" && h !== "Title");
 function stagesOf(id){ const r = stageRow(id); return r ? stageNames().map(n => ({name:n, done:truthy(r[n])})) : []; }
@@ -482,25 +495,26 @@ function renderLine(raw){
 }
 function renderText(text){
   const lines = String(text||"").split("\n");
-  let html = "", list = null;
+  let html = "", list = null, ln = 0;
   const close = () => { if (list){ html += `</${list}>`; list = null; } };
-  for (let line of lines){
+  for (let li = 0; li < lines.length; li++){
+    const line = lines[li]; ln = li;
     const t = line.trim();
     if (!t){ close(); continue; }
     let m;
-    if ((m = t.match(/^##\s+(.+)$/))){ close(); html += `<h2>${inline(esc(m[1]))}</h2>`; continue; }
-    if ((m = t.match(/^#{3,4}\s*(.+)$/))){ close(); html += `<h3>${inline(esc(m[1]))}</h3>`; continue; }
+    if ((m = t.match(/^##\s+(.+)$/))){ close(); html += `<h2 data-ln="${ln}">${inline(esc(m[1]))}</h2>`; continue; }
+    if ((m = t.match(/^#{3,4}\s*(.+)$/))){ close(); html += `<h3 data-ln="${ln}">${inline(esc(m[1]))}</h3>`; continue; }
     if ((m = t.match(/^[•◦\-–]\s*(.+)$/))){
       if (list !== "ul"){ close(); html += "<ul>"; list = "ul"; }
-      const r = renderLine(m[1]); html += `<li>${r.html}</li>`; continue;
+      const r = renderLine(m[1]); html += `<li data-ln="${ln}">${r.html}</li>`; continue;
     }
     if ((m = t.match(/^(\d+)[.)]\s+(.+)$/))){
       if (list !== "ol"){ close(); html += `<ol start="${m[1]}">`; list = "ol"; }
-      const r = renderLine(m[2]); html += `<li>${r.html}</li>`; continue;
+      const r = renderLine(m[2]); html += `<li data-ln="${ln}">${r.html}</li>`; continue;
     }
     close();
     const r = renderLine(t);
-    html += r.block ? r.html : `<p>${r.html}</p>`;
+    html += r.block ? `<div data-ln="${ln}">${r.html}</div>` : `<p data-ln="${ln}">${r.html}</p>`;
   }
   close();
   return html;
@@ -626,7 +640,7 @@ function route(){
   if (p[0]==="film" && p[1]) return viewFilm(p[1], p[2]);
   if (p[0]==="status" && p[1]) return viewStatus(p[1]);
   if (p[0]==="search") return viewSearch(p[1]||"");
-  if (p[0]==="calendar") return viewCalendar(p[1]);
+  if (p[0]==="calendar") return viewCalendar(p[1], p[2]);
   if (p[0]==="prompts") return viewPrompts();
   if (p[0]==="settings") return viewSettings();
   return viewLibrary();
@@ -651,9 +665,10 @@ function viewLibrary(){
   setTop("Movies", false);
   const films = rows("Movies").slice().sort((a,b)=>(+b.ID)-(+a.ID));
   $("#view").innerHTML = films.length ? `<div class="flist">${films.map(f => `<a class="frow" href="#/film/${encodeURIComponent(f.ID)}">
-    <div class="thumb">${posterHTML(f)}</div>
+    <div class="thumb">${posterHTML(f, 200)}</div>
     <div class="names"><div class="ru">${esc(f["Title"])}</div><div class="en">${esc(f["Original title"]||"")}</div></div>${marks(f.ID)}</a>`).join("")}</div>`
     : `<div class="empty">No movies yet. Tap + to add one.</div>`;
+  setTimeout(preloadPosters, 300);
 }
 function addFab(label, fn){
   const b = document.createElement("button"); b.className="fab"; b.setAttribute("aria-label", label); b.innerHTML = icon.plus; b.onclick = fn;
@@ -717,7 +732,7 @@ function toggleStatus(id, name){
 function viewFilm(id, tab){
   const f = filmById(id);
   if (!f){ setTop("", true); $("#view").innerHTML = `<div class="empty">Movie not found</div>`; return; }
-  setTop("", true, () => editFilm(f));
+  setTop("", true);
   document.title = f["Title"] + " · Movie App";
   const main = tab==="review" ? "review" : (tab==="research" ? "research" : (filmTab[id] || "research"));
   filmTab[id] = main;
@@ -728,20 +743,73 @@ function viewFilm(id, tab){
     ["IMDb", f["IMDb rating"], isURL(f["IMDb"]) ? f["IMDb"] : `https://www.imdb.com/find/?q=${q}`],
     ["LB", f["Letterboxd rating"], isURL(f["Letterboxd"]) ? f["Letterboxd"] : `https://letterboxd.com/search/${q}/`]];
   $("#view").innerHTML = `
-  <div class="fhero">${posterHTML(f)}
+  <div class="fhero" id="fhero">${posterHTML(f, 600)}
     <div style="min-width:0"><h1 class="ttl-u">${esc(f["Title"])}</h1><p class="orig">${esc(f["Original title"]||"")}</p>
     <div class="rchips">${chips.map(([l,v,u])=>`<a class="rchip" href="${esc(u)}" target="_blank" rel="noopener"><i>${l}</i>${esc(shortVal(v))}</a>`).join("")}</div>
-    ${f["US release"]?`<div class="rel"><span class="lab">US release</span>${esc(f["US release"])}</div>`:""}</div></div>
+    ${toISO(f["US release"]) ? `<a class="reldate" href="#/calendar/${toISO(f["US release"]).slice(0,7)}/${+toISO(f["US release"]).slice(8)}">${+toISO(f["US release"]).slice(8)} ${MONTHS_EN[+toISO(f["US release"]).slice(5,7)-1]}</a>` : (f["US release"] ? `<div class="rel">${esc(f["US release"])}</div>` : "")}</div></div>
   <div class="strow" id="strow">${statusRowHTML(id)}</div>
   <div class="fsticky"><div class="mseg" role="tablist"><button data-m="research" aria-selected="${main==="research"}">Research</button><button data-m="review" aria-selected="${main==="review"}">Review</button></div>
   ${main==="research" ? `<div class="ridx" id="ridx"></div>` : ""}</div>
   <section class="panel" id="panel"></section>
   ${f["Edited"] ? `<div class="edited">Edited ${esc(f["Edited"])}</div>` : ""}`;
+  posterMenu(f);
   $("#strow").onclick = e => { const b = e.target.closest("[data-st]"); if (!b) return; if (toggleStatus(id, b.dataset.st)) b.classList.toggle("on"); };
-  document.querySelectorAll(".mseg [data-m]").forEach(b => b.onclick = () => { flushPending(); filmTab[id] = b.dataset.m; history.replaceState(null,"","#/film/"+encodeURIComponent(id)+"/"+b.dataset.m); viewFilm(id, b.dataset.m); });
+  document.querySelectorAll(".mseg [data-m]").forEach(b => b.onclick = () => {
+    if (b.getAttribute("aria-selected")==="true") return;
+    flushPending(); filmTab[id] = b.dataset.m; history.replaceState(null,"","#/film/"+encodeURIComponent(id)+"/"+b.dataset.m);
+    document.querySelectorAll(".mseg [data-m]").forEach(x => x.setAttribute("aria-selected", x===b));
+    const old = $("#ridx"); if (old) old.remove();
+    if (b.dataset.m==="research"){ const ix = document.createElement("div"); ix.className = "ridx"; ix.id = "ridx"; $(".fsticky").appendChild(ix); }
+    const P = $("#panel"); P.style.animation = "none"; void P.offsetWidth; P.style.animation = "";
+    keepScroll(() => { if (b.dataset.m==="review") panelReview(P, f); else panelResearch(P, f); });
+  });
   const P = $("#panel");
   if (main==="review") return panelReview(P, f);
   return panelResearch(P, f);
+}
+function posterMenu(f){
+  const pst = $("#fhero .poster"); if (!pst) return;
+  let timer = 0;
+  const open = () => {
+    haptic();
+    document.querySelectorAll(".pmenu").forEach(m => m.remove());
+    const r = pst.getBoundingClientRect();
+    const m = document.createElement("div"); m.className = "pmenu";
+    m.style.left = (r.left + scrollX) + "px"; m.style.top = (r.bottom + scrollY + 6) + "px";
+    m.innerHTML = `<button data-a="poster">Add poster</button><button data-a="edit">Edit</button>`;
+    document.body.appendChild(m);
+    const close = ev => { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener("pointerdown", close, true); } };
+    setTimeout(() => document.addEventListener("pointerdown", close, true), 0);
+    m.onclick = ev => { const a = ev.target.closest("[data-a]"); if (!a) return; m.remove(); document.removeEventListener("pointerdown", close, true); if (a.dataset.a==="edit") editFilm(f); else pickPoster(f); };
+  };
+  pst.addEventListener("pointerdown", () => { clearTimeout(timer); timer = setTimeout(open, 480); });
+  ["pointerup","pointerleave","pointercancel"].forEach(ev => pst.addEventListener(ev, () => clearTimeout(timer)));
+  pst.addEventListener("contextmenu", e => e.preventDefault());
+}
+function pickPoster(f){
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+  inp.onchange = async () => {
+    const file = inp.files[0]; if (!file) return;
+    try{
+      setSync("load");
+      const data = await shrink(file);
+      const r = await api({action:"upload", name:file.name, mime:data.mime, data:data.b64, lite:true});
+      f["Poster"] = r.url; markEdited(f.ID);
+      await api({action:"update", sheet:"Movies", row:f._row, expect:f.ID, values:{"Poster": r.url}, lite:true});
+      saveCache();
+      const old = $("#fhero .poster"); if (old) { old.outerHTML = posterHTML(f, 600); posterMenu(f); }
+      toast("Poster saved");
+    }catch(e){ toast(e.message, 3500); }
+  };
+  inp.click();
+}
+function keepScroll(fn){
+  const P = $("#panel"), y = scrollY, sr = $("#strow");
+  const stuckAt = sr ? sr.getBoundingClientRect().bottom + scrollY - 57 : 0;
+  if (P) P.style.minHeight = P.offsetHeight + "px";
+  fn();
+  if (P) requestAnimationFrame(() => { P.style.minHeight = ""; });
+  scrollTo(0, Math.min(y, Math.max(0, stuckAt)));
 }
 function addBtn(label, fn){ return Object.assign(document.createElement("button"),{className:"btn small",innerHTML:icon.plus+" "+esc(label),onclick:fn}); }
 
@@ -752,7 +820,7 @@ function panelResearch(P, f){
   resSec[f.ID] = sec;
   const ix = $("#ridx");
   ix.innerHTML = RES.map(([s,l]) => `<button data-s="${esc(s)}" aria-selected="${s===sec}">${esc(l)}</button>`).join("");
-  ix.onclick = e => { const b = e.target.closest("[data-s]"); if (!b) return; flushPending(); resSec[f.ID] = b.dataset.s; ix.querySelectorAll("button").forEach(x => x.setAttribute("aria-selected", x===b)); drawSection(P, f, b.dataset.s); };
+  ix.onclick = e => { const b = e.target.closest("[data-s]"); if (!b) return; flushPending(); resSec[f.ID] = b.dataset.s; ix.querySelectorAll("button").forEach(x => x.setAttribute("aria-selected", x===b)); P.style.animation = "none"; void P.offsetWidth; P.style.animation = ""; keepScroll(() => drawSection(P, f, b.dataset.s)); };
   const a = ix.querySelector('[aria-selected="true"]'); if (a) a.scrollIntoView({inline:"center", block:"nearest"});
   drawSection(P, f, sec);
 }
@@ -761,18 +829,33 @@ function drawSection(P, f, sec){
   const text = row ? String(row["Text"]||"") : "";
   if (text.trim()){
     P.innerHTML = `<div class="rtext text">${renderText(text)}</div>`;
-    $(".rtext", P).onclick = e => { if (e.target.closest("a")) return; editSection(P, f, sec); };
+    $(".rtext", P).onclick = e => { if (e.target.closest("a")) return; const b = e.target.closest("[data-ln]"); editSection(P, f, sec, b ? +b.dataset.ln : null, b ? b.getBoundingClientRect().top : null); };
   } else {
     P.innerHTML = `<textarea class="paste" placeholder="Paste text here"></textarea>`;
     const t = $("textarea", P);
     t.onblur = () => saveSection(f, sec, t.value).then(() => { if (resSec[f.ID]===sec && document.body.contains(P)) drawSection(P, f, sec); });
   }
 }
-function editSection(P, f, sec){
+function editSection(P, f, sec, line, y){
   const row = researchRow(f.ID, sec);
   P.innerHTML = `<textarea class="inl rawedit"></textarea>`;
   const t = $("textarea", P); t.value = row ? String(row["Text"]||"") : "";
-  autoGrow(t); t.focus();
+  autoGrow(t);
+  let pos = 0;
+  if (line != null){ const ls = t.value.split("\n"); for (let k = 0; k < line && k < ls.length; k++) pos += ls[k].length + 1; }
+  try { t.focus({preventScroll:true}); } catch(e){ t.focus(); }
+  t.setSelectionRange(pos, pos);
+  if (y != null){
+    // держим нажатый абзац на том же месте экрана
+    const mirror = document.createElement("div");
+    const cs = getComputedStyle(t);
+    ["fontFamily","fontSize","fontWeight","lineHeight","letterSpacing","padding","wordBreak","overflowWrap"].forEach(k => mirror.style[k] = cs[k]);
+    mirror.style.position = "absolute"; mirror.style.left = "-9999px"; mirror.style.top = "0"; mirror.style.visibility = "hidden"; mirror.style.width = t.clientWidth+"px"; mirror.style.whiteSpace = "pre-wrap";
+    mirror.textContent = t.value.slice(0, pos) || " "; document.body.appendChild(mirror);
+    const off = mirror.offsetHeight - parseFloat(getComputedStyle(t).lineHeight || 26); mirror.remove();
+    const target = t.getBoundingClientRect().top + Math.max(0, off);
+    scrollBy(0, target - y);
+  }
   t.oninput = () => { autoGrow(t); if (row) { row["Text"] = t.value; markEdited(f.ID); queueUpdate("Research", row._row, row["Movie ID"], {"Text": t.value}, 1500); } };
   t.onblur = () => { flushPending(); if (resSec[f.ID]===sec && document.body.contains(P)) drawSection(P, f, sec); };
 }
@@ -874,7 +957,7 @@ function viewSearch(q0){
 }
 
 /* ============ экран: календарь ============ */
-function viewCalendar(ym){
+function viewCalendar(ym, hlDay){
   setTop("Calendar", false);
   const now = new Date();
   let [y,m] = (ym||`${now.getFullYear()}-${now.getMonth()+1}`).split("-").map(Number);
@@ -888,8 +971,9 @@ function viewCalendar(ym){
   const prev = m===1?`${y-1}-12`:`${y}-${m-1}`, next = m===12?`${y+1}-1`:`${y}-${m+1}`;
   const wd = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
   $("#view").innerHTML = `<div class="cal-head"><a class="iconbtn" href="#/calendar/${prev}" aria-label="Previous month"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></a><h2>${MONTHS_N[m-1]} ${y}</h2><a class="iconbtn" href="#/calendar/${next}" aria-label="Next month"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></a></div>
-  ${Object.keys(days).length ? Object.entries(days).map(([d,es])=>{ const dt=new Date(d+"T12:00:00"); return `<div class="day"><div class="d">${dt.getDate()}<small>${wd[dt.getDay()]}</small></div><div>${es.map(e=>`<a class="ev ${e.rel?"rel":e.ok?"ok":""}" href="${e.href}"><b>${esc(e.title)}</b><div class="k">${esc(e.kind)}</div></a>`).join("")}</div></div>`; }).join("")
+  ${Object.keys(days).length ? Object.entries(days).map(([d,es])=>{ const dt=new Date(d+"T12:00:00"); return `<div class="day${hlDay && dt.getDate()===+hlDay ? " hl" : ""}" ${hlDay && dt.getDate()===+hlDay ? 'id="hlday"' : ""}><div class="d">${dt.getDate()}<small>${wd[dt.getDay()]}</small></div><div>${es.map(e=>`<a class="ev ${e.rel?"rel":e.ok?"ok":""}" href="${e.href}"><b>${esc(e.title)}</b><div class="k">${esc(e.kind)}</div></a>`).join("")}</div></div>`; }).join("")
     : `<div class="empty">Nothing this month.<br><span class="small">US release dates show up here.</span></div>`}`;
+  const hd = $("#hlday"); if (hd) setTimeout(() => hd.scrollIntoView({block:"center"}), 30);
 }
 
 /* ============ экран: промпты ============ */
@@ -948,6 +1032,8 @@ const NAV = $(".nav");
 function setActive(sec){ NAV.querySelectorAll("button[data-go]").forEach(b => b.setAttribute("aria-current", b.dataset.go===sec ? "page" : "false")); }
 $("#addFilm").onclick = () => { if (!DATA) { location.hash = "#/settings"; return; } if ((location.hash||"").startsWith("#/prompts")) newPrompt(); else newFilm(); };
 document.addEventListener("touchstart", () => {}, {passive:true});
+document.addEventListener("focusin", e => { if (e.target.closest("#view") && e.target.matches("textarea, input[type=text], input:not([type])")) document.body.classList.add("editing"); });
+document.addEventListener("blur", e => { if (e.target && e.target.matches && e.target.matches("textarea, input")) setTimeout(() => { if (!document.activeElement || !document.activeElement.matches("#view textarea, #view input")) document.body.classList.remove("editing"); }, 60); }, true);
 $("#back").onclick = () => { if (history.length > 1) history.back(); else location.hash = "#/"; };
 $("#sync").onclick = async () => { if (DEMO || busy) return; try{ await load(true); rerender(); }catch(e){} };
 document.addEventListener("visibilitychange", () => { if (document.visibilityState==="visible" && !DEMO && API && !document.querySelector(".sheet-bg")) load(true).then(rerender).catch(()=>{}); });
