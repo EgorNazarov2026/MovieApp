@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#8c1d24">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Movie App">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<title>Movie App</title>
+<style>
+:root{
+  --bg:#f4f4f2; --surface:#ffffff; --surface2:#ececea;
+  --ink:#1c1b19; --muted:#5d5a55; --line:#d8d5cf;
+  --accent:#8c1d24; --accent-ink:#ffffff; --accent-soft:#f3e2e2;
+  --good:#2f6b3a; --good-soft:#e2efe3;
+  --bar:#111111; --bar-ink:#f4f4f2; --bar-active:#ffffff; --bar-active-ink:#111111;
+  --radius:14px;
+  --serif:Georgia,"Times New Roman",serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#161514; --surface:#201e1c; --surface2:#2a2724;
+    --ink:#ece8e1; --muted:#aaa39a; --line:#3a3631;
+    --accent:#d96a70; --accent-ink:#1c0f10; --accent-soft:#372224;
+    --good:#7fbf89; --good-soft:#1f2e21;
+    --bar:#000000; --bar-ink:#d6d2cb; --bar-active:#ece8e1; --bar-active-ink:#111111;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:17px;line-height:1.55;
+  padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+a{color:var(--accent)}
+button{font:inherit;color:inherit}
+.wrap{max-width:1040px;margin:0 auto;padding:0 18px}
+h1,h2,h3{font-family:var(--serif);line-height:1.15}
+h1{font-size:clamp(28px,6vw,40px);margin:0 0 6px}
+h2{font-size:24px;margin:26px 0 10px}
+h3{font-size:18px;margin:18px 0 6px;font-family:inherit}
+p{margin:0 0 10px}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+.hidden{display:none!important}
+
+/* шапка страницы */
+.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);
+  -webkit-backdrop-filter:saturate(160%) blur(14px);backdrop-filter:saturate(160%) blur(14px);
+  border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
+.top .wrap{display:flex;align-items:center;gap:10px;min-height:56px}
+.top .title{font-family:var(--serif);font-weight:700;font-size:20px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:999px;border:1px solid var(--line);background:var(--surface);cursor:pointer;flex:none}
+.iconbtn svg{width:20px;height:20px}
+.iconbtn:active{transform:scale(.94)}
+.sync{font-size:12px;color:var(--muted);white-space:nowrap}
+
+/* нижняя панель: плавающая, подпись только у выбранного */
+.nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:40;
+  display:flex;gap:4px;padding:6px;background:var(--bar);border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.28)}
+.nav button{display:flex;align-items:center;gap:8px;border:0;background:transparent;color:var(--bar-ink);height:46px;min-width:46px;padding:0 13px;border-radius:999px;cursor:pointer;transition:background .2s,color .2s}
+.nav button svg{width:22px;height:22px;flex:none}
+.nav button span{display:none;font-size:14.5px;font-weight:700;white-space:nowrap}
+.nav button[aria-current="page"]{background:var(--bar-active);color:var(--bar-active-ink)}
+.nav button[aria-current="page"] span{display:inline}
+.nav button:active svg{transform:scale(.9)}
+
+/* поля */
+input[type=text],input[type=search],input[type=url],input[type=date],input[type=number],select,textarea{
+  font:inherit;font-size:16px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
+textarea{min-height:120px;resize:vertical;line-height:1.5}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+label.f{display:block;margin:0 0 12px}
+label.f > span{display:block;font-size:13.5px;color:var(--muted);margin-bottom:4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:9px 16px;font-weight:700;font-size:15px;cursor:pointer;text-decoration:none;color:var(--ink);min-height:40px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:#b3261e;border-color:#e2b4b0}
+.btn.small{padding:6px 12px;font-size:13.5px;min-height:32px}
+.btn svg{width:16px;height:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+/* библиотека */
+.lib-tools{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.lib-tools .q{flex:1 1 240px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 14px;font-size:14.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px;margin:8px 0 20px}
+.card{display:block;text-decoration:none;color:inherit;cursor:pointer;border:0;background:none;padding:0;text-align:left}
+.poster{position:relative;aspect-ratio:2/3;border-radius:12px;overflow:hidden;background:var(--surface2);box-shadow:0 1px 0 var(--line)}
+.poster img{width:100%;height:100%;object-fit:cover;display:block}
+.poster .ph{position:absolute;inset:0;display:flex;align-items:flex-end;padding:12px;color:#fff;font-family:var(--serif);font-weight:700;font-size:18px;line-height:1.15}
+.poster .score{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.72);color:#fff;border-radius:999px;font-weight:800;font-size:14px;padding:3px 9px}
+.card .t{font-weight:700;font-size:15px;line-height:1.25;margin:8px 0 2px}
+.card .o{font-size:13px;color:var(--muted);line-height:1.25}
+.prog{height:4px;background:var(--surface2);border-radius:99px;margin-top:7px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--accent)}
+.fab{position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:35;width:54px;height:54px;border-radius:999px;border:0;background:var(--accent);color:var(--accent-ink);box-shadow:0 8px 22px rgba(0,0,0,.25);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.fab svg{width:26px;height:26px}
+.empty{padding:40px 0;text-align:center;color:var(--muted)}
+
+/* карточка фильма */
+.hero{display:grid;grid-template-columns:180px 1fr;gap:22px;padding:22px 0 8px}
+@media (max-width:640px){.hero{grid-template-columns:110px 1fr;gap:14px}.hero h1{font-size:24px}}
+.hero .orig{color:var(--muted);margin:0 0 10px}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.badge{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:6px 10px;line-height:1.15}
+.badge b{display:block;font-family:var(--serif);font-size:20px}
+.badge small{font-size:12px;color:var(--muted)}
+.badge.me{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.badge.me small{color:inherit;opacity:.85}
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:14px 0}
+.facts div{background:var(--surface);padding:10px 13px}
+.facts dt{font-size:12.5px;color:var(--muted)}
+.facts dd{margin:2px 0 0;font-weight:700;font-size:15px;line-height:1.3}
+.facts dd a{font-weight:700}
+.tabs{position:sticky;top:calc(57px + env(safe-area-inset-top,0px));z-index:15;background:var(--bg);display:flex;gap:6px;overflow-x:auto;padding:10px 0;border-bottom:1px solid var(--line);scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 15px;font-weight:700;font-size:14.5px;cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.panel{padding:14px 0 30px}
+.sec{position:relative;border-bottom:1px solid var(--line);padding:6px 0 14px}
+.sec:last-child{border-bottom:0}
+.sec h2{margin-top:16px;padding-right:44px}
+.sec .edit{position:absolute;right:0;top:14px}
+.text p, .text li{max-width:780px}
+.text ul,.text ol{padding-left:22px;margin:0 0 12px}
+.text li{margin-bottom:6px}
+blockquote{margin:12px 0;padding:12px 16px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;max-width:780px}
+blockquote .orig{font-family:var(--serif);font-style:italic;font-size:17.5px;line-height:1.4;margin:0 0 6px}
+blockquote .tr{margin:0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface);margin:6px 0 10px}
+.seg button{border:0;background:transparent;padding:7px 14px;font-weight:700;font-size:14px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin:10px 0}
+.box h3{margin-top:0}
+.kub .lbl{font-weight:800;margin:14px 0 4px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:13.5px;background:var(--surface)}
+.list{display:grid;gap:8px}
+.item{display:flex;gap:12px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 13px}
+.item .main{flex:1;min-width:0}
+.item .main b{display:block}
+.item .sub{font-size:14px;color:var(--muted)}
+.stage{align-items:center;cursor:pointer}
+.stage .ck{width:26px;height:26px;border-radius:8px;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;flex:none}
+.stage.done .ck{background:var(--good);border-color:var(--good);color:#fff}
+.stage.done b{color:var(--muted);text-decoration:line-through;text-decoration-thickness:1px}
+.stage .ck svg{width:16px;height:16px}
+.person{cursor:pointer}
+.ppl{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+
+/* поиск */
+.hit{display:block;text-decoration:none;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:8px}
+.hit .where{font-size:13px;color:var(--muted)}
+mark{background:var(--accent-soft);color:inherit;border-radius:3px;padding:0 2px}
+
+/* календарь */
+.cal-head{display:flex;align-items:center;gap:10px;margin:14px 0}
+.cal-head h2{margin:0;flex:1;text-align:center}
+.day{display:grid;grid-template-columns:62px 1fr;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.day .d{font-family:var(--serif);font-size:26px;font-weight:700;line-height:1}
+.day .d small{display:block;font-family:system-ui;font-size:12px;color:var(--muted);font-weight:400;margin-top:4px}
+.ev{display:block;text-decoration:none;color:inherit;padding:6px 10px;border-radius:10px;background:var(--surface);border:1px solid var(--line);margin-bottom:6px}
+.ev .k{font-size:12.5px;color:var(--muted)}
+.ev.rel{border-left:4px solid var(--accent)}
+.ev.ok{border-left:4px solid var(--good)}
+
+/* лист редактирования */
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 18px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 40px rgba(0,0,0,.3)}
+@media (min-width:760px){.sheet-bg{align-items:center}.sheet{border-radius:20px}}
+.sheet h3{font-family:var(--serif);font-size:22px;margin:0 0 12px}
+.sheet .actions{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;position:sticky;bottom:-18px;background:var(--bg);padding:12px 0 4px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:80;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:700;font-size:14.5px;box-shadow:0 8px 20px rgba(0,0,0,.25);max-width:90vw}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.welcome{max-width:620px;margin:30px auto}
+.welcome ol{padding-left:22px}
+.welcome li{margin-bottom:8px}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <button class="iconbtn hidden" id="back" aria-label="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+  <div class="title" id="title">Фильмы</div>
+  <span class="sync" id="sync"></span>
+  <button class="iconbtn" id="reload" aria-label="Обновить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button>
+</div></header>
+
+<main class="wrap" id="view"></main>
+
+<nav class="nav" aria-label="Разделы">
+  <button data-go="#/" aria-label="Фильмы"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg><span>Фильмы</span></button>
+  <button data-go="#/search" aria-label="Поиск"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>Поиск</span></button>
+  <button data-go="#/calendar" aria-label="Календарь"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Календарь</span></button>
+  <button data-go="#/prompts" aria-label="Промпты"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg><span>Промпты</span></button>
+  <button data-go="#/settings" aria-label="Настройки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Настройки</span></button>
+</nav>
+
+<script>
+"use strict";
+/* ============ настройки ============ */
+const DEFAULT_API = ""; // ссылка на веб-приложение Apps Script; можно вписать здесь или в Настройках
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data", LS_TIME = "movieapp.time";
+const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
+const SPRAVKA_TAB = {"Критика и зрители":"Критика","Создание и съёмки":"Создание","Темы и ракурс":"Темы","Сюжет и финал":"Сюжет","Связи":"Связи"};
+const MONTHS = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+const MONTHS_N = ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
+const LONG = /Текст|Описание|Плюсы|Минусы|Вывод|Связь|Персонаж|Таймкоды|Обзоры|План|И ещё|Черновик|Шансы|Оригинал|Перевод|Хэштеги/;
+
+const params = new URLSearchParams(location.search);
+const DEMO = params.has("demo");
+let API = localStorage.getItem(LS_API) || DEFAULT_API;
+let DATA = null;
+let busy = 0;
+
+/* ============ утилиты ============ */
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s ?? "").toLowerCase().replace(/ё/g,"е");
+const isURL = s => /^https?:\/\//i.test(String(s||"").trim());
+const rows = name => (DATA && DATA[name] && DATA[name].rows) || [];
+const headers = name => (DATA && DATA[name] && DATA[name].headers) || [];
+const fid = r => String(r["ID фильма"] ?? "");
+const filmById = id => rows("Фильмы").find(f => String(f.ID) === String(id));
+const truthy = v => v === true || String(v).toUpperCase() === "TRUE" || v === "да" || v === 1;
+const icon = {
+  edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+  ext:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>',
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>'
+};
+
+function toast(msg, ms=2200){
+  const t = document.createElement("div"); t.className="toast"; t.textContent=msg;
+  document.body.appendChild(t); setTimeout(()=>t.remove(), ms);
+}
+function setSync(text){ $("#sync").innerHTML = text; }
+async function copyText(s){
+  try{ await navigator.clipboard.writeText(s); toast("Скопировано"); }
+  catch(e){
+    const ta=document.createElement("textarea"); ta.value=s; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); toast("Скопировано"); }catch(_){ toast("Не удалось скопировать"); }
+    ta.remove();
+  }
+}
+function hue(str){ let h=0; for(const c of String(str)) h=(h*31+c.charCodeAt(0))%360; return h; }
+function posterHTML(f){
+  const src = f["Постер"];
+  const sc = f["Моя оценка"] !== "" && f["Моя оценка"] != null ? `<span class="score">${esc(f["Моя оценка"])}</span>` : "";
+  if (isURL(src)) return `<div class="poster"><img loading="lazy" src="${esc(src)}" alt="">${sc}</div>`;
+  const h = hue(f["Название"]||f.ID);
+  return `<div class="poster" style="background:linear-gradient(160deg,hsl(${h} 45% 34%),hsl(${(h+40)%360} 55% 16%))"><div class="ph">${esc(f["Название"]||"")}</div>${sc}</div>`;
+}
+function stagesOf(id){ return rows("Этапы").filter(r => fid(r)===String(id)); }
+function progress(id){ const s=stagesOf(id); if(!s.length) return null; return s.filter(r=>truthy(r["Готово"])).length / s.length; }
+
+/* ============ данные ============ */
+async function load(force){
+  if (DEMO){
+    if (!DATA || force){ DATA = await (await fetch("./demo-data.json")).json(); }
+    setSync("демо"); return;
+  }
+  if (!force){
+    const cached = localStorage.getItem(LS_DATA);
+    if (cached){ try{ DATA = JSON.parse(cached); }catch(e){} }
+    if (DATA) return;
+  }
+  if (!API){ return; }
+  setSync('<span class="spin"></span>');
+  try{
+    const r = await fetch(API, {method:"GET"});
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error||"Ошибка");
+    DATA = j.data; saveCache();
+    setSync("");
+  }catch(e){
+    setSync(DATA ? "офлайн" : "");
+    if (!DATA) throw e;
+    toast("Нет связи с таблицей, показана сохранённая копия");
+  }
+}
+function saveCache(){
+  try{ localStorage.setItem(LS_DATA, JSON.stringify(DATA)); localStorage.setItem(LS_TIME, new Date().toISOString()); }catch(e){}
+}
+async function api(payload){
+  if (DEMO) return demoApi(payload);
+  if (!API) throw new Error("Не указана ссылка на таблицу (Настройки)");
+  busy++; setSync('<span class="spin"></span>');
+  try{
+    const key = localStorage.getItem(LS_KEY); if (key) payload.key = key;
+    const r = await fetch(API, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify(payload)});
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error||"Ошибка");
+    DATA = j.data; saveCache();
+    return j;
+  } finally { busy--; if(!busy) setSync(""); }
+}
+/* демо-режим: изменения только в памяти */
+function demoApi(p){
+  const sh = p.sheet && DATA[p.sheet];
+  const reindex = s => s.rows.forEach((r,i)=>r._row=i+2);
+  if (p.action==="update"){ const r=sh.rows.find(x=>x._row===p.row); Object.assign(r,p.values); }
+  if (p.action==="append"){ sh.rows.push(Object.assign({}, p.values)); reindex(sh); }
+  if (p.action==="delete"){ sh.rows = sh.rows.filter(x=>x._row!==p.row); reindex(sh); }
+  if (p.action==="newFilm"){ const id = Math.max(0,...rows("Фильмы").map(f=>+f.ID||0))+1; DATA["Фильмы"].rows.push(Object.assign({},p.values,{ID:id}));
+    rows("Список этапов").forEach(s=>DATA["Этапы"].rows.push({"ID фильма":id,"Этап":s["Этап"],"Готово":false,"Пометка":"","Дата":""}));
+    Object.values(DATA).forEach(reindex); return {ok:true,id}; }
+  if (p.action==="deleteFilm"){ Object.entries(DATA).forEach(([n,s])=>{ s.rows=s.rows.filter(r=> n==="Фильмы"? String(r.ID)!==String(p.id) : fid(r)!==String(p.id)); reindex(s); }); }
+  if (p.action==="upload"){ return {ok:true,url:"data:"+p.mime+";base64,"+p.data}; }
+  return {ok:true};
+}
+
+/* ============ разметка текста справок ============ */
+const QRE = /([“"«])([^”"»]{12,}?)([”"»])\s*\.?\s*\((?:Перевод:\s*)?[«“„]?([^()]*?[А-Яа-яЁё][^()]*?)[»”“]?\.?\)/g;
+function inline(s){
+  return s.replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>").replace(/(^|[\s(«“])\*([^*\n]+)\*(?=[\s.,;:!?)»”]|$)/g,"$1<em>$2</em>");
+}
+function latinMajor(s){ const l=(s.match(/[A-Za-z]/g)||[]).length, c=(s.match(/[А-Яа-яЁё]/g)||[]).length; return l>c; }
+function renderLine(raw){
+  // ищем цитаты «оригинал» (перевод)
+  let out = "", last = 0, m, quotes = [];
+  const s = raw;
+  QRE.lastIndex = 0;
+  while ((m = QRE.exec(s))){
+    if (!latinMajor(m[2])) continue;
+    quotes.push({start:m.index, end:QRE.lastIndex, en:m[2], ru:m[4]});
+  }
+  if (!quotes.length) return {html: inline(esc(s)), block:false};
+  let html = "";
+  quotes.forEach(q => {
+    const lead = s.slice(last, q.start).trim();
+    if (lead) html += `<p>${inline(esc(lead))}</p>`;
+    html += `<blockquote><p class="orig">“${esc(q.en.trim())}”</p><p class="tr">${esc(q.ru.trim())}</p></blockquote>`;
+    last = q.end;
+  });
+  const tail = s.slice(last).replace(/^[\s.;,]+/,"").trim();
+  if (tail) html += `<p>${inline(esc(tail))}</p>`;
+  return {html, block:true};
+}
+function renderText(text){
+  const lines = String(text||"").split("\n");
+  let html = "", list = null;
+  const close = () => { if (list){ html += `</${list}>`; list = null; } };
+  for (let line of lines){
+    const t = line.trim();
+    if (!t){ close(); continue; }
+    let m;
+    if ((m = t.match(/^#{2,4}\s*(.+)$/))){ close(); html += `<h3>${inline(esc(m[1]))}</h3>`; continue; }
+    if ((m = t.match(/^[•◦\-–]\s*(.+)$/))){
+      if (list !== "ul"){ close(); html += "<ul>"; list = "ul"; }
+      const r = renderLine(m[1]); html += `<li>${r.html}</li>`; continue;
+    }
+    if ((m = t.match(/^(\d+)[.)]\s+(.+)$/))){
+      if (list !== "ol"){ close(); html += `<ol start="${m[1]}">`; list = "ol"; }
+      const r = renderLine(m[2]); html += `<li>${r.html}</li>`; continue;
+    }
+    close();
+    const r = renderLine(t);
+    html += r.block ? r.html : `<p>${r.html}</p>`;
+  }
+  close();
+  return html;
+}
+
+/* ============ лист редактирования ============ */
+function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger}){
+  const hs = headers(sheet).filter(h => !hide.includes(h));
+  const vals = Object.assign({}, preset, row||{});
+  const bg = document.createElement("div"); bg.className="sheet-bg";
+  const fields = hs.map(h => {
+    const v = vals[h] ?? "";
+    const id = "f_"+Math.random().toString(36).slice(2);
+    if (h === "Готово") return `<label class="f row" style="gap:10px"><input type="checkbox" data-h="${esc(h)}" ${truthy(v)?"checked":""} style="width:22px;height:22px"> <span style="margin:0;font-size:16px;color:var(--ink)">Готово</span></label>`;
+    if (h === "Дата") return `<label class="f"><span>${esc(h)}</span><input type="date" data-h="${esc(h)}" value="${esc(toISO(v))}"></label>`;
+    const isImg = (h === "Постер") || (sheet==="Материалы" && h==="Ссылка");
+    const long = LONG.test(h) && !/Хэштеги/.test(h) ? true : (String(v).length > 80);
+    const input = long
+      ? `<textarea data-h="${esc(h)}" id="${id}" rows="${Math.min(18, Math.max(4, String(v).split("\n").length+1))}">${esc(v)}</textarea>`
+      : `<input type="text" data-h="${esc(h)}" id="${id}" value="${esc(v)}">`;
+    const up = isImg ? `<div class="row" style="margin-top:6px"><label class="btn small">${icon.plus} Загрузить картинку<input type="file" accept="image/*" data-up="${esc(h)}" hidden></label><span class="small muted" data-upst="${esc(h)}"></span></div>` : "";
+    return `<label class="f"><span>${esc(h)}</span>${input}${up}</label>`;
+  }).join("");
+  bg.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><form>${fields}
+    <div class="actions"><div class="row">${row ? `<button type="button" class="btn danger" data-del>Удалить</button>`:""}${extraDanger||""}</div>
+    <div class="row"><button type="button" class="btn" data-cancel>Отмена</button><button type="submit" class="btn primary">Сохранить</button></div></div></form></div>`;
+  document.body.appendChild(bg);
+  const close = () => bg.remove();
+  bg.addEventListener("click", e => { if (e.target===bg) close(); });
+  $("[data-cancel]", bg).onclick = close;
+  bg.querySelectorAll("[data-up]").forEach(inp => inp.addEventListener("change", async () => {
+    const f = inp.files[0]; if(!f) return;
+    const h = inp.dataset.up, st = bg.querySelector(`[data-upst="${CSS.escape(h)}"]`);
+    st.innerHTML = '<span class="spin"></span> загружаю…';
+    try{
+      const data = await shrink(f);
+      const r = await api({action:"upload", name:f.name, mime:data.mime, data:data.b64});
+      bg.querySelector(`[data-h="${CSS.escape(h)}"]`).value = r.url; st.textContent = "загружено";
+    }catch(e){ st.textContent = "ошибка: "+e.message; }
+  }));
+  const del = $("[data-del]", bg);
+  if (del) del.onclick = async () => {
+    if (!await confirmBox("Удалить эту запись?")) return;
+    try{ await api({action:"delete", sheet, row: row._row, expect: row[headers(sheet)[0]]}); close(); onDone && onDone(); toast("Удалено"); }
+    catch(e){ toast(e.message, 3500); }
+  };
+  bg.querySelectorAll("[data-extra]").forEach(b => b.onclick = () => { close(); });
+  $("form", bg).onsubmit = async e => {
+    e.preventDefault();
+    const values = {};
+    bg.querySelectorAll("[data-h]").forEach(el => {
+      const h = el.dataset.h;
+      let v = el.type==="checkbox" ? el.checked : el.value;
+      if (el.type==="date" && v) v = v;
+      if (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v.trim()) && /ID|Порядок|оценка|Год|№|Звёзды/.test(h) && !/Звёзды/.test(h)) v = Number(v);
+      values[h] = v;
+    });
+    Object.keys(preset).forEach(k => { if (!(k in values)) values[k] = preset[k]; });
+    const btn = $("button[type=submit]", bg); btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+    try{
+      if (row) await api({action:"update", sheet, row: row._row, expect: row[headers(sheet)[0]], values});
+      else await api({action:"append", sheet, values});
+      close(); onDone && onDone(); toast("Сохранено");
+    }catch(err){ btn.disabled=false; btn.textContent="Сохранить"; toast(err.message, 3500); }
+  };
+  setTimeout(() => { const f = bg.querySelector("input[type=text],textarea"); if (f && !row) f.focus(); }, 50);
+  return bg;
+}
+function confirmBox(msg){
+  return new Promise(res => {
+    const bg = document.createElement("div"); bg.className="sheet-bg";
+    bg.innerHTML = `<div class="sheet" style="max-width:420px"><h3>${esc(msg)}</h3><div class="actions" style="position:static"><span></span><div class="row"><button class="btn" data-n>Отмена</button><button class="btn primary" data-y>Да</button></div></div></div>`;
+    document.body.appendChild(bg);
+    $("[data-n]",bg).onclick = () => { bg.remove(); res(false); };
+    $("[data-y]",bg).onclick = () => { bg.remove(); res(true); };
+  });
+}
+async function shrink(file){
+  const img = await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=URL.createObjectURL(file); });
+  const max = 1600, k = Math.min(1, max/Math.max(img.width,img.height));
+  const c = document.createElement("canvas"); c.width=Math.round(img.width*k); c.height=Math.round(img.height*k);
+  c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+  const url = c.toDataURL("image/jpeg",0.86);
+  return {mime:"image/jpeg", b64:url.split(",")[1]};
+}
+function toISO(v){
+  if (!v) return "";
+  if (/^\d{4}-\d{2}-\d{2}/.test(v)) return String(v).slice(0,10);
+  const m = String(v).match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/); if (m) return `${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;
+  return "";
+}
+function parseRuDate(s){
+  const out = [];
+  const re = /(\d{1,2})\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)\s+(\d{4})/g;
+  let m; while ((m = re.exec(String(s||"")))) out.push(`${m[3]}-${String(MONTHS.indexOf(m[2])+1).padStart(2,"0")}-${m[1].padStart(2,"0")}`);
+  return out;
+}
+
+/* ============ маршруты ============ */
+function setTop(title, back){
+  $("#title").textContent = title;
+  $("#back").classList.toggle("hidden", !back);
+  document.title = title + " · Movie App";
+}
+function setNav(hash){
+  const sec = hash.startsWith("#/search") ? "#/search" : hash.startsWith("#/calendar") ? "#/calendar" : hash.startsWith("#/prompts") ? "#/prompts" : hash.startsWith("#/settings") ? "#/settings" : "#/";
+  document.querySelectorAll(".nav button").forEach(b => b.setAttribute("aria-current", b.dataset.go===sec ? "page" : "false"));
+}
+function route(){
+  const h = location.hash || "#/";
+  setNav(h);
+  const fab = $(".fab"); if (fab) fab.remove();
+  if (!DATA && !h.startsWith("#/settings")) return viewWelcome();
+  const p = h.slice(2).split("/").map(decodeURIComponent);
+  if (p[0]==="film" && p[1]) return viewFilm(p[1], p[2]);
+  if (p[0]==="person" && p[1]) return viewPerson(p[1]);
+  if (p[0]==="search") return viewSearch(p[1]||"");
+  if (p[0]==="calendar") return viewCalendar(p[1]);
+  if (p[0]==="prompts") return viewPrompts();
+  if (p[0]==="settings") return viewSettings();
+  return viewLibrary();
+}
+function rerender(){ const y = scrollY; route(); scrollTo(0,y); }
+
+/* ============ экран: приветствие ============ */
+function viewWelcome(){
+  setTop("Movie App", false);
+  $("#view").innerHTML = `<div class="welcome"><h1>Movie App</h1>
+  <p>Чтобы приложение показало ваши фильмы, ему нужна ссылка на таблицу «Movie App». Откройте <a href="#/settings">Настройки</a> и вставьте её.</p></div>`;
+}
+
+/* ============ экран: библиотека ============ */
+let libState = {q:"", filter:"all", sort:"new"};
+function viewLibrary(){
+  setTop("Фильмы", false);
+  const films = rows("Фильмы");
+  const v = $("#view");
+  v.innerHTML = `<div class="lib-tools"><input class="q" type="search" placeholder="Название, актёр, режиссёр…" value="${esc(libState.q)}" aria-label="Быстрый поиск">
+    <select id="sort" style="width:auto" aria-label="Сортировка"><option value="new">Сначала новые</option><option value="old">Сначала старые</option><option value="score">По оценке</option><option value="name">По названию</option></select></div>
+    <div class="chips" id="filters">
+      <button class="chip" data-f="all">Все</button><button class="chip" data-f="work">В работе</button><button class="chip" data-f="done">Готово</button>
+      ${rows("Список этапов").map(s=>`<button class="chip" data-f="st:${esc(s["Этап"])}">Не готово: ${esc(s["Этап"])}</button>`).join("")}
+    </div><div class="grid" id="grid"></div>`;
+  $("#sort").value = libState.sort;
+  const draw = () => {
+    const q = norm(libState.q);
+    let list = films.filter(f => {
+      if (q){
+        const ppl = rows("Люди").filter(p=>fid(p)===String(f.ID)).map(p=>p["Имя"]+" "+p["Имя (англ.)"]).join(" ");
+        if (!norm(f["Название"]+" "+f["Оригинальное название"]+" "+f["Год"]+" "+ppl).includes(q)) return false;
+      }
+      const pr = progress(f.ID);
+      if (libState.filter==="work" && !(pr!==null && pr<1)) return false;
+      if (libState.filter==="done" && pr!==1) return false;
+      if (libState.filter.startsWith("st:")){
+        const st = stagesOf(f.ID).find(r=>r["Этап"]===libState.filter.slice(3));
+        if (!st || truthy(st["Готово"])) return false;
+      }
+      return true;
+    });
+    const s = libState.sort;
+    list.sort((a,b)=> s==="name" ? String(a["Название"]).localeCompare(String(b["Название"]),"ru") : s==="score" ? (+b["Моя оценка"]||0)-(+a["Моя оценка"]||0) : s==="old" ? (+a.ID)-(+b.ID) : (+b.ID)-(+a.ID));
+    $("#grid").innerHTML = list.length ? list.map(f => {
+      const pr = progress(f.ID);
+      return `<a class="card" href="#/film/${encodeURIComponent(f.ID)}">${posterHTML(f)}<div class="t">${esc(f["Название"])}</div><div class="o">${esc(f["Оригинальное название"]||"")}${f["Год"]?" · "+esc(f["Год"]):""}</div>${pr!==null?`<div class="prog" title="Этапы"><i style="width:${Math.round(pr*100)}%"></i></div>`:""}</a>`;
+    }).join("") : `<div class="empty">Ничего не найдено</div>`;
+    document.querySelectorAll("#filters .chip").forEach(c => c.setAttribute("aria-pressed", c.dataset.f===libState.filter));
+  };
+  draw();
+  $(".q").addEventListener("input", e => { libState.q = e.target.value; draw(); });
+  $("#sort").onchange = e => { libState.sort = e.target.value; draw(); };
+  $("#filters").onclick = e => { const c = e.target.closest(".chip"); if(!c) return; libState.filter = c.dataset.f; draw(); };
+  addFab("Новый фильм", () => newFilm());
+}
+function addFab(label, fn){
+  const b = document.createElement("button"); b.className="fab"; b.setAttribute("aria-label", label); b.innerHTML = icon.plus; b.onclick = fn;
+  document.body.appendChild(b);
+}
+function newFilm(){
+  const hs = headers("Фильмы").filter(h=>h!=="ID");
+  const bg = document.createElement("div"); bg.className="sheet-bg";
+  bg.innerHTML = `<div class="sheet"><h3>Новый фильм</h3><form>
+    ${hs.map(h=>`<label class="f"><span>${esc(h)}</span><input type="text" data-h="${esc(h)}" ${h==="Год"?`value="${new Date().getFullYear()}"`:""}></label>`).join("")}
+    <p class="small muted">Этапы создадутся сами из вкладки «Список этапов».</p>
+    <div class="actions"><span></span><div class="row"><button type="button" class="btn" data-c>Отмена</button><button class="btn primary">Создать</button></div></div></form></div>`;
+  document.body.appendChild(bg);
+  $("[data-c]",bg).onclick = () => bg.remove();
+  $("form",bg).onsubmit = async e => {
+    e.preventDefault();
+    const values = {}; bg.querySelectorAll("[data-h]").forEach(i => { values[i.dataset.h] = /Год|оценка/.test(i.dataset.h) && i.value.trim() && !isNaN(i.value) ? Number(i.value) : i.value; });
+    if (!values["Название"]) { toast("Нужно название"); return; }
+    try{ const r = await api({action:"newFilm", values}); bg.remove(); location.hash = "#/film/"+r.id; toast("Фильм создан"); }
+    catch(err){ toast(err.message, 3500); }
+  };
+}
+
+/* ============ экран: фильм ============ */
+const filmTab = {};
+function viewFilm(id, tab){
+  const f = filmById(id);
+  if (!f){ setTop("Фильм", true); $("#view").innerHTML = `<div class="empty">Фильм не найден</div>`; return; }
+  setTop(f["Название"], true);
+  const people = rows("Люди").filter(r=>fid(r)===String(id));
+  const crew = role => people.filter(p=>new RegExp(role,"i").test(p["Кто"])).map(p=>`<a href="#/person/${encodeURIComponent(p["Имя"])}">${esc(p["Имя"])}</a>`).join(", ");
+  const spr = rows("Справки").filter(r=>fid(r)===String(id));
+  const types = SPRAVKI_ORDER.filter(t => spr.some(r=>r["Справка"]===t)).concat([...new Set(spr.map(r=>r["Справка"]))].filter(t=>!SPRAVKI_ORDER.includes(t)));
+  const tabs = [["kub","Кубик"]].concat(types.map(t=>["s:"+t, SPRAVKA_TAB[t]||t]));
+  if (!types.includes("Связи") && rows("Связи").some(r=>fid(r)===String(id))) tabs.push(["s:Связи","Связи"]);
+  tabs.push(["people","Люди"],["lb","Letterboxd"],["stages","Этапы"],["video","Ролик"],["mat","Материалы"],["src","Источники"]);
+  const cur = tab || filmTab[id] || "kub";
+  filmTab[id] = cur;
+  const pr = progress(id);
+  const fact = (k, v) => v ? `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>` : "";
+  const badge = (v, l, cls="") => v!=="" && v!=null ? `<div class="badge ${cls}"><b>${esc(v)}</b><small>${l}</small></div>` : "";
+  $("#view").innerHTML = `
+  <div class="hero">${posterHTML(f)}
+    <div><h1>${esc(f["Название"])}</h1><p class="orig">${esc(f["Оригинальное название"]||"")}${f["Год"]?" · "+esc(f["Год"]):""} ${f["Значки"]?`· ${esc(f["Значки"])}`:""}</p>
+    <div class="badges">${badge(f["Моя оценка"]!==""&&f["Моя оценка"]!=null?f["Моя оценка"]+"/10":"","моя оценка","me")}${badge(f["Rotten Tomatoes"],"Rotten Tomatoes")}${badge(f["Metacritic"],"Metacritic")}${pr!==null?badge(Math.round(pr*100)+"%","этапы готовы"):""}</div>
+    <div class="row">${isURL(f.IMDb)?`<a class="btn small" href="${esc(f.IMDb)}" target="_blank" rel="noopener">${icon.ext} IMDb</a>`:""}${isURL(f.Letterboxd)?`<a class="btn small" href="${esc(f.Letterboxd)}" target="_blank" rel="noopener">${icon.ext} Letterboxd</a>`:`<a class="btn small" href="https://letterboxd.com/search/${encodeURIComponent(f["Оригинальное название"]||f["Название"])}/" target="_blank" rel="noopener">${icon.ext} Найти на Letterboxd</a>`}
+      <button class="btn small" id="editFilm">${icon.edit} Изменить</button></div></div></div>
+  <dl class="facts">${fact("Режиссёр", crew("Режисс"))}${fact("Сценарий", crew("Сценари"))}${fact("Композитор", crew("Композит"))}${fact("Выход в США", esc(f["Выход в США"]))}${fact("Выход в России", esc(f["Выход в России"]))}${fact("Хронометраж", esc(f["Хронометраж"]))}${fact("Дистрибьютор", esc(f["Дистрибьютор"]))}${fact("Бюджет", esc(f["Бюджет"]))}${fact("Сборы", esc(f["Сборы"]))}${fact("Шансы на Оскар", esc(f["Шансы на Оскар"]))}</dl>
+  <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-t="${esc(k)}" aria-selected="${k===cur}">${esc(l)}</button>`).join("")}</div>
+  <section class="panel" id="panel"></section>`;
+  $(".tabs").onclick = e => { const b = e.target.closest("button"); if(!b) return; filmTab[id]=b.dataset.t; history.replaceState(null,"","#/film/"+encodeURIComponent(id)+"/"+encodeURIComponent(b.dataset.t)); viewFilm(id, b.dataset.t); };
+  const sel = $(`.tabs [aria-selected="true"]`); if (sel) sel.scrollIntoView({inline:"center",block:"nearest"});
+  $("#editFilm").onclick = () => sheetForm({title:"Фильм", sheet:"Фильмы", row:f, hide:["ID"], onDone:rerender,
+    extraDanger:`<button type="button" class="btn danger" id="delFilm">Удалить фильм целиком</button>`});
+  setTimeout(()=>{ const d=$("#delFilm"); if(d) d.onclick = async () => {
+    if (!await confirmBox("Удалить фильм и все его данные из всех вкладок?")) return;
+    try{ await api({action:"deleteFilm", id:f.ID}); document.querySelector(".sheet-bg")?.remove(); location.hash="#/"; toast("Фильм удалён"); }catch(e){ toast(e.message,3500); }
+  }; },0);
+  const P = $("#panel");
+  if (cur==="kub") return panelKub(P, f);
+  if (cur.startsWith("s:")) return panelSpravka(P, f, cur.slice(2));
+  if (cur==="people") return panelPeople(P, f);
+  if (cur==="lb") return panelLB(P, f);
+  if (cur==="stages") return panelStages(P, f);
+  if (cur==="video") return panelVideo(P, f);
+  if (cur==="mat") return panelMat(P, f);
+  if (cur==="src") return panelSrc(P, f);
+}
+function addBtn(label, fn){ return Object.assign(document.createElement("button"),{className:"btn small",innerHTML:icon.plus+" "+esc(label),onclick:fn}); }
+
+const kubVer = {};
+function panelKub(P, f){
+  const all = rows("Тексты кубика").filter(r=>fid(r)===String(f.ID));
+  const vers = all.map(r=>r["Версия"]);
+  let cur = kubVer[f.ID] && vers.includes(kubVer[f.ID]) ? kubVer[f.ID] : vers[0];
+  const r = all.find(x=>x["Версия"]===cur);
+  const en = r && /англ/i.test(cur);
+  P.innerHTML = `<div class="row" style="justify-content:space-between"><div class="seg">${vers.map(v=>`<button data-v="${esc(v)}" aria-pressed="${v===cur}">${esc(v)}</button>`).join("")}</div><div class="row" id="kubBtns"></div></div>
+  ${r ? `<div class="box kub text">
+    <p>${inline(esc(r["Описание"])).replace(/\n/g,"<br>")}</p>
+    <div class="lbl">❤️ ${en?"PROS":"ПЛЮСЫ"}</div><p>${inline(esc(r["Плюсы"])).replace(/\n/g,"<br>")}</p>
+    <div class="lbl">💔 ${en?"CONS":"МИНУСЫ"}</div><p>${inline(esc(r["Минусы"])).replace(/\n/g,"<br>")}</p>
+    <p>${inline(esc(r["Вывод"])).replace(/\n/g,"<br>")}</p>
+    <div class="tags">${String(r["Хэштеги"]||"").split(/\s+/).filter(Boolean).map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div></div>`
+  : `<div class="empty">Текста кубика пока нет</div>`}`;
+  P.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { kubVer[f.ID]=b.dataset.v; panelKub(P,f); });
+  const B = $("#kubBtns");
+  if (r){
+    const full = `${r["Описание"]}\n\n❤️ ${en?"PROS":"ПЛЮСЫ"}\n${r["Плюсы"]}\n\n💔 ${en?"CONS":"МИНУСЫ"}\n${r["Минусы"]}\n\n${r["Вывод"]}\n________________\n${r["Хэштеги"]}`;
+    B.append(Object.assign(document.createElement("button"),{className:"btn small",innerHTML:icon.copy+" Копировать",onclick:()=>copyText(full)}));
+    B.append(Object.assign(document.createElement("button"),{className:"btn small",innerHTML:icon.edit+" Изменить",onclick:()=>sheetForm({title:"Текст кубика · "+cur, sheet:"Тексты кубика", row:r, hide:["ID фильма"], onDone:rerender})}));
+  }
+  B.append(addBtn("Версия", ()=>sheetForm({title:"Новая версия текста", sheet:"Тексты кубика", preset:{"ID фильма":+f.ID}, hide:["ID фильма"], onDone:rerender})));
+}
+
+const sprVer = {};
+function panelSpravka(P, f, type){
+  const all = rows("Справки").filter(r=>fid(r)===String(f.ID) && r["Справка"]===type);
+  const vers = [...new Set(all.map(r=>String(r["Версия"]||"")))];
+  let cur = sprVer[f.ID+type] !== undefined && vers.includes(sprVer[f.ID+type]) ? sprVer[f.ID+type] : vers[vers.length-1];
+  const secs = all.filter(r=>String(r["Версия"]||"")===cur).sort((a,b)=>(+a["Порядок"]||0)-(+b["Порядок"]||0));
+  let links = "";
+  if (type==="Связи"){
+    const L = rows("Связи").filter(r=>fid(r)===String(f.ID));
+    if (L.length) links = `<h2>Связанные фильмы</h2><div class="list">${L.map((l,i)=>{
+      const inApp = l["ID в приложении"] ? filmById(l["ID в приложении"]) : null;
+      return `<div class="item"><div class="main"><b>${inApp?`<a href="#/film/${encodeURIComponent(inApp.ID)}">${esc(l["Фильм"])}</a>`:esc(l["Фильм"])}${l["Год"]?` <span class="muted">(${esc(l["Год"])})</span>`:""}</b><div class="sub">${esc(l["Связь"])}</div></div><button class="iconbtn" data-link="${i}" aria-label="Изменить">${icon.edit}</button></div>`;}).join("")}</div>`;
+  }
+  P.innerHTML = `<div class="row" style="justify-content:space-between">${vers.length>1?`<div class="seg">${vers.map(v=>`<button data-v="${esc(v)}" aria-pressed="${v===cur}">${esc(v||"основная")}</button>`).join("")}</div>`:"<span></span>"}<div class="row" id="sBtns"></div></div>
+  ${links}
+  ${secs.map((s,i)=>`<div class="sec"><h2>${inline(esc(s["Заголовок"]))}</h2><button class="iconbtn edit" data-i="${i}" aria-label="Изменить раздел">${icon.edit}</button><div class="text">${renderText(s["Текст"])}</div></div>`).join("") || (links?"":`<div class="empty">Пусто</div>`)}`;
+  P.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { sprVer[f.ID+type]=b.dataset.v; panelSpravka(P,f,type); });
+  P.querySelectorAll("[data-i]").forEach(b => b.onclick = () => sheetForm({title:"Раздел справки", sheet:"Справки", row:secs[+b.dataset.i], hide:["ID фильма"], onDone:rerender}));
+  if (type==="Связи"){ const L = rows("Связи").filter(r=>fid(r)===String(f.ID));
+    P.querySelectorAll("[data-link]").forEach(b => b.onclick = () => sheetForm({title:"Связь", sheet:"Связи", row:L[+b.dataset.link], hide:["ID фильма"], onDone:rerender}));
+    $("#sBtns").append(addBtn("Связь", ()=>sheetForm({title:"Новая связь", sheet:"Связи", preset:{"ID фильма":+f.ID}, hide:["ID фильма"], onDone:rerender})));
+  }
+  const nextOrder = (Math.max(0,...secs.map(s=>+s["Порядок"]||0))+1);
+  $("#sBtns").append(addBtn("Раздел", ()=>sheetForm({title:"Новый раздел", sheet:"Справки", preset:{"ID фильма":+f.ID,"Справка":type,"Версия":cur,"Порядок":nextOrder}, hide:["ID фильма"], onDone:rerender})));
+}
+
+function panelPeople(P, f){
+  const ppl = rows("Люди").filter(r=>fid(r)===String(f.ID));
+  const actors = ppl.filter(p=>/Актёр|Актер|Актриса/i.test(p["Кто"]));
+  const crew = ppl.filter(p=>!actors.includes(p));
+  const card = p => { const others = rows("Люди").filter(x=>x["Имя"]===p["Имя"] && fid(x)!==String(f.ID)).length;
+    return `<div class="item person" data-n="${esc(p["Имя"])}"><div class="main"><b>${esc(p["Имя"])}</b><div class="sub">${esc(p["Кто"])}${p["Персонаж"]?" · "+esc(p["Персонаж"]):""}${others?` · ещё ${others} ${others===1?"фильм":"фильма"}`:""}</div><div class="sub">${esc(p["Имя (англ.)"]||"")}</div></div><button class="iconbtn" data-e="${ppl.indexOf(p)}" aria-label="Изменить">${icon.edit}</button></div>`; };
+  P.innerHTML = `<div class="row" style="justify-content:flex-end" id="pBtns"></div>${crew.length?`<h2>Создатели</h2><div class="ppl">${crew.map(card).join("")}</div>`:""}${actors.length?`<h2>Актёры</h2><div class="ppl">${actors.map(card).join("")}</div>`:""}${ppl.length?"":`<div class="empty">Пусто</div>`}`;
+  P.querySelectorAll(".person").forEach(el => el.onclick = e => { if (e.target.closest("[data-e]")) return; location.hash = "#/person/"+encodeURIComponent(el.dataset.n); });
+  P.querySelectorAll("[data-e]").forEach(b => b.onclick = () => sheetForm({title:"Человек", sheet:"Люди", row:ppl[+b.dataset.e], hide:["ID фильма"], onDone:rerender}));
+  $("#pBtns").append(addBtn("Человек", ()=>sheetForm({title:"Новый человек", sheet:"Люди", preset:{"ID фильма":+f.ID}, hide:["ID фильма"], onDone:rerender})));
+}
+
+const lbState = {};
+function panelLB(P, f){
+  const all = rows("Цитаты Letterboxd").filter(r=>fid(r)===String(f.ID));
+  const st = lbState[f.ID] || (lbState[f.ID] = {q:"", tag:""});
+  const tagsAll = [...new Set(all.flatMap(r=>String(r["Метки"]||"").split(/[,;]\s*/).filter(Boolean)))];
+  P.innerHTML = `<div class="lib-tools"><input class="q" type="search" placeholder="Поиск по цитате, переводу или автору" value="${esc(st.q)}"><div id="lbBtns" class="row"></div></div>
+    ${tagsAll.length?`<div class="chips"><button class="chip" data-tag="" aria-pressed="${!st.tag}">Все</button>${tagsAll.map(t=>`<button class="chip" data-tag="${esc(t)}" aria-pressed="${st.tag===t}">${esc(t)}</button>`).join("")}</div>`:""}
+    <div id="lbList"></div>`;
+  const draw = () => {
+    const q = norm(st.q);
+    const list = all.filter(r => (!st.tag || String(r["Метки"]).includes(st.tag)) && (!q || norm(r["Оригинал"]+" "+r["Перевод"]+" "+r["Автор"]).includes(q)));
+    $("#lbList").innerHTML = list.length ? list.map(r=>`<blockquote><p class="orig">“${esc(r["Оригинал"])}”</p><p class="tr">${esc(r["Перевод"])}</p>
+      <p class="small muted" style="margin:6px 0 0">${esc(r["Автор"]||"")} ${esc(r["Звёзды"]||"")} ${isURL(r["Ссылка"])?`<a href="${esc(r["Ссылка"])}" target="_blank" rel="noopener">отзыв</a>`:""} <button class="btn small" data-e="${all.indexOf(r)}" style="margin-left:6px">${icon.edit}</button></p></blockquote>`).join("")
+      : `<div class="empty">${all.length?"Ничего не найдено":"Цитат пока нет. Промпт для них есть в разделе «Промпты»."}</div>`;
+    P.querySelectorAll("[data-e]").forEach(b => b.onclick = () => sheetForm({title:"Цитата Letterboxd", sheet:"Цитаты Letterboxd", row:all[+b.dataset.e], hide:["ID фильма"], onDone:rerender}));
+  };
+  draw();
+  $(".q",P).oninput = e => { st.q = e.target.value; draw(); };
+  P.querySelectorAll("[data-tag]").forEach(b => b.onclick = () => { st.tag = b.dataset.tag; panelLB(P,f); });
+  $("#lbBtns").append(addBtn("Цитата", ()=>sheetForm({title:"Новая цитата", sheet:"Цитаты Letterboxd", preset:{"ID фильма":+f.ID}, hide:["ID фильма"], onDone:rerender})));
+}
+
+function panelStages(P, f){
+  const st = stagesOf(f.ID);
+  const done = st.filter(r=>truthy(r["Готово"])).length;
+  P.innerHTML = `<div class="row" style="justify-content:space-between"><p class="muted" style="margin:0">Готово ${done} из ${st.length}</p><div id="stBtns"></div></div>
+  <div class="prog" style="height:6px;margin:8px 0 14px"><i style="width:${st.length?Math.round(done/st.length*100):0}%"></i></div>
+  <div class="list">${st.map((r,i)=>`<div class="item stage ${truthy(r["Готово"])?"done":""}" data-i="${i}"><span class="ck">${truthy(r["Готово"])?icon.check:""}</span><div class="main"><b>${esc(r["Этап"])} ${esc(r["Пометка"]||"")}</b>${r["Дата"]?`<div class="sub">${esc(fmtDate(r["Дата"]))}</div>`:""}</div><button class="iconbtn" data-e="${i}" aria-label="Изменить">${icon.edit}</button></div>`).join("")}</div>`;
+  P.querySelectorAll(".stage").forEach(el => el.onclick = async e => {
+    if (e.target.closest("[data-e]")) return;
+    const r = st[+el.dataset.i]; const nv = !truthy(r["Готово"]);
+    const values = {"Готово": nv}; if (nv && !r["Дата"]) values["Дата"] = new Date().toISOString().slice(0,10);
+    Object.assign(r, values); panelStages(P, f);
+    try{ await api({action:"update", sheet:"Этапы", row:r._row, expect:r["ID фильма"], values}); panelStages(P, filmById(f.ID)||f); }
+    catch(err){ toast(err.message,3500); await load(true).catch(()=>{}); rerender(); }
+  });
+  P.querySelectorAll("[data-e]").forEach(b => b.onclick = () => sheetForm({title:"Этап", sheet:"Этапы", row:st[+b.dataset.e], hide:["ID фильма"], onDone:rerender}));
+  $("#stBtns").append(addBtn("Этап", ()=>sheetForm({title:"Новый этап", sheet:"Этапы", preset:{"ID фильма":+f.ID,"Готово":false}, hide:["ID фильма"], onDone:rerender})));
+}
+function fmtDate(v){ const d = toISO(v); if(!d) return v; const [y,m,dd] = d.split("-"); return `${+dd} ${MONTHS[+m-1]} ${y}`; }
+
+function panelVideo(P, f){
+  const r = rows("Ролик").find(x=>fid(x)===String(f.ID));
+  const tags = (rows("Шаблоны").find(t=>t["Название"]==="Теги ролика")||{})["Текст"]||"";
+  const fields = ["Название ролика","Таймкоды","Обзоры на другие фильмы","Хэштеги","План и сценарий","И ещё","Ссылка на ролик","Продвижение","Черновик"];
+  P.innerHTML = `<div class="row" style="justify-content:flex-end" id="vBtns"></div>
+  ${r ? fields.map(k => r[k] ? `<div class="box"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(k)}</h3><button class="btn small" data-c="${esc(k)}">${icon.copy}</button></div><div class="text" style="margin-top:8px">${isURL(r[k])?`<a href="${esc(r[k])}" target="_blank" rel="noopener">${esc(r[k])}</a>`:renderText(r[k])}</div></div>` : "").join("") : ""}
+  ${r && fields.some(k=>!r[k]) ? `<p class="muted small">Пустые поля: ${fields.filter(k=>!r[k]).map(esc).join(", ")}. Заполнить: «Изменить».</p>`:""}
+  ${tags?`<div class="box"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Теги</h3><button class="btn small" id="cTags">${icon.copy}</button></div><div class="text small" style="margin-top:8px">${renderText(tags)}</div></div>`:""}`;
+  P.querySelectorAll("[data-c]").forEach(b => b.onclick = () => copyText(String(r[b.dataset.c])));
+  const ct = $("#cTags"); if (ct) ct.onclick = () => copyText(tags);
+  $("#vBtns").append(r ? Object.assign(document.createElement("button"),{className:"btn small",innerHTML:icon.edit+" Изменить",onclick:()=>sheetForm({title:"Ролик", sheet:"Ролик", row:r, hide:["ID фильма"], onDone:rerender})})
+    : addBtn("Заполнить", ()=>sheetForm({title:"Ролик", sheet:"Ролик", preset:{"ID фильма":+f.ID,"Название ролика":f["Название"]+" -","Хэштеги":"#ОбзорФильма #"+String(f["Название"]).replace(/[^A-Za-zА-Яа-яЁё0-9]/g,"")+" #ОскарОбзор"}, hide:["ID фильма"], onDone:rerender})));
+}
+
+function panelMat(P, f){
+  const all = rows("Материалы").filter(r=>fid(r)===String(f.ID));
+  P.innerHTML = `<div class="row" style="justify-content:flex-end" id="mBtns"></div>
+  <div class="list">${all.map((r,i)=>{ const u=r["Ссылка"]; const img = isURL(u) && (/thumbnail\?id=|\.(jpe?g|png|webp|gif)(\?|$)/i.test(u) || /^data:image/.test(u));
+    return `<div class="item">${img?`<img src="${esc(u)}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px">`:""}<div class="main"><b>${esc(r["Название"]||r["Тип"]||"Материал")}</b><div class="sub">${esc(r["Тип"]||"")}</div>${isURL(u)?`<a class="small" href="${esc(u)}" target="_blank" rel="noopener" style="word-break:break-all">${esc(u.length>70?u.slice(0,70)+"…":u)}</a>`:""}</div><button class="iconbtn" data-e="${i}" aria-label="Изменить">${icon.edit}</button></div>`;}).join("") || `<div class="empty">Материалов пока нет</div>`}</div>`;
+  P.querySelectorAll("[data-e]").forEach(b => b.onclick = () => sheetForm({title:"Материал", sheet:"Материалы", row:all[+b.dataset.e], hide:["ID фильма"], onDone:rerender}));
+  $("#mBtns").append(addBtn("Материал", ()=>sheetForm({title:"Новый материал", sheet:"Материалы", preset:{"ID фильма":+f.ID}, hide:["ID фильма"], onDone:rerender})));
+}
+
+function panelSrc(P, f){
+  const all = rows("Источники").filter(r=>fid(r)===String(f.ID));
+  P.innerHTML = `<div class="row" style="justify-content:flex-end" id="srcBtns"></div>
+  <div class="list">${all.map((r,i)=>`<div class="item"><div class="main"><b>${isURL(r["Ссылка"])?`<a href="${esc(r["Ссылка"])}" target="_blank" rel="noopener">${esc(r["Издание"])}</a>`:esc(r["Издание"])}</b><div class="sub">${esc(r["Где упоминается"]||"")}</div></div><button class="iconbtn" data-e="${i}" aria-label="Изменить">${icon.edit}</button></div>`).join("") || `<div class="empty">Пусто</div>`}</div>`;
+  P.querySelectorAll("[data-e]").forEach(b => b.onclick = () => sheetForm({title:"Источник", sheet:"Источники", row:all[+b.dataset.e], hide:["ID фильма"], onDone:rerender}));
+  $("#srcBtns").append(addBtn("Источник", ()=>sheetForm({title:"Новый источник", sheet:"Источники", preset:{"ID фильма":+f.ID}, hide:["ID фильма"], onDone:rerender})));
+}
+
+/* ============ экран: человек ============ */
+function viewPerson(name){
+  setTop(name, true);
+  const rs = rows("Люди").filter(r=>r["Имя"]===name);
+  $("#view").innerHTML = `<h1 style="margin-top:20px">${esc(name)}</h1><p class="muted">${esc(rs[0]?.["Имя (англ.)"]||"")}</p>
+  <div class="grid">${rs.map(r=>{ const f = filmById(fid(r)); if(!f) return ""; return `<a class="card" href="#/film/${encodeURIComponent(f.ID)}/people">${posterHTML(f)}<div class="t">${esc(f["Название"])}</div><div class="o">${esc(r["Кто"])}${r["Персонаж"]?" · "+esc(r["Персонаж"]):""}</div></a>`; }).join("")}</div>`;
+}
+
+/* ============ экран: поиск ============ */
+const SHEET_TAB = {"Тексты кубика":"kub","Люди":"people","Цитаты Letterboxd":"lb","Этапы":"stages","Ролик":"video","Материалы":"mat","Источники":"src","Связи":"s:Связи"};
+function viewSearch(q0){
+  setTop("Поиск", false);
+  $("#view").innerHTML = `<div class="lib-tools"><input class="q" type="search" placeholder="Слово или фраза по всем фильмам" value="${esc(q0)}" autofocus></div><div id="res"></div>`;
+  const run = q => {
+    const nq = norm(q.trim());
+    history.replaceState(null,"","#/search/"+encodeURIComponent(q));
+    if (nq.length < 2){ $("#res").innerHTML = `<p class="muted">Ищет по названиям, людям, текстам кубика, справкам, цитатам, связям, этапам и материалам.</p>`; return; }
+    const words = nq.split(/\s+/);
+    const hits = [];
+    Object.entries(DATA).forEach(([sheet, s]) => {
+      if (["Шаблоны","Список этапов"].includes(sheet)) return;
+      s.rows.forEach(r => {
+        const text = s.headers.map(h=>r[h]).filter(v=>v!==""&&v!=null).join(" · ");
+        const nt = norm(text);
+        if (!words.every(w=>nt.includes(w))) return;
+        const id = sheet==="Фильмы" ? r.ID : fid(r);
+        const pos = nt.indexOf(words[0]);
+        const snip = (pos>60?"…":"") + text.slice(Math.max(0,pos-60), pos+160) + (text.length>pos+160?"…":"");
+        let href = "#/";
+        if (sheet==="Фильмы") href = "#/film/"+encodeURIComponent(id);
+        else if (sheet==="Справки") href = "#/film/"+encodeURIComponent(id)+"/"+encodeURIComponent("s:"+r["Справка"]);
+        else if (sheet==="Промпты") href = "#/prompts";
+        else if (id) href = "#/film/"+encodeURIComponent(id)+"/"+encodeURIComponent(SHEET_TAB[sheet]||"kub");
+        const f = id ? filmById(id) : null;
+        hits.push({sheet, href, title: (f?f["Название"]:"")+(sheet==="Справки"?" · "+r["Справка"]+" · "+r["Заголовок"]: sheet==="Фильмы"?"":" · "+sheet), snip});
+      });
+    });
+    const hl = s => { let h = esc(s); words.forEach(w => { if(!w) return; h = h.replace(new RegExp("("+w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/е/g,"[её]")+")","gi"),"<mark>$1</mark>"); }); return h; };
+    $("#res").innerHTML = `<p class="muted small">Найдено: ${hits.length}</p>` + hits.slice(0,200).map(h=>`<a class="hit" href="${h.href}"><b>${esc(h.title||h.sheet)}</b><div class="where">${esc(h.sheet)}</div><div>${hl(h.snip)}</div></a>`).join("");
+  };
+  const inp = $(".q"); inp.oninput = e => run(e.target.value); run(q0);
+  setTimeout(()=>inp.focus(),50);
+}
+
+/* ============ экран: календарь ============ */
+function viewCalendar(ym){
+  setTop("Календарь", false);
+  const now = new Date();
+  let [y,m] = (ym||`${now.getFullYear()}-${now.getMonth()+1}`).split("-").map(Number);
+  const events = [];
+  rows("Этапы").forEach(r => { const d = toISO(r["Дата"]); if (!d) return; const f = filmById(fid(r)); events.push({d, title:f?f["Название"]:"", kind:r["Этап"], ok:truthy(r["Готово"]), href:"#/film/"+encodeURIComponent(fid(r))+"/stages"}); });
+  rows("Фильмы").forEach(f => {
+    parseRuDate(f["Выход в США"]).forEach((d,i)=>events.push({d, title:f["Название"], kind:i===0?"Выход в США":"Выход в США (ещё дата)", rel:true, href:"#/film/"+encodeURIComponent(f.ID)}));
+    parseRuDate(f["Выход в России"]).forEach(d=>events.push({d, title:f["Название"], kind:"Выход в России", rel:true, href:"#/film/"+encodeURIComponent(f.ID)}));
+  });
+  const key = `${y}-${String(m).padStart(2,"0")}`;
+  const mon = events.filter(e=>e.d.startsWith(key)).sort((a,b)=>a.d.localeCompare(b.d));
+  const days = {}; mon.forEach(e => (days[e.d] = days[e.d] || []).push(e));
+  const prev = m===1?`${y-1}-12`:`${y}-${m-1}`, next = m===12?`${y+1}-1`:`${y}-${m+1}`;
+  const wd = ["вс","пн","вт","ср","чт","пт","сб"];
+  $("#view").innerHTML = `<div class="cal-head"><a class="iconbtn" href="#/calendar/${prev}" aria-label="Предыдущий месяц"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></a><h2>${MONTHS_N[m-1]} ${y}</h2><a class="iconbtn" href="#/calendar/${next}" aria-label="Следующий месяц"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></a></div>
+  ${Object.keys(days).length ? Object.entries(days).map(([d,es])=>{ const dt=new Date(d+"T12:00:00"); return `<div class="day"><div class="d">${dt.getDate()}<small>${wd[dt.getDay()]}</small></div><div>${es.map(e=>`<a class="ev ${e.rel?"rel":e.ok?"ok":""}" href="${e.href}"><b>${esc(e.title)}</b><div class="k">${esc(e.kind)}${e.rel?"":e.ok?" · готово":" · запланировано"}</div></a>`).join("")}</div></div>`; }).join("")
+    : `<div class="empty">В этом месяце событий нет.<br><span class="small">Сюда попадают даты этапов и даты выхода фильмов.</span></div>`}`;
+}
+
+/* ============ экран: промпты ============ */
+function viewPrompts(){
+  setTop("Промпты", false);
+  const films = rows("Фильмы");
+  const pr = rows("Промпты").slice().sort((a,b)=>(+a["№"]||0)-(+b["№"]||0));
+  const sel = localStorage.getItem("movieapp.pfilm") || (films[films.length-1]||{}).ID || "";
+  $("#view").innerHTML = `<label class="f" style="margin-top:16px"><span>Фильм для подстановки вместо «Provided Input»</span><select id="pf"><option value="">без фильма</option>${films.map(f=>`<option value="${esc(f.ID)}" ${String(f.ID)===String(sel)?"selected":""}>${esc(f["Название"])}${f["Оригинальное название"]?" / "+esc(f["Оригинальное название"]):""}</option>`).join("")}</select></label>
+  <div class="row" style="justify-content:flex-end" id="prBtns"></div>
+  <div class="list">${pr.map((p,i)=>`<div class="item"><div class="main"><b>${esc(p["№"])}. ${esc(p["Название"])}</b><div class="sub">${p["Куда идёт результат"]?"→ "+esc(p["Куда идёт результат"]):""}</div>
+    <details><summary class="small muted" style="cursor:pointer">текст</summary><div class="small" style="white-space:pre-wrap;margin-top:6px">${esc(p["Текст промпта"])}</div></details></div>
+    <div class="row" style="flex-direction:column"><button class="btn small" data-c="${i}">${icon.copy} Копировать</button><button class="btn small" data-e="${i}">${icon.edit}</button></div></div>`).join("")}</div>`;
+  $("#pf").onchange = e => localStorage.setItem("movieapp.pfilm", e.target.value);
+  const fill = t => { const f = filmById($("#pf").value); if (!f) return t; const name = (f["Оригинальное название"]||f["Название"]) + (f["Год"]?` (${f["Год"]})`:""); return String(t).replace(/Provided Input/g, name); };
+  document.querySelectorAll("#view [data-c]").forEach(b => b.onclick = () => copyText(fill(pr[+b.dataset.c]["Текст промпта"])));
+  document.querySelectorAll("#view [data-e]").forEach(b => b.onclick = () => sheetForm({title:"Промпт", sheet:"Промпты", row:pr[+b.dataset.e], onDone:rerender}));
+  $("#prBtns").append(addBtn("Промпт", ()=>sheetForm({title:"Новый промпт", sheet:"Промпты", preset:{"№":(Math.max(0,...pr.map(p=>+p["№"]||0))+1)}, onDone:rerender})));
+}
+
+/* ============ экран: настройки ============ */
+function viewSettings(){
+  setTop("Настройки", false);
+  const t = localStorage.getItem(LS_TIME);
+  $("#view").innerHTML = `<div style="max-width:640px;margin-top:16px">
+  <label class="f"><span>Ссылка на таблицу (веб-приложение Apps Script)</span><input type="url" id="api" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(API)}"></label>
+  <details style="margin:0 0 14px"><summary class="small muted" style="cursor:pointer">Ключ доступа (если задан в скрипте)</summary><input type="text" id="key" style="margin-top:8px" value="${esc(localStorage.getItem(LS_KEY)||"")}"></details>
+  <div class="row"><button class="btn primary" id="save">Сохранить и загрузить</button><a class="btn" href="https://docs.google.com/spreadsheets/d/1ELYG3fuqWpCj4JXUfbvIJr36I8pDKpp8n0P6xPvA0q8/edit" target="_blank" rel="noopener">${icon.ext} Открыть таблицу</a></div>
+  <p class="muted small" style="margin-top:14px">${DEMO?"Демо-режим: изменения не сохраняются.":t?"Данные загружены: "+new Date(t).toLocaleString("ru-RU"):""}</p>
+  <p class="muted small">Фильмов: ${rows("Фильмы").length} · разделов справок: ${rows("Справки").length} · людей: ${rows("Люди").length}</p></div>`;
+  $("#save").onclick = async () => {
+    API = $("#api").value.trim(); localStorage.setItem(LS_API, API);
+    const k = $("#key").value.trim(); if (k) localStorage.setItem(LS_KEY, k); else localStorage.removeItem(LS_KEY);
+    $("#save").innerHTML = '<span class="spin"></span>';
+    try{ await load(true); toast("Загружено"); location.hash = "#/"; }
+    catch(e){ toast("Не удалось загрузить: "+e.message, 4000); $("#save").textContent = "Сохранить и загрузить"; }
+  };
+}
+
+/* ============ запуск ============ */
+document.querySelectorAll(".nav button").forEach(b => b.onclick = () => { location.hash = b.dataset.go; });
+$("#back").onclick = () => { if (history.length > 1) history.back(); else location.hash = "#/"; };
+$("#reload").onclick = async () => { try{ await load(true); rerender(); toast("Обновлено"); }catch(e){ toast("Нет связи: "+e.message, 3500); } };
+addEventListener("hashchange", () => { route(); scrollTo(0,0); });
+(async () => {
+  try{ await load(false); }catch(e){}
+  route();
+  if (!DEMO && API && localStorage.getItem(LS_DATA)) { load(true).then(()=>{ if(!document.querySelector(".sheet-bg")) rerender(); }).catch(()=>{}); }
+})();
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("./sw.js").catch(()=>{});
+</script>
+</body>
+</html>
