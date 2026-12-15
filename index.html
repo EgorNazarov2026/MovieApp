@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -202,24 +202,38 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px;padding:0 2px
 .welcome{max-width:620px;margin:30px auto}
 .welcome ol{padding-left:22px}
 .welcome li{margin-bottom:8px}
+.flist{margin:4px 0 10px}
+.frow{position:relative;display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}
+.frow:last-child{border-bottom:0}
+.thumb{width:58px;flex:none}
+.thumb .poster{border-radius:6px}
+.thumb .poster .ph,.thumb .poster .score{display:none}
+.names{min-width:0;flex:1;padding-right:2px}
+.names .ru{font-weight:800;font-size:17px;line-height:1.2;text-transform:uppercase;letter-spacing:.01em}
+.names .en{font-size:13.5px;color:var(--muted);margin-top:3px;line-height:1.25;padding-right:84px}
+.marks{position:absolute;right:0;bottom:10px;display:flex;gap:6px}
+.mk{width:20px;height:20px;color:var(--line);display:block}
+.mk svg{width:20px;height:20px;display:block}
+.mk.on{color:#2f7d4a}
+@media (prefers-color-scheme: dark){.mk.on{color:#6fbf86}}
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <button class="backbtn hidden" id="back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span>Назад</span></button>
-  <button class="plusbtn hidden" id="addFilm" aria-label="Новый фильм"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4.5v15M4.5 12h15"/></svg></button>
-  <div class="title" id="title">Фильмы</div>
+  <button class="backbtn hidden" id="back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span>Back</span></button>
+  <button class="plusbtn hidden" id="addFilm" aria-label="New movie"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4.5v15M4.5 12h15"/></svg></button>
+  <div class="title" id="title">Movies</div>
   <button class="sync" id="sync" aria-live="polite"></button>
 </div><div class="loadbar" id="loadbar"><i></i></div></header>
 
 <main class="wrap" id="view"></main>
 
-<nav class="nav" aria-label="Разделы">
-  <button data-go="#/" aria-label="Фильмы"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect class="f" x="3" y="4" width="18" height="16" rx="3"/><path class="k" d="M7.5 4v16M16.5 4v16M3 9.5h4.5M3 14.5h4.5M16.5 9.5H21M16.5 14.5H21"/></svg></button>
-  <button data-go="#/search" aria-label="Поиск"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5l-4.6-4.6"/></svg></button>
-  <button data-go="#/calendar" aria-label="Календарь"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect class="f" x="3" y="5" width="18" height="16" rx="3"/><path class="k" d="M3 10h18"/><path d="M8 3v4M16 3v4"/></svg></button>
-  <button data-go="#/prompts" aria-label="Промпты"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="f" d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-5 4z"/><path class="k" d="M8.5 9h7M8.5 12h4.5"/></svg></button>
-  <button data-go="#/settings" aria-label="Настройки"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="f" d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/><circle class="k" cx="12" cy="12" r="3"/></svg></button>
+<nav class="nav" aria-label="Sections">
+  <button data-go="#/" aria-label="Movies"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect class="f" x="3" y="4" width="18" height="16" rx="3"/><path class="k" d="M7.5 4v16M16.5 4v16M3 9.5h4.5M3 14.5h4.5M16.5 9.5H21M16.5 14.5H21"/></svg></button>
+  <button data-go="#/search" aria-label="Search"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5l-4.6-4.6"/></svg></button>
+  <button data-go="#/calendar" aria-label="Calendar"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect class="f" x="3" y="5" width="18" height="16" rx="3"/><path class="k" d="M3 10h18"/><path d="M8 3v4M16 3v4"/></svg></button>
+  <button data-go="#/prompts" aria-label="Prompts"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="f" d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-5 4z"/><path class="k" d="M8.5 9h7M8.5 12h4.5"/></svg></button>
+  <button data-go="#/settings" aria-label="Settings"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="f" d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/><circle class="k" cx="12" cy="12" r="3"/></svg></button>
 </nav>
 
 <script>
@@ -228,9 +242,19 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px;padding:0 2px
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
 const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
-const SPRAVKA_TAB = {"Критика и зрители":"Критика","Создание и съёмки":"Создание","Темы и ракурс":"Темы","Сюжет и финал":"Сюжет","Связи":"Связи"};
+const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
+const LABEL = {"ID":"ID","Название":"Title","Оригинальное название":"Original title","Год":"Year","Значки":"Badges","Моя оценка":"My score","Шансы на Оскар":"Oscar chances","Выход в США":"US release","Выход в России":"Russia release","Хронометраж":"Runtime","Дистрибьютор":"Distributor","Бюджет":"Budget","Сборы":"Box office","Постер":"Poster",
+ "ID фильма":"Movie ID","Имя":"Name","Имя (англ.)":"Name (English)","Кто":"Role","Персонаж":"Character","Этап":"Stage","Готово":"Done","Пометка":"Note","Дата":"Date",
+ "Версия":"Version","Описание":"Description","Плюсы":"Pros","Минусы":"Cons","Вывод":"Verdict","Хэштеги":"Hashtags",
+ "Название ролика":"Video title","Таймкоды":"Timecodes","Обзоры на другие фильмы":"Reviews of other movies","План и сценарий":"Plan and script","И ещё":"Also","Ссылка на ролик":"Video link","Продвижение":"Promotion","Черновик":"Draft",
+ "Справка":"Research section","Порядок":"Order","Заголовок":"Heading","Текст":"Text","Фильм":"Movie","Связь":"Connection","ID в приложении":"ID in the app",
+ "Оригинал":"Original","Перевод":"Translation","Автор":"Author","Звёзды":"Stars","Ссылка":"Link","Метки":"Tags","Тип":"Type","Издание":"Outlet","Где упоминается":"Where it is mentioned",
+ "№":"No.","Куда идёт результат":"Where the result goes","Текст промпта":"Prompt text",
+ "Русский":"Russian","Английский":"English"};
+const L = h => LABEL[h] || h;
 const MONTHS = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
-const MONTHS_N = ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
+const MONTHS_EN = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const MONTHS_N = MONTHS_EN;
 const LONG = /Текст|Описание|Плюсы|Минусы|Вывод|Связь|Персонаж|Таймкоды|Обзоры|План|И ещё|Черновик|Шансы|Оригинал|Перевод|Хэштеги/;
 
 const params = new URLSearchParams(location.search);
@@ -266,21 +290,21 @@ function setSync(state, text){
   const el = $("#sync"); clearTimeout(syncTimer);
   el.className = "sync" + (state==="ok"?" ok":state==="err"?" err":"");
   $("#loadbar").classList.toggle("on", state==="load");
-  el.innerHTML = state==="load" ? `<span class="spin"></span>${esc(text||"Обновляю…")}` : esc(text||"");
+  el.innerHTML = state==="err" ? esc(text||"") : "";
   if (state==="ok") syncTimer = setTimeout(() => { el.classList.add("fade"); syncTimer = setTimeout(() => { el.innerHTML=""; el.className="sync"; }, 450); }, 2200);
 }
 async function copyText(s){
-  try{ await navigator.clipboard.writeText(s); toast("Скопировано"); }
+  try{ await navigator.clipboard.writeText(s); toast("Copied"); }
   catch(e){
     const ta=document.createElement("textarea"); ta.value=s; document.body.appendChild(ta); ta.select();
-    try{ document.execCommand("copy"); toast("Скопировано"); }catch(_){ toast("Не удалось скопировать"); }
+    try{ document.execCommand("copy"); toast("Copied"); }catch(_){ toast("Could not copy"); }
     ta.remove();
   }
 }
 function hue(str){ let h=0; for(const c of String(str)) h=(h*31+c.charCodeAt(0))%360; return h; }
 function posterHTML(f){
   const src = f["Постер"];
-  const sc = f["Моя оценка"] !== "" && f["Моя оценка"] != null ? `<span class="score">${esc(f["Моя оценка"])}</span>` : "";
+  const sc = "";
   if (isURL(src)) return `<div class="poster"><img loading="lazy" src="${esc(src)}" alt="">${sc}</div>`;
   const h = hue(f["Название"]||f.ID);
   return `<div class="poster" style="background:linear-gradient(160deg,hsl(${h} 45% 34%),hsl(${(h+40)%360} 55% 16%))"><div class="ph">${esc(f["Название"]||"")}</div>${sc}</div>`;
@@ -292,7 +316,7 @@ function progress(id){ const s=stagesOf(id); if(!s.length) return null; return s
 async function load(force){
   if (DEMO){
     if (!DATA || force){ DATA = await (await fetch("./demo-data.json")).json(); }
-    setSync("", "демо"); return;
+    setSync("", ""); return;
   }
   if (!force){
     const cached = localStorage.getItem(LS_DATA);
@@ -300,17 +324,17 @@ async function load(force){
     if (DATA) return;
   }
   if (!API){ return; }
-  setSync("load", "Обновляю…");
+  setSync("load");
   try{
     const r = await fetch(API, {method:"GET"});
     const j = await r.json();
-    if (!j.ok) throw new Error(j.error||"Ошибка");
+    if (!j.ok) throw new Error(j.error||"Error");
     DATA = j.data; saveCache();
-    setSync("ok", "Обновлено");
+    setSync("ok");
   }catch(e){
-    setSync("err", "Нет связи. Повторить");
+    setSync("err", "Offline. Retry");
     if (!DATA) throw e;
-    toast("Нет связи с таблицей, показана сохранённая копия");
+    toast("No connection. Showing the saved copy.");
   }
 }
 function saveCache(){
@@ -318,17 +342,17 @@ function saveCache(){
 }
 async function api(payload){
   if (DEMO) return demoApi(payload);
-  if (!API) throw new Error("Не указана ссылка на таблицу (Настройки)");
-  busy++; setSync("load", payload.action==="upload" ? "Загружаю…" : "Сохраняю…");
+  if (!API) throw new Error("No table link (Settings)");
+  busy++; setSync("load");
   try{
     const key = localStorage.getItem(LS_KEY); if (key) payload.key = key;
     const r = await fetch(API, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify(payload)});
     const j = await r.json();
-    if (!j.ok) throw new Error(j.error||"Ошибка");
+    if (!j.ok) throw new Error(j.error||"Error");
     DATA = j.data; saveCache();
-    if (busy===1) setSync("ok", payload.action==="upload" ? "Загружено" : "Сохранено");
+    if (busy===1) setSync("ok");
     return j;
-  } catch(e){ setSync("err", "Не сохранилось"); throw e; }
+  } catch(e){ setSync("err", "Not saved"); throw e; }
   finally { busy--; }
 }
 /* демо-режим: изменения только в памяти */
@@ -406,19 +430,19 @@ function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger})
   const fields = hs.map(h => {
     const v = vals[h] ?? "";
     const id = "f_"+Math.random().toString(36).slice(2);
-    if (h === "Готово") return `<label class="f row" style="gap:10px"><input type="checkbox" data-h="${esc(h)}" ${truthy(v)?"checked":""} style="width:22px;height:22px"> <span style="margin:0;font-size:16px;color:var(--ink)">Готово</span></label>`;
-    if (h === "Дата") return `<label class="f"><span>${esc(h)}</span><input type="date" data-h="${esc(h)}" value="${esc(toISO(v))}"></label>`;
+    if (h === "Готово") return `<label class="f row" style="gap:10px"><input type="checkbox" data-h="${esc(h)}" ${truthy(v)?"checked":""} style="width:22px;height:22px"> <span style="margin:0;font-size:16px;color:var(--ink)">Done</span></label>`;
+    if (h === "Дата") return `<label class="f"><span>${esc(L(h))}</span><input type="date" data-h="${esc(h)}" value="${esc(toISO(v))}"></label>`;
     const isImg = (h === "Постер") || (sheet==="Материалы" && h==="Ссылка");
     const long = LONG.test(h) && !/Хэштеги/.test(h) ? true : (String(v).length > 80);
     const input = long
       ? `<textarea data-h="${esc(h)}" id="${id}" rows="${Math.min(18, Math.max(4, String(v).split("\n").length+1))}">${esc(v)}</textarea>`
       : `<input type="text" data-h="${esc(h)}" id="${id}" value="${esc(v)}">`;
-    const up = isImg ? `<div class="row" style="margin-top:6px"><label class="btn small">${icon.plus} Загрузить картинку<input type="file" accept="image/*" data-up="${esc(h)}" hidden></label><span class="small muted" data-upst="${esc(h)}"></span></div>` : "";
-    return `<label class="f"><span>${esc(h)}</span>${input}${up}</label>`;
+    const up = isImg ? `<div class="row" style="margin-top:6px"><label class="btn small">${icon.plus} Upload image<input type="file" accept="image/*" data-up="${esc(h)}" hidden></label><span class="small muted" data-upst="${esc(h)}"></span></div>` : "";
+    return `<label class="f"><span>${esc(L(h))}</span>${input}${up}</label>`;
   }).join("");
   bg.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><form>${fields}
-    <div class="actions"><div class="row">${row ? `<button type="button" class="btn danger" data-del>Удалить</button>`:""}${extraDanger||""}</div>
-    <div class="row"><button type="button" class="btn" data-cancel>Отмена</button><button type="submit" class="btn primary">Сохранить</button></div></div></form></div>`;
+    <div class="actions"><div class="row">${row ? `<button type="button" class="btn danger" data-del>Delete</button>`:""}${extraDanger||""}</div>
+    <div class="row"><button type="button" class="btn" data-cancel>Cancel</button><button type="submit" class="btn primary">Save</button></div></div></form></div>`;
   document.body.appendChild(bg);
   const close = () => bg.remove();
   bg.addEventListener("click", e => { if (e.target===bg) close(); });
@@ -426,17 +450,17 @@ function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger})
   bg.querySelectorAll("[data-up]").forEach(inp => inp.addEventListener("change", async () => {
     const f = inp.files[0]; if(!f) return;
     const h = inp.dataset.up, st = bg.querySelector(`[data-upst="${CSS.escape(h)}"]`);
-    st.innerHTML = '<span class="spin"></span> загружаю…';
+    st.innerHTML = '<span class="spin"></span> uploading…';
     try{
       const data = await shrink(f);
       const r = await api({action:"upload", name:f.name, mime:data.mime, data:data.b64});
-      bg.querySelector(`[data-h="${CSS.escape(h)}"]`).value = r.url; st.textContent = "загружено";
-    }catch(e){ st.textContent = "ошибка: "+e.message; }
+      bg.querySelector(`[data-h="${CSS.escape(h)}"]`).value = r.url; st.textContent = "uploaded";
+    }catch(e){ st.textContent = "error: "+e.message; }
   }));
   const del = $("[data-del]", bg);
   if (del) del.onclick = async () => {
-    if (!await confirmBox("Удалить эту запись?")) return;
-    try{ await api({action:"delete", sheet, row: row._row, expect: row[headers(sheet)[0]]}); close(); onDone && onDone(); toast("Удалено"); }
+    if (!await confirmBox("Delete this entry?")) return;
+    try{ await api({action:"delete", sheet, row: row._row, expect: row[headers(sheet)[0]]}); close(); onDone && onDone(); toast("Deleted"); }
     catch(e){ toast(e.message, 3500); }
   };
   bg.querySelectorAll("[data-extra]").forEach(b => b.onclick = () => { close(); });
@@ -455,8 +479,8 @@ function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger})
     try{
       if (row) await api({action:"update", sheet, row: row._row, expect: row[headers(sheet)[0]], values});
       else await api({action:"append", sheet, values});
-      close(); onDone && onDone(); toast("Сохранено");
-    }catch(err){ btn.disabled=false; btn.textContent="Сохранить"; toast(err.message, 3500); }
+      close(); onDone && onDone(); toast("Saved");
+    }catch(err){ btn.disabled=false; btn.textContent="Save"; toast(err.message, 3500); }
   };
   setTimeout(() => { const f = bg.querySelector("input[type=text],textarea"); if (f && !row) f.focus(); }, 50);
   return bg;
@@ -464,7 +488,7 @@ function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger})
 function confirmBox(msg){
   return new Promise(res => {
     const bg = document.createElement("div"); bg.className="sheet-bg";
-    bg.innerHTML = `<div class="sheet" style="max-width:420px"><h3>${esc(msg)}</h3><div class="actions" style="position:static"><span></span><div class="row"><button class="btn" data-n>Отмена</button><button class="btn primary" data-y>Да</button></div></div></div>`;
+    bg.innerHTML = `<div class="sheet" style="max-width:420px"><h3>${esc(msg)}</h3><div class="actions" style="position:static"><span></span><div class="row"><button class="btn" data-n>Cancel</button><button class="btn primary" data-y>Yes</button></div></div></div>`;
     document.body.appendChild(bg);
     $("[data-n]",bg).onclick = () => { bg.remove(); res(false); };
     $("[data-y]",bg).onclick = () => { bg.remove(); res(true); };
@@ -523,50 +547,23 @@ function rerender(){ const y = scrollY; route(); scrollTo(0,y); }
 function viewWelcome(){
   setTop("Movie App", false);
   $("#view").innerHTML = `<div class="welcome"><h1>Movie App</h1>
-  <p>Чтобы приложение показало ваши фильмы, ему нужна ссылка на таблицу «Movie App». Откройте <a href="#/settings">Настройки</a> и вставьте её.</p></div>`;
+  <p>The app needs a link to the “Movie App” table. Open <a href="#/settings">Settings</a> and paste it.</p></div>`;
 }
 
 /* ============ экран: библиотека ============ */
-let libState = {q:"", filter:"all", sort:"new"};
+const CHECKS = [["Research",["Справка о фильме"]],["Texts RU and EN",["Русский текст кубик","Английский текст кубик"]],["Posted on channels",["Разместил кубики"]]];
+function marks(id){
+  const st = stagesOf(id);
+  const ok = names => names.every(n => { const r = st.find(x => x["Этап"]===n); return r && truthy(r["Готово"]); });
+  return `<div class="marks">${CHECKS.map(([t,n]) => `<i class="mk ${ok(n)?"on":""}" title="${t}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg></i>`).join("")}</div>`;
+}
 function viewLibrary(){
-  setTop("Фильмы", false);
-  const films = rows("Фильмы");
-  const v = $("#view");
-  v.innerHTML = `<div class="lib-tools"><input class="q" type="search" placeholder="Название, актёр, режиссёр…" value="${esc(libState.q)}" aria-label="Быстрый поиск">
-    <select id="sort" style="width:auto" aria-label="Сортировка"><option value="new">Сначала новые</option><option value="old">Сначала старые</option><option value="score">По оценке</option><option value="name">По названию</option></select></div>
-    <div class="chips" id="filters">
-      <button class="chip" data-f="all">Все</button><button class="chip" data-f="work">В работе</button><button class="chip" data-f="done">Готово</button>
-      ${rows("Список этапов").map(s=>`<button class="chip" data-f="st:${esc(s["Этап"])}">Не готово: ${esc(s["Этап"])}</button>`).join("")}
-    </div><div class="grid" id="grid"></div>`;
-  $("#sort").value = libState.sort;
-  const draw = () => {
-    const q = norm(libState.q);
-    let list = films.filter(f => {
-      if (q){
-        const ppl = rows("Люди").filter(p=>fid(p)===String(f.ID)).map(p=>p["Имя"]+" "+p["Имя (англ.)"]).join(" ");
-        if (!norm(f["Название"]+" "+f["Оригинальное название"]+" "+f["Год"]+" "+ppl).includes(q)) return false;
-      }
-      const pr = progress(f.ID);
-      if (libState.filter==="work" && !(pr!==null && pr<1)) return false;
-      if (libState.filter==="done" && pr!==1) return false;
-      if (libState.filter.startsWith("st:")){
-        const st = stagesOf(f.ID).find(r=>r["Этап"]===libState.filter.slice(3));
-        if (!st || truthy(st["Готово"])) return false;
-      }
-      return true;
-    });
-    const s = libState.sort;
-    list.sort((a,b)=> s==="name" ? String(a["Название"]).localeCompare(String(b["Название"]),"ru") : s==="score" ? (+b["Моя оценка"]||0)-(+a["Моя оценка"]||0) : s==="old" ? (+a.ID)-(+b.ID) : (+b.ID)-(+a.ID));
-    $("#grid").innerHTML = list.length ? list.map(f => {
-      const pr = progress(f.ID);
-      return `<a class="card" href="#/film/${encodeURIComponent(f.ID)}">${posterHTML(f)}<div class="t">${esc(f["Название"])}</div><div class="o">${esc(f["Оригинальное название"]||"")}${f["Год"]?" · "+esc(f["Год"]):""}</div>${pr!==null?`<div class="prog" title="Этапы"><i style="width:${Math.round(pr*100)}%"></i></div>`:""}</a>`;
-    }).join("") : `<div class="empty">Ничего не найдено</div>`;
-    document.querySelectorAll("#filters .chip").forEach(c => c.setAttribute("aria-pressed", c.dataset.f===libState.filter));
-  };
-  draw();
-  $(".q").addEventListener("input", e => { libState.q = e.target.value; draw(); });
-  $("#sort").onchange = e => { libState.sort = e.target.value; draw(); };
-  $("#filters").onclick = e => { const c = e.target.closest(".chip"); if(!c) return; libState.filter = c.dataset.f; draw(); };
+  setTop("Movies", false);
+  const films = rows("Фильмы").slice().sort((a,b)=>(+b.ID)-(+a.ID));
+  $("#view").innerHTML = films.length ? `<div class="flist">${films.map(f => `<a class="frow" href="#/film/${encodeURIComponent(f.ID)}">
+    <div class="thumb">${posterHTML(f)}</div>
+    <div class="names"><div class="ru">${esc(f["Название"])}</div><div class="en">${esc(f["Оригинальное название"]||"")}</div></div>${marks(f.ID)}</a>`).join("")}</div>`
+    : `<div class="empty">No movies yet. Tap + to add one.</div>`;
 }
 function addFab(label, fn){
   const b = document.createElement("button"); b.className="fab"; b.setAttribute("aria-label", label); b.innerHTML = icon.plus; b.onclick = fn;
@@ -575,17 +572,17 @@ function addFab(label, fn){
 function newFilm(){
   const hs = headers("Фильмы").filter(h=>h!=="ID");
   const bg = document.createElement("div"); bg.className="sheet-bg";
-  bg.innerHTML = `<div class="sheet"><h3>Новый фильм</h3><form>
-    ${hs.map(h=>`<label class="f"><span>${esc(h)}</span><input type="text" data-h="${esc(h)}" ${h==="Год"?`value="${new Date().getFullYear()}"`:""}></label>`).join("")}
-    <p class="small muted">Этапы создадутся сами из вкладки «Список этапов».</p>
-    <div class="actions"><span></span><div class="row"><button type="button" class="btn" data-c>Отмена</button><button class="btn primary">Создать</button></div></div></form></div>`;
+  bg.innerHTML = `<div class="sheet"><h3>New movie</h3><form>
+    ${hs.map(h=>`<label class="f"><span>${esc(L(h))}</span><input type="text" data-h="${esc(h)}" ${h==="Год"?`value="${new Date().getFullYear()}"`:""}></label>`).join("")}
+    <p class="small muted">Stages are created automatically from the stage list.</p>
+    <div class="actions"><span></span><div class="row"><button type="button" class="btn" data-c>Cancel</button><button class="btn primary">Create</button></div></div></form></div>`;
   document.body.appendChild(bg);
   $("[data-c]",bg).onclick = () => bg.remove();
   $("form",bg).onsubmit = async e => {
     e.preventDefault();
     const values = {}; bg.querySelectorAll("[data-h]").forEach(i => { values[i.dataset.h] = /Год|оценка/.test(i.dataset.h) && i.value.trim() && !isNaN(i.value) ? Number(i.value) : i.value; });
-    if (!values["Название"]) { toast("Нужно название"); return; }
-    try{ const r = await api({action:"newFilm", values}); bg.remove(); location.hash = "#/film/"+r.id; toast("Фильм создан"); }
+    if (!values["Название"]) { toast("Title is required"); return; }
+    try{ const r = await api({action:"newFilm", values}); bg.remove(); location.hash = "#/film/"+r.id; toast("Movie created"); }
     catch(err){ toast(err.message, 3500); }
   };
 }
@@ -594,15 +591,15 @@ function newFilm(){
 const filmTab = {};
 function viewFilm(id, tab){
   const f = filmById(id);
-  if (!f){ setTop("Фильм", true); $("#view").innerHTML = `<div class="empty">Фильм не найден</div>`; return; }
+  if (!f){ setTop("Movie", true); $("#view").innerHTML = `<div class="empty">Movie not found</div>`; return; }
   setTop(f["Название"], true);
   const people = rows("Люди").filter(r=>fid(r)===String(id));
   const crew = role => people.filter(p=>new RegExp(role,"i").test(p["Кто"])).map(p=>`<a href="#/person/${encodeURIComponent(p["Имя"])}">${esc(p["Имя"])}</a>`).join(", ");
   const spr = rows("Справки").filter(r=>fid(r)===String(id));
   const types = SPRAVKI_ORDER.filter(t => spr.some(r=>r["Справка"]===t)).concat([...new Set(spr.map(r=>r["Справка"]))].filter(t=>!SPRAVKI_ORDER.includes(t)));
-  const tabs = [["kub","Кубик"]].concat(types.map(t=>["s:"+t, SPRAVKA_TAB[t]||t]));
-  if (!types.includes("Связи") && rows("Связи").some(r=>fid(r)===String(id))) tabs.push(["s:Связи","Связи"]);
-  tabs.push(["people","Люди"],["lb","Letterboxd"],["stages","Этапы"],["video","Ролик"],["mat","Материалы"],["src","Источники"]);
+  const tabs = [["kub","Review"]].concat(types.map(t=>["s:"+t, SPRAVKA_TAB[t]||t]));
+  if (!types.includes("Связи") && rows("Связи").some(r=>fid(r)===String(id))) tabs.push(["s:Связи","Connections"]);
+  tabs.push(["people","People"],["lb","Letterboxd"],["stages","Stages"],["video","Video"],["mat","Materials"],["src","Sources"]);
   const cur = tab || filmTab[id] || "kub";
   filmTab[id] = cur;
   const pr = progress(id);
@@ -610,20 +607,20 @@ function viewFilm(id, tab){
   const badge = (v, l, cls="") => v!=="" && v!=null ? `<div class="badge ${cls}"><b>${esc(v)}</b><small>${l}</small></div>` : "";
   $("#view").innerHTML = `
   <div class="hero">${posterHTML(f)}
-    <div><h1>${esc(f["Название"])}</h1><p class="orig">${esc(f["Оригинальное название"]||"")}${f["Год"]?" · "+esc(f["Год"]):""} ${f["Значки"]?`· ${esc(f["Значки"])}`:""}</p>
-    <div class="badges">${badge(f["Моя оценка"]!==""&&f["Моя оценка"]!=null?f["Моя оценка"]+"/10":"","моя оценка","me")}${badge(f["Rotten Tomatoes"],"Rotten Tomatoes")}${badge(f["Metacritic"],"Metacritic")}${pr!==null?badge(Math.round(pr*100)+"%","этапы готовы"):""}</div>
-    <div class="row">${isURL(f.IMDb)?`<a class="btn small" href="${esc(f.IMDb)}" target="_blank" rel="noopener">${icon.ext} IMDb</a>`:""}${isURL(f.Letterboxd)?`<a class="btn small" href="${esc(f.Letterboxd)}" target="_blank" rel="noopener">${icon.ext} Letterboxd</a>`:`<a class="btn small" href="https://letterboxd.com/search/${encodeURIComponent(f["Оригинальное название"]||f["Название"])}/" target="_blank" rel="noopener">${icon.ext} Найти на Letterboxd</a>`}
-      <button class="btn small" id="editFilm">${icon.edit} Изменить</button></div></div></div>
-  <dl class="facts">${fact("Режиссёр", crew("Режисс"))}${fact("Сценарий", crew("Сценари"))}${fact("Композитор", crew("Композит"))}${fact("Выход в США", esc(f["Выход в США"]))}${fact("Выход в России", esc(f["Выход в России"]))}${fact("Хронометраж", esc(f["Хронометраж"]))}${fact("Дистрибьютор", esc(f["Дистрибьютор"]))}${fact("Бюджет", esc(f["Бюджет"]))}${fact("Сборы", esc(f["Сборы"]))}${fact("Шансы на Оскар", esc(f["Шансы на Оскар"]))}</dl>
+    <div><h1>${esc(f["Название"])}</h1><p class="orig">${esc(f["Оригинальное название"]||"")}${f["Значки"]?` · ${esc(f["Значки"])}`:""}</p>
+    <div class="badges">${badge(f["Моя оценка"]!==""&&f["Моя оценка"]!=null?f["Моя оценка"]+"/10":"","my score","me")}${badge(f["Rotten Tomatoes"],"Rotten Tomatoes")}${badge(f["Metacritic"],"Metacritic")}${pr!==null?badge(Math.round(pr*100)+"%","stages done"):""}</div>
+    <div class="row">${isURL(f.IMDb)?`<a class="btn small" href="${esc(f.IMDb)}" target="_blank" rel="noopener">${icon.ext} IMDb</a>`:""}${isURL(f.Letterboxd)?`<a class="btn small" href="${esc(f.Letterboxd)}" target="_blank" rel="noopener">${icon.ext} Letterboxd</a>`:`<a class="btn small" href="https://letterboxd.com/search/${encodeURIComponent(f["Оригинальное название"]||f["Название"])}/" target="_blank" rel="noopener">${icon.ext} Find on Letterboxd</a>`}
+      <button class="btn small" id="editFilm">${icon.edit} Edit</button></div></div></div>
+  <dl class="facts">${fact("Director", crew("Режисс"))}${fact("Writer", crew("Сценари"))}${fact("Composer", crew("Композит"))}${fact("US release", esc(f["Выход в США"]))}${fact("Russia release", esc(f["Выход в России"]))}${fact("Runtime", esc(f["Хронометраж"]))}${fact("Distributor", esc(f["Дистрибьютор"]))}${fact("Budget", esc(f["Бюджет"]))}${fact("Box office", esc(f["Сборы"]))}${fact("Oscar chances", esc(f["Шансы на Оскар"]))}</dl>
   <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-t="${esc(k)}" aria-selected="${k===cur}">${esc(l)}</button>`).join("")}</div>
   <section class="panel" id="panel"></section>`;
   $(".tabs").onclick = e => { const b = e.target.closest("button"); if(!b) return; filmTab[id]=b.dataset.t; history.replaceState(null,"","#/film/"+encodeURIComponent(id)+"/"+encodeURIComponent(b.dataset.t)); viewFilm(id, b.dataset.t); };
   const sel = $(`.tabs [aria-selected="true"]`); if (sel) sel.scrollIntoView({inline:"center",block:"nearest"});
-  $("#editFilm").onclick = () => sheetForm({title:"Фильм", sheet:"Фильмы", row:f, hide:["ID"], onDone:rerender,
-    extraDanger:`<button type="button" class="btn danger" id="delFilm">Удалить фильм целиком</button>`});
+  $("#editFilm").onclick = () => sheetForm({title:"Movie", sheet:"Фильмы", row:f, hide:["ID"], onDone:rerender,
+    extraDanger:`<button type="button" class="btn danger" id="delFilm">Delete the whole movie</button>`});
   setTimeout(()=>{ const d=$("#delFilm"); if(d) d.onclick = async () => {
-    if (!await confirmBox("Удалить фильм и все его данные из всех вкладок?")) return;
-    try{ await api({action:"deleteFilm", id:f.ID}); document.querySelector(".sheet-bg")?.remove(); location.hash="#/"; toast("Фильм удалён"); }catch(e){ toast(e.message,3500); }
+    if (!await confirmBox("Delete this movie and all its data from every tab?")) return;
+    try{ await api({action:"deleteFilm", id:f.ID}); document.querySelector(".sheet-bg")?.remove(); location.hash="#/"; toast("Movie deleted"); }catch(e){ toast(e.message,3500); }
   }; },0);
   const P = $("#panel");
   if (cur==="kub") return panelKub(P, f);
@@ -644,22 +641,22 @@ function panelKub(P, f){
   let cur = kubVer[f.ID] && vers.includes(kubVer[f.ID]) ? kubVer[f.ID] : vers[0];
   const r = all.find(x=>x["Версия"]===cur);
   const en = r && /англ/i.test(cur);
-  P.innerHTML = `<div class="row" style="justify-content:space-between"><div class="seg">${vers.map(v=>`<button data-v="${esc(v)}" aria-pressed="${v===cur}">${esc(v)}</button>`).join("")}</div><div class="row" id="kubBtns"></div></div>
+  P.innerHTML = `<div class="row" style="justify-content:space-between"><div class="seg">${vers.map(v=>`<button data-v="${esc(v)}" aria-pressed="${v===cur}">${esc(L(v))}</button>`).join("")}</div><div class="row" id="kubBtns"></div></div>
   ${r ? `<div class="box kub text">
     <p>${inline(esc(r["Описание"])).replace(/\n/g,"<br>")}</p>
     <div class="lbl">❤️ ${en?"PROS":"ПЛЮСЫ"}</div><p>${inline(esc(r["Плюсы"])).replace(/\n/g,"<br>")}</p>
     <div class="lbl">💔 ${en?"CONS":"МИНУСЫ"}</div><p>${inline(esc(r["Минусы"])).replace(/\n/g,"<br>")}</p>
     <p>${inline(esc(r["Вывод"])).replace(/\n/g,"<br>")}</p>
     <div class="tags">${String(r["Хэштеги"]||"").split(/\s+/).filter(Boolean).map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div></div>`
-  : `<div class="empty">Текста кубика пока нет</div>`}`;
+  : `<div class="empty">No review text yet</div>`}`;
   P.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { kubVer[f.ID]=b.dataset.v; panelKub(P,f); });
   const B = $("#kubBtns");
   if (r){
     const full = `${r["Описание"]}\n\n❤️ ${en?"PROS":"ПЛЮСЫ"}\n${r["Плюсы"]}\n\n💔 ${en?"CONS":"МИНУСЫ"}\n${r["Минусы"]}\n\n${r["Вывод"]}\n________________\n${r["Хэштеги"]}`;
-    B.append(Object.assign(document.createElement("button"),{className:"btn small",innerHTML:icon.copy+" Копировать",onclick:()=>copyText(full)}));
-    B.append(Object.assign(document.createElement("button"),{className:"btn small",innerHTML:icon.edit+" Изменить",onclick:()=>sheetForm({title:"Текст кубика · "+cur, sheet:"Тексты кубика", row:r, hide:["ID фильма"], onDone:rerender})}));
+    B.append(Object.assign(document.createElement("button"),{className:"btn small",innerHTML:icon.copy+" Copy",onclick:()=>copyText(full)}));
+    B.append(Object.assign(document.createElement("button"),{className:"btn small",innerHTML:icon.edit+" Edit",onclick:()=>sheetForm({title:"Review text · "+L(cur), sheet:"Тексты кубика", row:r, hide:["ID фильма"], onDone:rerender})}));
   }
-  B.append(addBtn("Версия", ()=>sheetForm({title:"Новая версия текста", sheet:"Тексты кубика", preset:{"ID фильма":+f.ID}, hide:["ID фильма"], onDone:rerender})));
+  B.append(addBtn("Version", ()=>sheetForm({title:"New text version", sheet:"Тексты кубика", preset:{"ID фильма":+f.ID}, hide:["ID фильма"], onDone:rerender})));
 }
 
 const sprVer = {};
@@ -671,21 +668,21 @@ function panelSpravka(P, f, type){
   let links = "";
   if (type==="Связи"){
     const L = rows("Связи").filter(r=>fid(r)===String(f.ID));
-    if (L.length) links = `<h2>Связанные фильмы</h2><div class="list">${L.map((l,i)=>{
+    if (L.length) links = `<h2>Related movies</h2><div class="list">${L.map((l,i)=>{
       const inApp = l["ID в приложении"] ? filmById(l["ID в приложении"]) : null;
-      return `<div class="item"><div class="main"><b>${inApp?`<a href="#/film/${encodeURIComponent(inApp.ID)}">${esc(l["Фильм"])}</a>`:esc(l["Фильм"])}${l["Год"]?` <span class="muted">(${esc(l["Год"])})</span>`:""}</b><div class="sub">${esc(l["Связь"])}</div></div><button class="iconbtn" data-link="${i}" aria-label="Изменить">${icon.edit}</button></div>`;}).join("")}</div>`;
+      return `<div class="item"><div class="main"><b>${inApp?`<a href="#/film/${encodeURIComponent(inApp.ID)}">${esc(l["Фильм"])}</a>`:esc(l["Фильм"])}${l["Год"]?` <span class="muted">(${esc(l["Год"])})</span>`:""}</b><div class="sub">${esc(l["Связь"])}</div></div><button class="iconbtn" data-link="${i}" aria-label="Edit">${icon.edit}</button></div>`;}).join("")}</div>`;
   }
-  P.innerHTML = `<div class="row" style="justify-content:space-between">${vers.length>1?`<div class="seg">${vers.map(v=>`<button data-v="${esc(v)}" aria-pressed="${v===cur}">${esc(v||"основная")}</button>`).join("")}</div>`:"<span></span>"}<div class="row" id="sBtns"></div></div>
+  P.innerHTML = `<div class="row" style="justify-content:space-between">${vers.length>1?`<div class="seg">${vers.map(v=>`<button data-v="${esc(v)}" aria-pressed="${v===cur}">${esc(v||"main")}</button>`).join("")}</div>`:"<span></span>"}<div class="row" id="sBtns"></div></div>
   ${links}
-  ${secs.map((s,i)=>`<div class="sec"><h2>${inline(esc(s["Заголовок"]))}</h2><button class="iconbtn edit" data-i="${i}" aria-label="Изменить раздел">${icon.edit}</button><div class="text">${renderText(s["Текст"])}</div></div>`).join("") || (links?"":`<div class="empty">Пусто</div>`)}`;
+  ${secs.map((s,i)=>`<div class="sec"><h2>${inline(esc(s["Заголовок"]))}</h2><button class="iconbtn edit" data-i="${i}" aria-label="Edit section">${icon.edit}</button><div class="text">${renderText(s["Текст"])}</div></div>`).join("") || (links?"":`<div class="empty">Empty</div>`)}`;
   P.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { sprVer[f.ID+type]=b.dataset.v; panelSpravka(P,f,type); });
-  P.querySelectorAll("[data-i]").forEach(b => b.onclick = () => sheetForm({title:"Раздел справки", sheet:"Справки", row:secs[+b.dataset.i], hide:["ID фильма"], onDone:rerender}));
+  P.querySelectorAll("[data-i]").forEach(b => b.onclick = () => sheetForm({title:"Research section", sheet:"Справки", row:secs[+b.dataset.i], hide:["ID фильма"], onDone:rerender}));
   if (type==="Связи"){ const L = rows("Связи").filter(r=>fid(r)===String(f.ID));
-    P.querySelectorAll("[data-link]").forEach(b => b.onclick = () => sheetForm({title:"Связь", sheet:"Связи", row:L[+b.dataset.link], hide:["ID фильма"], onDone:rerender}));
-    $("#sBtns").append(addBtn("Связь", ()=>sheetForm({title:"Новая связь", sheet:"Связи", preset:{"ID фильма":+f.ID}, hide:["ID фильма"], onDone:rerender})));
+    P.querySelectorAll("[data-link]").forEach(b => b.onclick = () => sheetForm({title:"Connection", sheet:"Связи", row:L[+b.dataset.link], hide:["ID фильма"], onDone:rerender}));
+    $("#sBtns").append(addBtn("Connection", ()=>sheetForm({title:"New connection", sheet:"Связи", preset:{"ID фильма":+f.ID}, hide:["ID фильма"], onDone:rerender})));
   }
   const nextOrder = (Math.max(0,...secs.map(s=>+s["Порядок"]||0))+1);
-  $("#sBtns").append(addBtn("Раздел", ()=>sheetForm({title:"Новый раздел", sheet:"Справки", preset:{"ID фильма":+f.ID,"Справка":type,"Версия":cur,"Порядок":nextOrder}, hide:["ID фильма"], onDone:rerender})));
+  $("#sBtns").append(addBtn("Section", ()=>sheetForm({title:"New section", sheet:"Справки", preset:{"ID фильма":+f.ID,"Справка":type,"Версия":cur,"Порядок":nextOrder}, hide:["ID фильма"], onDone:rerender})));
 }
 
 function panelPeople(P, f){
@@ -693,11 +690,11 @@ function panelPeople(P, f){
   const actors = ppl.filter(p=>/Актёр|Актер|Актриса/i.test(p["Кто"]));
   const crew = ppl.filter(p=>!actors.includes(p));
   const card = p => { const others = rows("Люди").filter(x=>x["Имя"]===p["Имя"] && fid(x)!==String(f.ID)).length;
-    return `<div class="item person" data-n="${esc(p["Имя"])}"><div class="main"><b>${esc(p["Имя"])}</b><div class="sub">${esc(p["Кто"])}${p["Персонаж"]?" · "+esc(p["Персонаж"]):""}${others?` · ещё ${others} ${others===1?"фильм":"фильма"}`:""}</div><div class="sub">${esc(p["Имя (англ.)"]||"")}</div></div><button class="iconbtn" data-e="${ppl.indexOf(p)}" aria-label="Изменить">${icon.edit}</button></div>`; };
-  P.innerHTML = `<div class="row" style="justify-content:flex-end" id="pBtns"></div>${crew.length?`<h2>Создатели</h2><div class="ppl">${crew.map(card).join("")}</div>`:""}${actors.length?`<h2>Актёры</h2><div class="ppl">${actors.map(card).join("")}</div>`:""}${ppl.length?"":`<div class="empty">Пусто</div>`}`;
+    return `<div class="item person" data-n="${esc(p["Имя"])}"><div class="main"><b>${esc(p["Имя"])}</b><div class="sub">${esc(p["Кто"])}${p["Персонаж"]?" · "+esc(p["Персонаж"]):""}${others?` · ${others} more ${others===1?"movie":"movies"}`:""}</div><div class="sub">${esc(p["Имя (англ.)"]||"")}</div></div><button class="iconbtn" data-e="${ppl.indexOf(p)}" aria-label="Edit">${icon.edit}</button></div>`; };
+  P.innerHTML = `<div class="row" style="justify-content:flex-end" id="pBtns"></div>${crew.length?`<h2>Crew</h2><div class="ppl">${crew.map(card).join("")}</div>`:""}${actors.length?`<h2>Cast</h2><div class="ppl">${actors.map(card).join("")}</div>`:""}${ppl.length?"":`<div class="empty">Empty</div>`}`;
   P.querySelectorAll(".person").forEach(el => el.onclick = e => { if (e.target.closest("[data-e]")) return; location.hash = "#/person/"+encodeURIComponent(el.dataset.n); });
-  P.querySelectorAll("[data-e]").forEach(b => b.onclick = () => sheetForm({title:"Человек", sheet:"Люди", row:ppl[+b.dataset.e], hide:["ID фильма"], onDone:rerender}));
-  $("#pBtns").append(addBtn("Человек", ()=>sheetForm({title:"Новый человек", sheet:"Люди", preset:{"ID фильма":+f.ID}, hide:["ID фильма"], onDone:rerender})));
+  P.querySelectorAll("[data-e]").forEach(b => b.onclick = () => sheetForm({title:"Person", sheet:"Люди", row:ppl[+b.dataset.e], hide:["ID фильма"], onDone:rerender}));
+  $("#pBtns").append(addBtn("Person", ()=>sheetForm({title:"New person", sheet:"Люди", preset:{"ID фильма":+f.ID}, hide:["ID фильма"], onDone:rerender})));
 }
 
 const lbState = {};
@@ -705,29 +702,29 @@ function panelLB(P, f){
   const all = rows("Цитаты Letterboxd").filter(r=>fid(r)===String(f.ID));
   const st = lbState[f.ID] || (lbState[f.ID] = {q:"", tag:""});
   const tagsAll = [...new Set(all.flatMap(r=>String(r["Метки"]||"").split(/[,;]\s*/).filter(Boolean)))];
-  P.innerHTML = `<div class="lib-tools"><input class="q" type="search" placeholder="Поиск по цитате, переводу или автору" value="${esc(st.q)}"><div id="lbBtns" class="row"></div></div>
-    ${tagsAll.length?`<div class="chips"><button class="chip" data-tag="" aria-pressed="${!st.tag}">Все</button>${tagsAll.map(t=>`<button class="chip" data-tag="${esc(t)}" aria-pressed="${st.tag===t}">${esc(t)}</button>`).join("")}</div>`:""}
+  P.innerHTML = `<div class="lib-tools"><input class="q" type="search" placeholder="Search quote, translation or author" value="${esc(st.q)}"><div id="lbBtns" class="row"></div></div>
+    ${tagsAll.length?`<div class="chips"><button class="chip" data-tag="" aria-pressed="${!st.tag}">All</button>${tagsAll.map(t=>`<button class="chip" data-tag="${esc(t)}" aria-pressed="${st.tag===t}">${esc(t)}</button>`).join("")}</div>`:""}
     <div id="lbList"></div>`;
   const draw = () => {
     const q = norm(st.q);
     const list = all.filter(r => (!st.tag || String(r["Метки"]).includes(st.tag)) && (!q || norm(r["Оригинал"]+" "+r["Перевод"]+" "+r["Автор"]).includes(q)));
     $("#lbList").innerHTML = list.length ? list.map(r=>`<blockquote><p class="orig">“${esc(r["Оригинал"])}”</p><p class="tr">${esc(r["Перевод"])}</p>
-      <p class="small muted" style="margin:6px 0 0">${esc(r["Автор"]||"")} ${esc(r["Звёзды"]||"")} ${isURL(r["Ссылка"])?`<a href="${esc(r["Ссылка"])}" target="_blank" rel="noopener">отзыв</a>`:""} <button class="btn small" data-e="${all.indexOf(r)}" style="margin-left:6px">${icon.edit}</button></p></blockquote>`).join("")
-      : `<div class="empty">${all.length?"Ничего не найдено":"Цитат пока нет. Промпт для них есть в разделе «Промпты»."}</div>`;
-    P.querySelectorAll("[data-e]").forEach(b => b.onclick = () => sheetForm({title:"Цитата Letterboxd", sheet:"Цитаты Letterboxd", row:all[+b.dataset.e], hide:["ID фильма"], onDone:rerender}));
+      <p class="small muted" style="margin:6px 0 0">${esc(r["Автор"]||"")} ${esc(r["Звёзды"]||"")} ${isURL(r["Ссылка"])?`<a href="${esc(r["Ссылка"])}" target="_blank" rel="noopener">review</a>`:""} <button class="btn small" data-e="${all.indexOf(r)}" style="margin-left:6px">${icon.edit}</button></p></blockquote>`).join("")
+      : `<div class="empty">${all.length?"Nothing found":"No quotes yet. There is a prompt for them in Prompts."}</div>`;
+    P.querySelectorAll("[data-e]").forEach(b => b.onclick = () => sheetForm({title:"Letterboxd quote", sheet:"Цитаты Letterboxd", row:all[+b.dataset.e], hide:["ID фильма"], onDone:rerender}));
   };
   draw();
   $(".q",P).oninput = e => { st.q = e.target.value; draw(); };
   P.querySelectorAll("[data-tag]").forEach(b => b.onclick = () => { st.tag = b.dataset.tag; panelLB(P,f); });
-  $("#lbBtns").append(addBtn("Цитата", ()=>sheetForm({title:"Новая цитата", sheet:"Цитаты Letterboxd", preset:{"ID фильма":+f.ID}, hide:["ID фильма"], onDone:rerender})));
+  $("#lbBtns").append(addBtn("Quote", ()=>sheetForm({title:"New quote", sheet:"Цитаты Letterboxd", preset:{"ID фильма":+f.ID}, hide:["ID фильма"], onDone:rerender})));
 }
 
 function panelStages(P, f){
   const st = stagesOf(f.ID);
   const done = st.filter(r=>truthy(r["Готово"])).length;
-  P.innerHTML = `<div class="row" style="justify-content:space-between"><p class="muted" style="margin:0">Готово ${done} из ${st.length}</p><div id="stBtns"></div></div>
+  P.innerHTML = `<div class="row" style="justify-content:space-between"><p class="muted" style="margin:0">${done} of ${st.length} done</p><div id="stBtns"></div></div>
   <div class="prog" style="height:6px;margin:8px 0 14px"><i style="width:${st.length?Math.round(done/st.length*100):0}%"></i></div>
-  <div class="list">${st.map((r,i)=>`<div class="item stage ${truthy(r["Готово"])?"done":""}" data-i="${i}"><span class="ck">${truthy(r["Готово"])?icon.check:""}</span><div class="main"><b>${esc(r["Этап"])} ${esc(r["Пометка"]||"")}</b>${r["Дата"]?`<div class="sub">${esc(fmtDate(r["Дата"]))}</div>`:""}</div><button class="iconbtn" data-e="${i}" aria-label="Изменить">${icon.edit}</button></div>`).join("")}</div>`;
+  <div class="list">${st.map((r,i)=>`<div class="item stage ${truthy(r["Готово"])?"done":""}" data-i="${i}"><span class="ck">${truthy(r["Готово"])?icon.check:""}</span><div class="main"><b>${esc(r["Этап"])} ${esc(r["Пометка"]||"")}</b>${r["Дата"]?`<div class="sub">${esc(fmtDate(r["Дата"]))}</div>`:""}</div><button class="iconbtn" data-e="${i}" aria-label="Edit">${icon.edit}</button></div>`).join("")}</div>`;
   P.querySelectorAll(".stage").forEach(el => el.onclick = async e => {
     if (e.target.closest("[data-e]")) return;
     const r = st[+el.dataset.i]; const nv = !truthy(r["Готово"]);
@@ -736,40 +733,40 @@ function panelStages(P, f){
     try{ await api({action:"update", sheet:"Этапы", row:r._row, expect:r["ID фильма"], values}); panelStages(P, filmById(f.ID)||f); }
     catch(err){ toast(err.message,3500); await load(true).catch(()=>{}); rerender(); }
   });
-  P.querySelectorAll("[data-e]").forEach(b => b.onclick = () => sheetForm({title:"Этап", sheet:"Этапы", row:st[+b.dataset.e], hide:["ID фильма"], onDone:rerender}));
-  $("#stBtns").append(addBtn("Этап", ()=>sheetForm({title:"Новый этап", sheet:"Этапы", preset:{"ID фильма":+f.ID,"Готово":false}, hide:["ID фильма"], onDone:rerender})));
+  P.querySelectorAll("[data-e]").forEach(b => b.onclick = () => sheetForm({title:"Stage", sheet:"Этапы", row:st[+b.dataset.e], hide:["ID фильма"], onDone:rerender}));
+  $("#stBtns").append(addBtn("Stage", ()=>sheetForm({title:"New stage", sheet:"Этапы", preset:{"ID фильма":+f.ID,"Готово":false}, hide:["ID фильма"], onDone:rerender})));
 }
-function fmtDate(v){ const d = toISO(v); if(!d) return v; const [y,m,dd] = d.split("-"); return `${+dd} ${MONTHS[+m-1]} ${y}`; }
+function fmtDate(v){ const d = toISO(v); if(!d) return v; const [y,m,dd] = d.split("-"); return `${MONTHS_EN[+m-1]} ${+dd}, ${y}`; }
 
 function panelVideo(P, f){
   const r = rows("Ролик").find(x=>fid(x)===String(f.ID));
   const tags = (rows("Шаблоны").find(t=>t["Название"]==="Теги ролика")||{})["Текст"]||"";
   const fields = ["Название ролика","Таймкоды","Обзоры на другие фильмы","Хэштеги","План и сценарий","И ещё","Ссылка на ролик","Продвижение","Черновик"];
   P.innerHTML = `<div class="row" style="justify-content:flex-end" id="vBtns"></div>
-  ${r ? fields.map(k => r[k] ? `<div class="box"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(k)}</h3><button class="btn small" data-c="${esc(k)}">${icon.copy}</button></div><div class="text" style="margin-top:8px">${isURL(r[k])?`<a href="${esc(r[k])}" target="_blank" rel="noopener">${esc(r[k])}</a>`:renderText(r[k])}</div></div>` : "").join("") : ""}
-  ${r && fields.some(k=>!r[k]) ? `<p class="muted small">Пустые поля: ${fields.filter(k=>!r[k]).map(esc).join(", ")}. Заполнить: «Изменить».</p>`:""}
-  ${tags?`<div class="box"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Теги</h3><button class="btn small" id="cTags">${icon.copy}</button></div><div class="text small" style="margin-top:8px">${renderText(tags)}</div></div>`:""}`;
+  ${r ? fields.map(k => r[k] ? `<div class="box"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(L(k))}</h3><button class="btn small" data-c="${esc(k)}">${icon.copy}</button></div><div class="text" style="margin-top:8px">${isURL(r[k])?`<a href="${esc(r[k])}" target="_blank" rel="noopener">${esc(r[k])}</a>`:renderText(r[k])}</div></div>` : "").join("") : ""}
+  ${r && fields.some(k=>!r[k]) ? `<p class="muted small">Empty fields: ${fields.filter(k=>!r[k]).map(k=>esc(L(k))).join(", ")}. Fill them in with Edit.</p>`:""}
+  ${tags?`<div class="box"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Tags</h3><button class="btn small" id="cTags">${icon.copy}</button></div><div class="text small" style="margin-top:8px">${renderText(tags)}</div></div>`:""}`;
   P.querySelectorAll("[data-c]").forEach(b => b.onclick = () => copyText(String(r[b.dataset.c])));
   const ct = $("#cTags"); if (ct) ct.onclick = () => copyText(tags);
-  $("#vBtns").append(r ? Object.assign(document.createElement("button"),{className:"btn small",innerHTML:icon.edit+" Изменить",onclick:()=>sheetForm({title:"Ролик", sheet:"Ролик", row:r, hide:["ID фильма"], onDone:rerender})})
-    : addBtn("Заполнить", ()=>sheetForm({title:"Ролик", sheet:"Ролик", preset:{"ID фильма":+f.ID,"Название ролика":f["Название"]+" -","Хэштеги":"#ОбзорФильма #"+String(f["Название"]).replace(/[^A-Za-zА-Яа-яЁё0-9]/g,"")+" #ОскарОбзор"}, hide:["ID фильма"], onDone:rerender})));
+  $("#vBtns").append(r ? Object.assign(document.createElement("button"),{className:"btn small",innerHTML:icon.edit+" Edit",onclick:()=>sheetForm({title:"Video", sheet:"Ролик", row:r, hide:["ID фильма"], onDone:rerender})})
+    : addBtn("Fill in", ()=>sheetForm({title:"Video", sheet:"Ролик", preset:{"ID фильма":+f.ID,"Название ролика":f["Название"]+" -","Хэштеги":"#ОбзорФильма #"+String(f["Название"]).replace(/[^A-Za-zА-Яа-яЁё0-9]/g,"")+" #ОскарОбзор"}, hide:["ID фильма"], onDone:rerender})));
 }
 
 function panelMat(P, f){
   const all = rows("Материалы").filter(r=>fid(r)===String(f.ID));
   P.innerHTML = `<div class="row" style="justify-content:flex-end" id="mBtns"></div>
   <div class="list">${all.map((r,i)=>{ const u=r["Ссылка"]; const img = isURL(u) && (/thumbnail\?id=|\.(jpe?g|png|webp|gif)(\?|$)/i.test(u) || /^data:image/.test(u));
-    return `<div class="item">${img?`<img src="${esc(u)}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px">`:""}<div class="main"><b>${esc(r["Название"]||r["Тип"]||"Материал")}</b><div class="sub">${esc(r["Тип"]||"")}</div>${isURL(u)?`<a class="small" href="${esc(u)}" target="_blank" rel="noopener" style="word-break:break-all">${esc(u.length>70?u.slice(0,70)+"…":u)}</a>`:""}</div><button class="iconbtn" data-e="${i}" aria-label="Изменить">${icon.edit}</button></div>`;}).join("") || `<div class="empty">Материалов пока нет</div>`}</div>`;
-  P.querySelectorAll("[data-e]").forEach(b => b.onclick = () => sheetForm({title:"Материал", sheet:"Материалы", row:all[+b.dataset.e], hide:["ID фильма"], onDone:rerender}));
-  $("#mBtns").append(addBtn("Материал", ()=>sheetForm({title:"Новый материал", sheet:"Материалы", preset:{"ID фильма":+f.ID}, hide:["ID фильма"], onDone:rerender})));
+    return `<div class="item">${img?`<img src="${esc(u)}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px">`:""}<div class="main"><b>${esc(r["Название"]||r["Тип"]||"Material")}</b><div class="sub">${esc(r["Тип"]||"")}</div>${isURL(u)?`<a class="small" href="${esc(u)}" target="_blank" rel="noopener" style="word-break:break-all">${esc(u.length>70?u.slice(0,70)+"…":u)}</a>`:""}</div><button class="iconbtn" data-e="${i}" aria-label="Edit">${icon.edit}</button></div>`;}).join("") || `<div class="empty">No materials yet</div>`}</div>`;
+  P.querySelectorAll("[data-e]").forEach(b => b.onclick = () => sheetForm({title:"Material", sheet:"Материалы", row:all[+b.dataset.e], hide:["ID фильма"], onDone:rerender}));
+  $("#mBtns").append(addBtn("Material", ()=>sheetForm({title:"New material", sheet:"Материалы", preset:{"ID фильма":+f.ID}, hide:["ID фильма"], onDone:rerender})));
 }
 
 function panelSrc(P, f){
   const all = rows("Источники").filter(r=>fid(r)===String(f.ID));
   P.innerHTML = `<div class="row" style="justify-content:flex-end" id="srcBtns"></div>
-  <div class="list">${all.map((r,i)=>`<div class="item"><div class="main"><b>${isURL(r["Ссылка"])?`<a href="${esc(r["Ссылка"])}" target="_blank" rel="noopener">${esc(r["Издание"])}</a>`:esc(r["Издание"])}</b><div class="sub">${esc(r["Где упоминается"]||"")}</div></div><button class="iconbtn" data-e="${i}" aria-label="Изменить">${icon.edit}</button></div>`).join("") || `<div class="empty">Пусто</div>`}</div>`;
-  P.querySelectorAll("[data-e]").forEach(b => b.onclick = () => sheetForm({title:"Источник", sheet:"Источники", row:all[+b.dataset.e], hide:["ID фильма"], onDone:rerender}));
-  $("#srcBtns").append(addBtn("Источник", ()=>sheetForm({title:"Новый источник", sheet:"Источники", preset:{"ID фильма":+f.ID}, hide:["ID фильма"], onDone:rerender})));
+  <div class="list">${all.map((r,i)=>`<div class="item"><div class="main"><b>${isURL(r["Ссылка"])?`<a href="${esc(r["Ссылка"])}" target="_blank" rel="noopener">${esc(r["Издание"])}</a>`:esc(r["Издание"])}</b><div class="sub">${esc(r["Где упоминается"]||"")}</div></div><button class="iconbtn" data-e="${i}" aria-label="Edit">${icon.edit}</button></div>`).join("") || `<div class="empty">Empty</div>`}</div>`;
+  P.querySelectorAll("[data-e]").forEach(b => b.onclick = () => sheetForm({title:"Source", sheet:"Источники", row:all[+b.dataset.e], hide:["ID фильма"], onDone:rerender}));
+  $("#srcBtns").append(addBtn("Source", ()=>sheetForm({title:"New source", sheet:"Источники", preset:{"ID фильма":+f.ID}, hide:["ID фильма"], onDone:rerender})));
 }
 
 /* ============ экран: человек ============ */
@@ -781,14 +778,15 @@ function viewPerson(name){
 }
 
 /* ============ экран: поиск ============ */
+const SHEET_EN = {"Фильмы":"Movie","Люди":"People","Этапы":"Stages","Тексты кубика":"Review","Ролик":"Video","Справки":"Research","Связи":"Connections","Цитаты Letterboxd":"Letterboxd","Материалы":"Materials","Источники":"Sources","Промпты":"Prompts"};
 const SHEET_TAB = {"Тексты кубика":"kub","Люди":"people","Цитаты Letterboxd":"lb","Этапы":"stages","Ролик":"video","Материалы":"mat","Источники":"src","Связи":"s:Связи"};
 function viewSearch(q0){
-  setTop("Поиск", false);
-  $("#view").innerHTML = `<div class="lib-tools"><input class="q" type="search" placeholder="Слово или фраза по всем фильмам" value="${esc(q0)}" autofocus></div><div id="res"></div>`;
+  setTop("Search", false);
+  $("#view").innerHTML = `<div class="lib-tools"><input class="q" type="search" placeholder="Word or phrase across all movies" value="${esc(q0)}" autofocus></div><div id="res"></div>`;
   const run = q => {
     const nq = norm(q.trim());
     history.replaceState(null,"","#/search/"+encodeURIComponent(q));
-    if (nq.length < 2){ $("#res").innerHTML = `<p class="muted">Ищет по названиям, людям, текстам кубика, справкам, цитатам, связям, этапам и материалам.</p>`; return; }
+    if (nq.length < 2){ $("#res").innerHTML = `<p class="muted">Searches titles, people, review texts, research, quotes, connections, stages and materials.</p>`; return; }
     const words = nq.split(/\s+/);
     const hits = [];
     Object.entries(DATA).forEach(([sheet, s]) => {
@@ -806,11 +804,11 @@ function viewSearch(q0){
         else if (sheet==="Промпты") href = "#/prompts";
         else if (id) href = "#/film/"+encodeURIComponent(id)+"/"+encodeURIComponent(SHEET_TAB[sheet]||"kub");
         const f = id ? filmById(id) : null;
-        hits.push({sheet, href, title: (f?f["Название"]:"")+(sheet==="Справки"?" · "+r["Справка"]+" · "+r["Заголовок"]: sheet==="Фильмы"?"":" · "+sheet), snip});
+        hits.push({sheet, href, title: (f?f["Название"]:"")+(sheet==="Справки"?" · "+(SPRAVKA_TAB[r["Справка"]]||r["Справка"])+" · "+r["Заголовок"]: sheet==="Фильмы"?"":" · "+(SHEET_EN[sheet]||sheet)), snip});
       });
     });
     const hl = s => { let h = esc(s); words.forEach(w => { if(!w) return; h = h.replace(new RegExp("("+w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/е/g,"[её]")+")","gi"),"<mark>$1</mark>"); }); return h; };
-    $("#res").innerHTML = `<p class="muted small">Найдено: ${hits.length}</p>` + hits.slice(0,200).map(h=>`<a class="hit" href="${h.href}"><b>${esc(h.title||h.sheet)}</b><div class="where">${esc(h.sheet)}</div><div>${hl(h.snip)}</div></a>`).join("");
+    $("#res").innerHTML = `<p class="muted small">Found: ${hits.length}</p>` + hits.slice(0,200).map(h=>`<a class="hit" href="${h.href}"><b>${esc(h.title||h.sheet)}</b><div class="where">${esc(SHEET_EN[h.sheet]||h.sheet)}</div><div>${hl(h.snip)}</div></a>`).join("");
   };
   const inp = $(".q"); inp.oninput = e => run(e.target.value); run(q0);
   setTimeout(()=>inp.focus(),50);
@@ -818,59 +816,59 @@ function viewSearch(q0){
 
 /* ============ экран: календарь ============ */
 function viewCalendar(ym){
-  setTop("Календарь", false);
+  setTop("Calendar", false);
   const now = new Date();
   let [y,m] = (ym||`${now.getFullYear()}-${now.getMonth()+1}`).split("-").map(Number);
   const events = [];
   rows("Этапы").forEach(r => { const d = toISO(r["Дата"]); if (!d) return; const f = filmById(fid(r)); events.push({d, title:f?f["Название"]:"", kind:r["Этап"], ok:truthy(r["Готово"]), href:"#/film/"+encodeURIComponent(fid(r))+"/stages"}); });
   rows("Фильмы").forEach(f => {
-    parseRuDate(f["Выход в США"]).forEach((d,i)=>events.push({d, title:f["Название"], kind:i===0?"Выход в США":"Выход в США (ещё дата)", rel:true, href:"#/film/"+encodeURIComponent(f.ID)}));
-    parseRuDate(f["Выход в России"]).forEach(d=>events.push({d, title:f["Название"], kind:"Выход в России", rel:true, href:"#/film/"+encodeURIComponent(f.ID)}));
+    parseRuDate(f["Выход в США"]).forEach((d,i)=>events.push({d, title:f["Название"], kind:i===0?"US release":"US release (another date)", rel:true, href:"#/film/"+encodeURIComponent(f.ID)}));
+    parseRuDate(f["Выход в России"]).forEach(d=>events.push({d, title:f["Название"], kind:"Russia release", rel:true, href:"#/film/"+encodeURIComponent(f.ID)}));
   });
   const key = `${y}-${String(m).padStart(2,"0")}`;
   const mon = events.filter(e=>e.d.startsWith(key)).sort((a,b)=>a.d.localeCompare(b.d));
   const days = {}; mon.forEach(e => (days[e.d] = days[e.d] || []).push(e));
   const prev = m===1?`${y-1}-12`:`${y}-${m-1}`, next = m===12?`${y+1}-1`:`${y}-${m+1}`;
-  const wd = ["вс","пн","вт","ср","чт","пт","сб"];
-  $("#view").innerHTML = `<div class="cal-head"><a class="iconbtn" href="#/calendar/${prev}" aria-label="Предыдущий месяц"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></a><h2>${MONTHS_N[m-1]} ${y}</h2><a class="iconbtn" href="#/calendar/${next}" aria-label="Следующий месяц"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></a></div>
-  ${Object.keys(days).length ? Object.entries(days).map(([d,es])=>{ const dt=new Date(d+"T12:00:00"); return `<div class="day"><div class="d">${dt.getDate()}<small>${wd[dt.getDay()]}</small></div><div>${es.map(e=>`<a class="ev ${e.rel?"rel":e.ok?"ok":""}" href="${e.href}"><b>${esc(e.title)}</b><div class="k">${esc(e.kind)}${e.rel?"":e.ok?" · готово":" · запланировано"}</div></a>`).join("")}</div></div>`; }).join("")
-    : `<div class="empty">В этом месяце событий нет.<br><span class="small">Сюда попадают даты этапов и даты выхода фильмов.</span></div>`}`;
+  const wd = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  $("#view").innerHTML = `<div class="cal-head"><a class="iconbtn" href="#/calendar/${prev}" aria-label="Previous month"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></a><h2>${MONTHS_N[m-1]} ${y}</h2><a class="iconbtn" href="#/calendar/${next}" aria-label="Next month"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></a></div>
+  ${Object.keys(days).length ? Object.entries(days).map(([d,es])=>{ const dt=new Date(d+"T12:00:00"); return `<div class="day"><div class="d">${dt.getDate()}<small>${wd[dt.getDay()]}</small></div><div>${es.map(e=>`<a class="ev ${e.rel?"rel":e.ok?"ok":""}" href="${e.href}"><b>${esc(e.title)}</b><div class="k">${esc(e.kind)}${e.rel?"":e.ok?" · done":" · planned"}</div></a>`).join("")}</div></div>`; }).join("")
+    : `<div class="empty">Nothing this month.<br><span class="small">Stage dates and release dates show up here.</span></div>`}`;
 }
 
 /* ============ экран: промпты ============ */
 function viewPrompts(){
-  setTop("Промпты", false);
+  setTop("Prompts", false);
   const films = rows("Фильмы");
   const pr = rows("Промпты").slice().sort((a,b)=>(+a["№"]||0)-(+b["№"]||0));
   const sel = localStorage.getItem("movieapp.pfilm") || (films[films.length-1]||{}).ID || "";
-  $("#view").innerHTML = `<label class="f" style="margin-top:16px"><span>Фильм для подстановки вместо «Provided Input»</span><select id="pf"><option value="">без фильма</option>${films.map(f=>`<option value="${esc(f.ID)}" ${String(f.ID)===String(sel)?"selected":""}>${esc(f["Название"])}${f["Оригинальное название"]?" / "+esc(f["Оригинальное название"]):""}</option>`).join("")}</select></label>
+  $("#view").innerHTML = `<label class="f" style="margin-top:16px"><span>Movie to put in place of “Provided Input”</span><select id="pf"><option value="">no movie</option>${films.map(f=>`<option value="${esc(f.ID)}" ${String(f.ID)===String(sel)?"selected":""}>${esc(f["Название"])}${f["Оригинальное название"]?" / "+esc(f["Оригинальное название"]):""}</option>`).join("")}</select></label>
   <div class="row" style="justify-content:flex-end" id="prBtns"></div>
   <div class="list">${pr.map((p,i)=>`<div class="item"><div class="main"><b>${esc(p["№"])}. ${esc(p["Название"])}</b><div class="sub">${p["Куда идёт результат"]?"→ "+esc(p["Куда идёт результат"]):""}</div>
-    <details><summary class="small muted" style="cursor:pointer">текст</summary><div class="small" style="white-space:pre-wrap;margin-top:6px">${esc(p["Текст промпта"])}</div></details></div>
-    <div class="row" style="flex-direction:column"><button class="btn small" data-c="${i}">${icon.copy} Копировать</button><button class="btn small" data-e="${i}">${icon.edit}</button></div></div>`).join("")}</div>`;
+    <details><summary class="small muted" style="cursor:pointer">text</summary><div class="small" style="white-space:pre-wrap;margin-top:6px">${esc(p["Текст промпта"])}</div></details></div>
+    <div class="row" style="flex-direction:column"><button class="btn small" data-c="${i}">${icon.copy} Copy</button><button class="btn small" data-e="${i}">${icon.edit}</button></div></div>`).join("")}</div>`;
   $("#pf").onchange = e => localStorage.setItem("movieapp.pfilm", e.target.value);
   const fill = t => { const f = filmById($("#pf").value); if (!f) return t; const name = (f["Оригинальное название"]||f["Название"]) + (f["Год"]?` (${f["Год"]})`:""); return String(t).replace(/Provided Input/g, name); };
   document.querySelectorAll("#view [data-c]").forEach(b => b.onclick = () => copyText(fill(pr[+b.dataset.c]["Текст промпта"])));
-  document.querySelectorAll("#view [data-e]").forEach(b => b.onclick = () => sheetForm({title:"Промпт", sheet:"Промпты", row:pr[+b.dataset.e], onDone:rerender}));
-  $("#prBtns").append(addBtn("Промпт", ()=>sheetForm({title:"Новый промпт", sheet:"Промпты", preset:{"№":(Math.max(0,...pr.map(p=>+p["№"]||0))+1)}, onDone:rerender})));
+  document.querySelectorAll("#view [data-e]").forEach(b => b.onclick = () => sheetForm({title:"Prompt", sheet:"Промпты", row:pr[+b.dataset.e], onDone:rerender}));
+  $("#prBtns").append(addBtn("Prompt", ()=>sheetForm({title:"New prompt", sheet:"Промпты", preset:{"№":(Math.max(0,...pr.map(p=>+p["№"]||0))+1)}, onDone:rerender})));
 }
 
 /* ============ экран: настройки ============ */
 function viewSettings(){
-  setTop("Настройки", false);
+  setTop("Settings", false);
   const t = localStorage.getItem(LS_TIME);
   $("#view").innerHTML = `<div style="max-width:640px;margin-top:16px">
-  <label class="f"><span>Ссылка на таблицу (веб-приложение Apps Script)</span><input type="url" id="api" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(API)}"></label>
-  <details style="margin:0 0 14px"><summary class="small muted" style="cursor:pointer">Ключ доступа (если задан в скрипте)</summary><input type="text" id="key" style="margin-top:8px" value="${esc(localStorage.getItem(LS_KEY)||"")}"></details>
-  <div class="row"><button class="btn primary" id="save">Сохранить и загрузить</button><a class="btn" href="https://docs.google.com/spreadsheets/d/1ELYG3fuqWpCj4JXUfbvIJr36I8pDKpp8n0P6xPvA0q8/edit" target="_blank" rel="noopener">${icon.ext} Открыть таблицу</a></div>
-  <p class="muted small" style="margin-top:14px">${DEMO?"Демо-режим: изменения не сохраняются.":t?"Данные загружены: "+new Date(t).toLocaleString("ru-RU"):""}</p>
-  <p class="muted small">Фильмов: ${rows("Фильмы").length} · разделов справок: ${rows("Справки").length} · людей: ${rows("Люди").length}</p></div>`;
+  <label class="f"><span>Table link (Apps Script web app)</span><input type="url" id="api" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(API)}"></label>
+  <details style="margin:0 0 14px"><summary class="small muted" style="cursor:pointer">Access key (if set in the script)</summary><input type="text" id="key" style="margin-top:8px" value="${esc(localStorage.getItem(LS_KEY)||"")}"></details>
+  <div class="row"><button class="btn primary" id="save">Save and load</button><a class="btn" href="https://docs.google.com/spreadsheets/d/1ELYG3fuqWpCj4JXUfbvIJr36I8pDKpp8n0P6xPvA0q8/edit" target="_blank" rel="noopener">${icon.ext} Open table</a></div>
+  <p class="muted small" style="margin-top:14px">${DEMO?"Demo mode: changes are not saved.":t?"Data loaded: "+new Date(t).toLocaleString("en-US"):""}</p>
+  <p class="muted small">Movies: ${rows("Фильмы").length} · research sections: ${rows("Справки").length} · people: ${rows("Люди").length}</p></div>`;
   $("#save").onclick = async () => {
     API = $("#api").value.trim(); localStorage.setItem(LS_API, API);
     const k = $("#key").value.trim(); if (k) localStorage.setItem(LS_KEY, k); else localStorage.removeItem(LS_KEY);
     $("#save").innerHTML = '<span class="spin"></span>';
-    try{ await load(true); toast("Загружено"); location.hash = "#/"; }
-    catch(e){ toast("Не удалось загрузить: "+e.message, 4000); $("#save").textContent = "Сохранить и загрузить"; }
+    try{ await load(true); toast("Loaded"); location.hash = "#/"; }
+    catch(e){ toast("Could not load: "+e.message, 4000); $("#save").textContent = "Save and load"; }
   };
 }
 
