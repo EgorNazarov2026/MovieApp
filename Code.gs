@@ -6,6 +6,7 @@
 
 var IMG_FOLDER_ID = '14klGLEbzdl8ceJxQI_CYMvBRl8P9BAB4'; // папка «Movie App IMG»
 var FILM_KEY = 'Movie ID';
+var STATUS_SHEET = 'Status';
 
 /* ---------- вход ---------- */
 
@@ -20,23 +21,34 @@ function doPost(e) {
     var req = JSON.parse(e.postData.contents || '{}');
     checkKey_(req);
     var res = {};
-    switch (req.action) {
-      case 'update':     updateRow_(req.sheet, req.row, req.expect, req.values); break;
-      case 'append':     appendRow_(req.sheet, req.values); break;
-      case 'delete':     deleteRow_(req.sheet, req.row, req.expect); break;
-      case 'newFilm':    res.id = newFilm_(req.values); break;
-      case 'deleteFilm': deleteFilm_(req.id); break;
-      case 'upload':     res.url = upload_(req.name, req.mime, req.data); break;
-      default: throw new Error('Unknown action: ' + req.action);
+    var touched = {};
+    if (req.action === 'batch') {
+      (req.ops || []).forEach(function (op) { run_(op, res, touched); });
+    } else {
+      run_(req, res, touched);
     }
+    stamp_(touched);
     SpreadsheetApp.flush();
     res.ok = true;
-    res.data = readAll_();
+    if (!req.lite) res.data = readAll_();
     return out_(res);
   } catch (err) {
     return out_({ ok: false, error: String(err && err.message || err) });
   } finally {
     lock.releaseLock();
+  }
+}
+
+function run_(req, res, touched) {
+  switch (req.action) {
+    case 'update':     touch_(touched, req.sheet, req.row, req.values); updateRow_(req.sheet, req.row, req.expect, req.values); break;
+    case 'append':     touch_(touched, req.sheet, null, req.values); appendRow_(req.sheet, req.values); break;
+    case 'delete':     touch_(touched, req.sheet, req.row, null); deleteRow_(req.sheet, req.row, req.expect); break;
+    case 'newFilm':    res.id = newFilm_(req.values); touched[res.id] = true; break;
+    case 'deleteFilm': deleteFilm_(req.id); break;
+    case 'upload':     res.url = upload_(req.name, req.mime, req.data); break;
+    case 'migrateResearch': res.migrated = migrateResearch_(); break;
+    default: throw new Error('Unknown action: ' + req.action);
   }
 }
 
@@ -124,8 +136,8 @@ function newFilm_(values) {
   values['ID'] = id;
   sh.appendRow(hs.map(function (h) { return values[h] !== undefined ? values[h] : ''; }));
 
-  // одна строка этапов на фильм, все галочки сняты
-  var st = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Stages');
+  // одна строка статусов на фильм, все галочки сняты
+  var st = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(STATUS_SHEET);
   if (st) {
     var sh2 = headers_(st);
     st.appendRow(sh2.map(function (h) { return h === FILM_KEY ? id : (h === 'Title' ? '' : false); }));
@@ -150,8 +162,77 @@ function deleteFilm_(id) {
 function upload_(name, mime, base64) {
   var blob = Utilities.newBlob(Utilities.base64Decode(base64), mime || 'image/jpeg', name || 'image.jpg');
   var file = DriveApp.getFolderById(IMG_FOLDER_ID).createFile(blob);
-  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  // папка уже открыта по ссылке, файлы наследуют доступ; отдельная настройка может быть запрещена Google
+  try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
   return 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w1600';
+}
+
+/* ---------- время последнего изменения фильма ---------- */
+
+function touch_(touched, name, row, values) {
+  try {
+    if (values && values[FILM_KEY] !== undefined && values[FILM_KEY] !== '') { touched[values[FILM_KEY]] = true; return; }
+    if (!row) return;
+    var sh = sheet_(name);
+    var hs = headers_(sh);
+    var col = name === 'Movies' ? hs.indexOf('ID') : hs.indexOf(FILM_KEY);
+    if (col === -1) return;
+    var id = sh.getRange(row, col + 1).getValue();
+    if (id !== '') touched[id] = true;
+  } catch (e) {}
+}
+
+function stamp_(touched) {
+  var ids = Object.keys(touched || {});
+  if (!ids.length) return;
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Movies');
+  if (!sh || sh.getLastRow() < 2) return;
+  var hs = headers_(sh);
+  var col = hs.indexOf('Edited');
+  if (col === -1) return;
+  var now = Utilities.formatDate(new Date(), 'America/Los_Angeles', 'MM/dd/yyyy, h:mm a');
+  var vals = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
+  vals.forEach(function (r, i) {
+    if (touched[String(r[0])]) sh.getRange(i + 2, col + 1).setValue(now);
+  });
+}
+
+/* ---------- разовое объединение справок: один текст на раздел ---------- */
+
+function migrateResearch_() {
+  var sh = sheet_('Research');
+  var values = sh.getDataRange().getValues();
+  var hs = values[0].map(function (h) { return String(h).trim(); });
+  if (hs.indexOf('Order') === -1) return 0;
+  var c = function (n) { return hs.indexOf(n); };
+  var groups = {}, order = [];
+  for (var i = 1; i < values.length; i++) {
+    var r = values[i];
+    if (r[c('Movie ID')] === '') continue;
+    var key = r[c('Movie ID')] + '|' + r[c('Section')];
+    if (!groups[key]) { groups[key] = { id: r[c('Movie ID')], section: r[c('Section')], versions: [], parts: {} }; order.push(key); }
+    var g = groups[key];
+    var v = String(r[c('Version')] || '');
+    if (g.versions.indexOf(v) === -1) { g.versions.push(v); g.parts[v] = []; }
+    g.parts[v].push({ order: Number(r[c('Order')]) || 0, heading: String(r[c('Heading')] || ''), text: String(r[c('Text')] || '') });
+  }
+  var out = [['Movie ID', 'Section', 'Text']];
+  order.forEach(function (key) {
+    var g = groups[key];
+    var many = g.versions.length > 1 || g.versions[0] !== '';
+    var chunks = [];
+    g.versions.forEach(function (v) {
+      if (many && v) chunks.push('## ' + v);
+      g.parts[v].sort(function (a, b) { return a.order - b.order; }).forEach(function (p) {
+        chunks.push((p.heading ? '### ' + p.heading + '\n' : '') + p.text);
+      });
+    });
+    out.push([g.id, g.section, chunks.join('\n\n')]);
+  });
+  sh.clearContents();
+  sh.getRange(1, 1, out.length, 3).setValues(out);
+  if (sh.getMaxColumns() > 3) sh.deleteColumns(4, sh.getMaxColumns() - 3);
+  return out.length - 1;
 }
 
 /* ---------- служебное ---------- */

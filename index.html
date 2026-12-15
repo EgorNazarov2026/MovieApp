@@ -11,6 +11,8 @@
 <link rel="apple-touch-icon" href="./icon-180.png">
 <title>Movie App</title>
 <style>
+@font-face{font-family:"Unbounded";font-weight:700;font-display:swap;src:url(./fonts/unbounded-cyrillic-700.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Unbounded";font-weight:700;font-display:swap;src:url(./fonts/unbounded-latin-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 :root{
   --bg:#f4f4f2; --surface:#ffffff; --surface2:#ececea;
   --ink:#1c1b19; --muted:#5d5a55; --line:#d8d5cf;
@@ -222,6 +224,61 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px;padding:0 2px
 .prow{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:17px 2px;font-weight:800;font-size:16.5px;letter-spacing:.02em;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:background .2s}
 .prow:last-child{border-bottom:0}
 .prow:active{background:var(--surface2)}
+/* карточка фильма */
+.lab{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.02em}
+.ttl-u{font-family:"Unbounded",system-ui,sans-serif;font-weight:700;letter-spacing:-.005em}
+.names .ru{font-family:"Unbounded",system-ui,sans-serif;font-weight:700;font-size:14.5px;letter-spacing:0;line-height:1.25}
+.fhero{display:flex;gap:14px;padding:14px 0 10px}
+.fhero .poster{width:84px;height:126px;aspect-ratio:auto;border-radius:8px;flex:none}
+.fhero h1{font-size:19px;line-height:1.2;margin:0}
+.fhero .orig{color:var(--muted);font-size:13.5px;margin:4px 0 8px;line-height:1.3}
+.rchips{display:flex;flex-wrap:wrap;gap:4px}
+.rchip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:1px 6px 1px 2px;font-size:12px;font-weight:700;text-decoration:none;color:var(--ink);line-height:20px}
+.rchip i{font-style:normal;font-size:9.5px;font-weight:800;color:var(--bg);background:var(--ink);border-radius:4px;padding:0 4px;line-height:15px}
+.rel{margin-top:8px;font-size:12.5px;color:var(--muted)}
+.rel .lab{margin-right:6px}
+.strow{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:9px 0 10px;flex-wrap:wrap}
+.stc{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:2px 0;font-size:13px;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.stc svg{width:17px;height:17px;color:var(--line);transition:color .2s}
+.stc.on svg{color:#2f7d4a}
+@media (prefers-color-scheme: dark){.stc.on svg{color:#6fbf86}}
+.more{margin-left:auto;font-size:13px;font-weight:700;color:var(--accent);text-decoration:none}
+.fsticky{position:sticky;top:calc(57px + env(safe-area-inset-top,0px));z-index:15;background:var(--bg);padding-top:4px}
+.mseg{display:flex;background:var(--surface2);border-radius:10px;padding:3px;margin:2px 0 8px}
+.mseg button{flex:1;border:0;background:none;font:inherit;font-size:14.5px;font-weight:700;padding:6px 0;border-radius:8px;color:var(--muted);cursor:pointer}
+.mseg button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.ridx{display:flex;gap:16px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line);padding:2px 0 0}
+.ridx::-webkit-scrollbar{display:none}
+.ridx button{flex:none;border:0;background:none;font:inherit;font-size:13.5px;font-weight:700;color:var(--muted);padding:2px 0 8px;border-bottom:2px solid transparent;cursor:pointer}
+.ridx button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.rtext{cursor:text;min-height:60px}
+.rtext h2{font-size:21px;margin:18px 0 6px}
+textarea.inl{display:block;width:100%;border:0;background:transparent;padding:0;margin:0;font:inherit;font-size:16px;line-height:1.55;color:var(--ink);resize:none;outline:none;min-height:1.6em;overflow:hidden;border-radius:0}
+textarea.inl:focus{outline:none;box-shadow:none}
+textarea.rawedit{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 14px;min-height:300px;font-size:15px}
+textarea.paste{width:100%;min-height:220px;margin-top:14px;font-size:15px}
+.rvbar{display:flex;align-items:center;gap:8px;margin:6px 0 10px}
+.lseg{display:inline-flex;background:var(--surface2);border-radius:9px;padding:3px}
+.lseg button{display:flex;align-items:center;gap:6px;border:0;background:none;font:inherit;font-size:13px;font-weight:800;padding:4px 10px;border-radius:7px;color:var(--muted);cursor:pointer}
+.lseg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.lseg svg{display:block;border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+.cbtn{margin-left:auto;width:38px;height:38px;border-radius:999px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ink)}
+.rv{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.rv .lbl{font-weight:800;margin:12px 0 2px}
+.rv .tagl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px;font-size:14px;color:var(--muted)}
+.rv .tagl input{border:0;border-bottom:1px dashed var(--line);border-radius:0;background:transparent;padding:2px 0;width:auto;min-width:120px;font-size:14px;color:var(--ink)}
+.edited{font-size:12px;color:var(--muted);opacity:.8;text-align:center;margin:22px 0 6px}
+.slist .srow{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.slist .srow:last-child{border-bottom:0}
+.slist .sbox{width:22px;height:22px;border-radius:6px;flex:none;display:flex;align-items:center;justify-content:center;border:1.8px solid var(--line);transition:background .15s,border-color .15s}
+.slist .sbox svg{width:15px;height:15px;opacity:0}
+.slist .srow.on .sbox{background:#2f7d4a;border-color:#2f7d4a;color:#fff}
+.slist .srow.on .sbox svg{opacity:1}
+.slist .srow.on .sname{color:var(--muted)}
+.topedit{border:0;background:none;color:var(--accent);font:inherit;font-weight:700;font-size:16px;padding:8px 0 8px 10px;cursor:pointer;flex:none}
+.prow.flash{animation:pflash .7s ease-out}
+@keyframes pflash{0%{background:var(--accent);color:var(--accent-ink)}100%{background:transparent}}
+.thumbprev{width:64px;height:96px;border-radius:6px;object-fit:cover;background:var(--surface2);display:block}
 </style>
 </head>
 <body>
@@ -230,6 +287,7 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px;padding:0 2px
   <button class="plusbtn hidden" id="addFilm" aria-label="New movie"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4.5v15M4.5 12h15"/></svg></button>
   <div class="title" id="title">Movies</div>
   <button class="sync" id="sync" aria-live="polite"></button>
+  <button class="topedit hidden" id="topEdit">Edit</button>
 </div><div class="loadbar" id="loadbar"><i></i></div></header>
 
 <main class="wrap" id="view"></main>
@@ -246,7 +304,7 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px;padding:0 2px
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data4", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data5", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -306,10 +364,10 @@ function posterHTML(f){
   const sc = "";
   if (isURL(src)) return `<div class="poster"><img loading="lazy" src="${esc(src)}" alt="">${sc}</div>`;
   const h = hue(f["Title"]||f.ID);
-  return `<div class="poster" style="background:linear-gradient(160deg,hsl(${h} 45% 34%),hsl(${(h+40)%360} 55% 16%))"><div class="ph">${esc(f["Title"]||"")}</div>${sc}</div>`;
+  return `<div class="poster" style="background:linear-gradient(160deg,hsl(${h} 45% 34%),hsl(${(h+40)%360} 55% 16%))">${sc}</div>`;
 }
-const stageRow = id => rows("Stages").find(r => fid(r)===String(id));
-const stageNames = () => headers("Stages").filter(h => h !== "Movie ID" && h !== "Title");
+const stageRow = id => rows("Status").find(r => fid(r)===String(id));
+const stageNames = () => headers("Status").filter(h => h !== "Movie ID" && h !== "Title");
 function stagesOf(id){ const r = stageRow(id); return r ? stageNames().map(n => ({name:n, done:truthy(r[n])})) : []; }
 function progress(id){ const s=stagesOf(id); if(!s.length) return null; return s.filter(x=>x.done).length / s.length; }
 
@@ -350,21 +408,44 @@ async function api(payload){
     const r = await fetch(API, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify(payload)});
     const j = await r.json();
     if (!j.ok) throw new Error(j.error||"Error");
-    DATA = j.data; saveCache();
-    if (busy===1) setSync("ok");
+    if (j.data) DATA = j.data;
+    saveCache();
+    if (busy===1 && !pending.size) setSync("ok");
     return j;
   } catch(e){ setSync("err", "Not saved"); throw e; }
   finally { busy--; }
 }
+/* отложенное сохранение: правки копятся и уходят одним запросом */
+const pending = new Map(); let flushTimer = 0;
+function nowStamp(){ const d = new Date(); let h = d.getHours(), ap = h>=12?"PM":"AM"; h = h%12||12; const p2 = n=>String(n).padStart(2,"0"); return `${p2(d.getMonth()+1)}/${p2(d.getDate())}/${d.getFullYear()}, ${h}:${p2(d.getMinutes())} ${ap}`; }
+function markEdited(id){ const f = filmById(id); if (f) f["Edited"] = nowStamp(); }
+function queueUpdate(sheet, row, expect, values, delay=900){
+  const k = sheet+"|"+row;
+  const op = pending.get(k) || {action:"update", sheet, row, expect, values:{}};
+  Object.assign(op.values, values); pending.set(k, op);
+  setSync("load");
+  clearTimeout(flushTimer); flushTimer = setTimeout(flushPending, delay);
+}
+async function flushPending(){
+  clearTimeout(flushTimer);
+  if (!pending.size) return;
+  const ops = [...pending.values()]; pending.clear();
+  try{ await api({action:"batch", ops, lite:true}); saveCache(); }
+  catch(e){ toast(e.message, 3500); await load(true).catch(()=>{}); rerender(); }
+}
+addEventListener("pagehide", () => { if (pending.size) flushPending(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState==="hidden" && pending.size) flushPending(); });
+
 /* демо-режим: изменения только в памяти */
 function demoApi(p){
+  if (p.action==="batch"){ p.ops.forEach(o => demoApi(o)); return {ok:true}; }
   const sh = p.sheet && DATA[p.sheet];
   const reindex = s => s.rows.forEach((r,i)=>r._row=i+2);
   if (p.action==="update"){ const r=sh.rows.find(x=>x._row===p.row); Object.assign(r,p.values); }
   if (p.action==="append"){ sh.rows.push(Object.assign({}, p.values)); reindex(sh); }
   if (p.action==="delete"){ sh.rows = sh.rows.filter(x=>x._row!==p.row); reindex(sh); }
   if (p.action==="newFilm"){ const id = Math.max(0,...rows("Movies").map(f=>+f.ID||0))+1; DATA["Movies"].rows.push(Object.assign({},p.values,{ID:id}));
-    const sr = {"Movie ID":id, "Title":p.values["Title"]||""}; stageNames().forEach(n=>sr[n]=false); DATA["Stages"].rows.push(sr);
+    const sr = {"Movie ID":id, "Title":p.values["Title"]||""}; stageNames().forEach(n=>sr[n]=false); DATA["Status"].rows.push(sr);
     Object.values(DATA).forEach(reindex); return {ok:true,id}; }
   if (p.action==="deleteFilm"){ Object.entries(DATA).forEach(([n,s])=>{ s.rows=s.rows.filter(r=> n==="Movies"? String(r.ID)!==String(p.id) : fid(r)!==String(p.id)); reindex(s); }); }
   if (p.action==="upload"){ return {ok:true,url:"data:"+p.mime+";base64,"+p.data}; }
@@ -406,7 +487,8 @@ function renderText(text){
     const t = line.trim();
     if (!t){ close(); continue; }
     let m;
-    if ((m = t.match(/^#{2,4}\s*(.+)$/))){ close(); html += `<h3>${inline(esc(m[1]))}</h3>`; continue; }
+    if ((m = t.match(/^##\s+(.+)$/))){ close(); html += `<h2>${inline(esc(m[1]))}</h2>`; continue; }
+    if ((m = t.match(/^#{3,4}\s*(.+)$/))){ close(); html += `<h3>${inline(esc(m[1]))}</h3>`; continue; }
     if ((m = t.match(/^[•◦\-–]\s*(.+)$/))){
       if (list !== "ul"){ close(); html += "<ul>"; list = "ul"; }
       const r = renderLine(m[1]); html += `<li>${r.html}</li>`; continue;
@@ -424,7 +506,7 @@ function renderText(text){
 }
 
 /* ============ лист редактирования ============ */
-function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger}){
+function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger, noDelete}){
   const hs = headers(sheet).filter(h => !hide.includes(h));
   const vals = Object.assign({}, preset, row||{});
   const bg = document.createElement("div"); bg.className="sheet-bg";
@@ -434,6 +516,7 @@ function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger})
     if (h === "Done") return `<label class="f row" style="gap:10px"><input type="checkbox" data-h="${esc(h)}" ${truthy(v)?"checked":""} style="width:22px;height:22px"> <span style="margin:0;font-size:16px;color:var(--ink)">Done</span></label>`;
     if (h === "Date") return `<label class="f"><span>${esc(L(h))}</span><input type="date" data-h="${esc(h)}" value="${esc(toISO(v))}"></label>`;
     const isImg = (h === "Poster");
+    if (isImg) return `<div class="f"><span class="lab" style="display:block;margin-bottom:6px">Poster</span><div class="row" style="align-items:flex-end;gap:12px"><img class="thumbprev" data-thumb src="${isURL(v)?esc(v):""}" alt="" ${isURL(v)?"":'style="visibility:hidden"'}><input type="hidden" data-h="${esc(h)}" value="${esc(v)}"><div><label class="btn small">${icon.plus} Upload poster<input type="file" accept="image/*" data-up="${esc(h)}" hidden></label><div class="small muted" data-upst="${esc(h)}" style="margin-top:4px"></div></div></div></div>`;
     const long = LONG.test(h) && !/Hashtags/.test(h) ? true : (String(v).length > 80);
     const input = long
       ? `<textarea data-h="${esc(h)}" id="${id}" rows="${Math.min(18, Math.max(4, String(v).split("\n").length+1))}">${esc(v)}</textarea>`
@@ -442,7 +525,7 @@ function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger})
     return `<label class="f"><span>${esc(L(h))}</span>${input}${up}</label>`;
   }).join("");
   bg.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><form>${fields}
-    <div class="actions"><div class="row">${row ? `<button type="button" class="btn danger" data-del>Delete</button>`:""}${extraDanger||""}</div>
+    <div class="actions"><div class="row">${row && !noDelete ? `<button type="button" class="btn danger" data-del>Delete</button>`:""}${extraDanger||""}</div>
     <div class="row"><button type="button" class="btn" data-cancel>Cancel</button><button type="submit" class="btn primary">Save</button></div></div></form></div>`;
   document.body.appendChild(bg);
   const close = () => bg.remove();
@@ -456,6 +539,7 @@ function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger})
       const data = await shrink(f);
       const r = await api({action:"upload", name:f.name, mime:data.mime, data:data.b64});
       bg.querySelector(`[data-h="${CSS.escape(h)}"]`).value = r.url; st.textContent = "uploaded";
+      const th = bg.querySelector("[data-thumb]"); if (th){ th.src = r.url; th.style.visibility = "visible"; }
     }catch(e){ st.textContent = "error: "+e.message; }
   }));
   const del = $("[data-del]", bg);
@@ -476,7 +560,7 @@ function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger})
       values[h] = v;
     });
     Object.keys(preset).forEach(k => { if (!(k in values)) values[k] = preset[k]; });
-    const btn = $("button[type=submit]", bg); btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+    const btn = $("button[type=submit]", bg); if (btn.disabled) return; btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Saving…';
     try{
       if (row) await api({action:"update", sheet, row: row._row, expect: row[headers(sheet)[0]], values});
       else await api({action:"append", sheet, values});
@@ -518,14 +602,15 @@ function parseRuDate(s){
 }
 
 /* ============ маршруты ============ */
-function setTop(title, back){
+function setTop(title, back, onEdit){
   $("#title").textContent = title;
+  const te = $("#topEdit"); te.classList.toggle("hidden", !onEdit); te.onclick = onEdit || null;
   $("#back").classList.toggle("hidden", !back);
   const home = !location.hash || location.hash === "#/" || location.hash === "#";
   const prompts = (location.hash||"").startsWith("#/prompts");
   $("#addFilm").classList.toggle("hidden", !(home || prompts) || back);
   $("#addFilm").setAttribute("aria-label", prompts ? "New prompt" : "New movie");
-  document.title = title + " · Movie App";
+  document.title = (title || "Movie") + " · Movie App";
 }
 function setNav(hash){
   const sec = hash.startsWith("#/search") ? "#/search" : hash.startsWith("#/calendar") ? "#/calendar" : hash.startsWith("#/prompts") ? "#/prompts" : hash.startsWith("#/settings") ? "#/settings" : "#/";
@@ -538,6 +623,7 @@ function route(){
   if (!DATA && !h.startsWith("#/settings")) return viewWelcome();
   const p = h.slice(2).split("/").map(decodeURIComponent);
   if (p[0]==="film" && p[1]) return viewFilm(p[1], p[2]);
+  if (p[0]==="status" && p[1]) return viewStatus(p[1]);
   if (p[0]==="search") return viewSearch(p[1]||"");
   if (p[0]==="calendar") return viewCalendar(p[1]);
   if (p[0]==="prompts") return viewPrompts();
@@ -554,7 +640,8 @@ function viewWelcome(){
 }
 
 /* ============ экран: библиотека ============ */
-const CHECKS = ["Research","English text","Reviews posted"];
+const CHECKS = ["Справка о фильме","Английский текст кубик","Разместил кубики"];
+const CHECK_LABELS = ["Справка","TEXT","Кубики"];
 function marks(id){
   const r = stageRow(id) || {};
   return `<div class="marks">${CHECKS.map(t => `<i class="mk ${truthy(r[t])?"on":""}" title="${t}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg></i>`).join("")}</div>`;
@@ -572,11 +659,10 @@ function addFab(label, fn){
   document.body.appendChild(b);
 }
 function newFilm(){
-  const hs = headers("Movies").filter(h=>h!=="ID");
+  const hs = headers("Movies").filter(h=>!["ID","Edited","Poster"].includes(h));
   const bg = document.createElement("div"); bg.className="sheet-bg";
   bg.innerHTML = `<div class="sheet"><h3>New movie</h3><form>
     ${hs.map(h=>`<label class="f"><span>${esc(L(h))}</span><input type="text" data-h="${esc(h)}" ${h==="Year"?`value="${new Date().getFullYear()}"`:""}></label>`).join("")}
-    <p class="small muted">Stages are created automatically from the stage list.</p>
     <div class="actions"><span></span><div class="row"><button type="button" class="btn" data-c>Cancel</button><button class="btn primary">Create</button></div></div></form></div>`;
   document.body.appendChild(bg);
   $("[data-c]",bg).onclick = () => bg.remove();
@@ -584,149 +670,184 @@ function newFilm(){
     e.preventDefault();
     const values = {}; bg.querySelectorAll("[data-h]").forEach(i => { values[i.dataset.h] = /Year|score/.test(i.dataset.h) && i.value.trim() && !isNaN(i.value) ? Number(i.value) : i.value; });
     if (!values["Title"]) { toast("Title is required"); return; }
+    const btn = $("button.primary", bg); if (btn.disabled) return;
+    btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Creating…'; $("[data-c]",bg).disabled = true;
     try{ const r = await api({action:"newFilm", values}); bg.remove(); location.hash = "#/film/"+r.id; toast("Movie created"); }
-    catch(err){ toast(err.message, 3500); }
+    catch(err){ btn.disabled = false; btn.textContent = "Create"; $("[data-c]",bg).disabled = false; toast(err.message, 3500); }
   };
 }
 
 /* ============ экран: фильм ============ */
-const filmTab = {};
-function viewFilm(id, tab){
-  const f = filmById(id);
-  if (!f){ setTop("Movie", true); $("#view").innerHTML = `<div class="empty">Movie not found</div>`; return; }
-  setTop(f["Title"], true);
-  const spr = rows("Research").filter(r=>fid(r)===String(id));
-  const types = SPRAVKI_ORDER.filter(t => spr.some(r=>r["Section"]===t)).concat([...new Set(spr.map(r=>r["Section"]))].filter(t=>!SPRAVKI_ORDER.includes(t)));
-  const tabs = [["kub","Review"]].concat(types.map(t=>["s:"+t, SPRAVKA_TAB[t]||t]));
-  tabs.push(["lb","Letterboxd"],["stages","Stages"]);
-  let cur = tab || filmTab[id] || "kub";
-  if (!tabs.some(t=>t[0]===cur)) cur = "kub";
-  filmTab[id] = cur;
-  const pr = progress(id);
-  const fact = (k, v) => v ? `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>` : "";
-  const badge = (v, l, cls="") => v!=="" && v!=null ? `<div class="badge ${cls}"><b>${esc(v)}</b><small>${l}</small></div>` : "";
-  $("#view").innerHTML = `
-  <div class="hero">${posterHTML(f)}
-    <div><h1>${esc(f["Title"])}</h1><p class="orig">${esc(f["Original title"]||"")}</p>
-    <div class="badges">${badge(f["Rotten Tomatoes"],"Rotten Tomatoes")}${badge(f["Metacritic"],"Metacritic")}${pr!==null?badge(Math.round(pr*100)+"%","stages done"):""}</div>
-    <div class="row">${isURL(f.IMDb)?`<a class="btn small" href="${esc(f.IMDb)}" target="_blank" rel="noopener">${icon.ext} IMDb</a>`:""}${isURL(f.Letterboxd)?`<a class="btn small" href="${esc(f.Letterboxd)}" target="_blank" rel="noopener">${icon.ext} Letterboxd</a>`:`<a class="btn small" href="https://letterboxd.com/search/${encodeURIComponent(f["Original title"]||f["Title"])}/" target="_blank" rel="noopener">${icon.ext} Find on Letterboxd</a>`}
-      <button class="btn small" id="editFilm">${icon.edit} Edit</button></div></div></div>
-  ${f["US release"]?`<dl class="facts">${fact("US release", esc(f["US release"]))}</dl>`:""}
-  <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-t="${esc(k)}" aria-selected="${k===cur}">${esc(l)}</button>`).join("")}</div>
-  <section class="panel" id="panel"></section>`;
-  $(".tabs").onclick = e => { const b = e.target.closest("button"); if(!b) return; filmTab[id]=b.dataset.t; history.replaceState(null,"","#/film/"+encodeURIComponent(id)+"/"+encodeURIComponent(b.dataset.t)); viewFilm(id, b.dataset.t); };
-  const sel = $(`.tabs [aria-selected="true"]`); if (sel) sel.scrollIntoView({inline:"center",block:"nearest"});
-  $("#editFilm").onclick = () => {
-    const bg = sheetForm({title:"Movie", sheet:"Movies", row:f, hide:["ID"], onDone:rerender,
-      extraDanger:`<button type="button" class="btn danger" id="delFilm">Delete the whole movie</button>`});
-    bg.querySelector("#delFilm").onclick = async () => {
-      if (!await confirmBox("Delete this movie and all its data from every tab?")) return;
-      try{ await api({action:"deleteFilm", id:f.ID}); bg.remove(); location.hash="#/"; toast("Movie deleted"); }catch(e){ toast(e.message,3500); }
-    };
-  };
-  const P = $("#panel");
-  if (cur==="kub") return panelKub(P, f);
-  if (cur.startsWith("s:")) return panelSpravka(P, f, cur.slice(2));
-  if (cur==="lb") return panelLB(P, f);
-  if (cur==="stages") return panelStages(P, f);
-}
-function addBtn(label, fn){ return Object.assign(document.createElement("button"),{className:"btn small",innerHTML:icon.plus+" "+esc(label),onclick:fn}); }
-
-const kubVer = {};
+const filmTab = {}, resSec = {}, kubVer = {};
+const RES = [["Критика и зрители","Critics"],["Создание и съёмки","Making of"],["Темы и ракурс","Themes"],["Сюжет и финал","Plot"],["Связи","Links"],["Letterboxd","Letterboxd"]];
+const CK = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg>';
+const FLAG_RU = '<svg width="20" height="14" viewBox="0 0 22 15"><rect width="22" height="5" fill="#fff"/><rect y="5" width="22" height="5" fill="#1c57a5"/><rect y="10" width="22" height="5" fill="#d52b1e"/></svg>';
+const FLAG_US = '<svg width="20" height="14" viewBox="0 0 26 15">'+Array.from({length:13},(_,i)=>`<rect y="${(i*15/13).toFixed(3)}" width="26" height="${(15/13).toFixed(3)}" fill="${i%2?"#fff":"#b22234"}"/>`).join("")+'<rect width="11" height="8.1" fill="#3c3b6e"/></svg>';
+const shortVal = v => String(v ?? "").split(/\s*\(/)[0].trim();
+function autoGrow(t){ t.style.height = "auto"; t.style.height = (t.scrollHeight+2) + "px"; }
 function tagLine(r, en){
   let m = String(r["Movie hashtag"]||"").trim().replace(/\s+/g,"");
   if (m && !m.startsWith("#")) m = "#"+m;
   return [en ? "#MovieReview" : "#ОбзорФильма", m, en ? "#ReelRussian" : "#ОскарОбзор"].filter(Boolean).join(" ");
 }
-function panelKub(P, f){
-  const all = rows("Review texts").filter(r=>fid(r)===String(f.ID));
-  const vers = all.map(r=>r["Version"]);
-  let cur = kubVer[f.ID] && vers.includes(kubVer[f.ID]) ? kubVer[f.ID] : vers[0];
-  const r = all.find(x=>x["Version"]===cur);
-  const en = r && /англ/i.test(cur);
-  P.innerHTML = `<div class="row" style="justify-content:space-between"><div class="seg">${vers.map(v=>`<button data-v="${esc(v)}" aria-pressed="${v===cur}">${esc(L(v))}</button>`).join("")}</div><div class="row" id="kubBtns"></div></div>
-  ${r ? `<div class="box kub text">
-    <p>${inline(esc(r["Description"])).replace(/\n/g,"<br>")}</p>
-    <div class="lbl">❤️ ${en?"PROS":"ПЛЮСЫ"}</div><p>${inline(esc(r["Pros"])).replace(/\n/g,"<br>")}</p>
-    <div class="lbl">💔 ${en?"CONS":"МИНУСЫ"}</div><p>${inline(esc(r["Cons"])).replace(/\n/g,"<br>")}</p>
-    <p>${inline(esc(r["Verdict"])).replace(/\n/g,"<br>")}</p>
-    <div class="tags">${tagLine(r, en).split(" ").map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div></div>`
-  : `<div class="empty">No review text yet</div>`}`;
-  P.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { kubVer[f.ID]=b.dataset.v; panelKub(P,f); });
-  const B = $("#kubBtns");
-  if (r){
-    const full = `${r["Description"]}\n\n❤️ ${en?"PROS":"ПЛЮСЫ"}\n${r["Pros"]}\n\n💔 ${en?"CONS":"МИНУСЫ"}\n${r["Cons"]}\n\n${r["Verdict"]}\n________________\n${tagLine(r, en)}`;
-    B.append(Object.assign(document.createElement("button"),{className:"btn small",innerHTML:icon.copy+" Copy",onclick:()=>copyText(full)}));
-    B.append(Object.assign(document.createElement("button"),{className:"btn small",innerHTML:icon.edit+" Edit",onclick:()=>sheetForm({title:"Review text · "+L(cur), sheet:"Review texts", row:r, hide:["Movie ID"], onDone:rerender})}));
-  }
-  B.append(addBtn("Version", ()=>sheetForm({title:"New text version", sheet:"Review texts", preset:{"Movie ID":+f.ID}, hide:["Movie ID"], onDone:rerender})));
-}
-
-const sprVer = {};
-function panelSpravka(P, f, type){
-  const all = rows("Research").filter(r=>fid(r)===String(f.ID) && r["Section"]===type);
-  const vers = [...new Set(all.map(r=>String(r["Version"]||"")))];
-  let cur = sprVer[f.ID+type] !== undefined && vers.includes(sprVer[f.ID+type]) ? sprVer[f.ID+type] : vers[vers.length-1];
-  const secs = all.filter(r=>String(r["Version"]||"")===cur).sort((a,b)=>(+a["Order"]||0)-(+b["Order"]||0));
-  const links = "";
-  P.innerHTML = `<div class="row" style="justify-content:space-between">${vers.length>1?`<div class="seg">${vers.map(v=>`<button data-v="${esc(v)}" aria-pressed="${v===cur}">${esc(v||"main")}</button>`).join("")}</div>`:"<span></span>"}<div class="row" id="sBtns"></div></div>
-  ${links}
-  ${secs.map((s,i)=>`<div class="sec"><h2>${inline(esc(s["Heading"]))}</h2><button class="iconbtn edit" data-i="${i}" aria-label="Edit section">${icon.edit}</button><div class="text">${renderText(s["Text"])}</div></div>`).join("") || (links?"":`<div class="empty">Empty</div>`)}`;
-  P.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { sprVer[f.ID+type]=b.dataset.v; panelSpravka(P,f,type); });
-  P.querySelectorAll("[data-i]").forEach(b => b.onclick = () => sheetForm({title:"Research section", sheet:"Research", row:secs[+b.dataset.i], hide:["Movie ID"], onDone:rerender}));
-  const nextOrder = (Math.max(0,...secs.map(s=>+s["Order"]||0))+1);
-  $("#sBtns").append(addBtn("Section", ()=>sheetForm({title:"New section", sheet:"Research", preset:{"Movie ID":+f.ID,"Section":type,"Version":cur,"Order":nextOrder}, hide:["Movie ID"], onDone:rerender})));
-}
-
-const lbState = {};
-function panelLB(P, f){
-  const all = rows("Letterboxd quotes").filter(r=>fid(r)===String(f.ID));
-  const st = lbState[f.ID] || (lbState[f.ID] = {q:""});
-  P.innerHTML = `<div class="lib-tools"><input class="q" type="search" placeholder="Search quote or translation" value="${esc(st.q)}"><div id="lbBtns" class="row"></div></div>
-    <div id="lbList"></div>`;
-  const draw = () => {
-    const q = norm(st.q);
-    const list = all.filter(r => !q || norm(r["Original"]+" "+r["Translation"]).includes(q));
-    $("#lbList").innerHTML = list.length ? list.map(r=>`<blockquote><p class="orig">“${esc(r["Original"])}”</p><p class="tr">${esc(r["Translation"])}</p>
-      <p class="small muted" style="margin:6px 0 0">${isURL(r["Link"])?`<a href="${esc(r["Link"])}" target="_blank" rel="noopener">review</a>`:""} <button class="btn small" data-e="${all.indexOf(r)}" style="margin-left:6px">${icon.edit}</button></p></blockquote>`).join("")
-      : `<div class="empty">${all.length?"Nothing found":"No quotes yet. There is a prompt for them in Prompts."}</div>`;
-    P.querySelectorAll("[data-e]").forEach(b => b.onclick = () => sheetForm({title:"Letterboxd quote", sheet:"Letterboxd quotes", row:all[+b.dataset.e], hide:["Movie ID"], onDone:rerender}));
+function editFilm(f){
+  const bg = sheetForm({title:"Movie", sheet:"Movies", row:f, hide:["ID","Edited"], onDone:rerender, noDelete:true,
+    extraDanger:`<button type="button" class="btn danger" id="delFilm">Delete the whole movie</button>`});
+  const d = bg.querySelector("#delFilm");
+  d.onclick = async () => {
+    if (d.disabled) return;
+    if (!await confirmBox("Delete this movie and all its data from every tab?")) return;
+    d.disabled = true; d.innerHTML = '<span class="spin"></span> Deleting…';
+    bg.querySelectorAll("button").forEach(b => b.disabled = true);
+    try{ await api({action:"deleteFilm", id:f.ID}); bg.remove(); location.hash="#/"; toast("Movie deleted"); }
+    catch(e){ bg.querySelectorAll("button").forEach(b => b.disabled = false); d.textContent = "Delete the whole movie"; toast(e.message,3500); }
   };
-  draw();
-  $(".q",P).oninput = e => { st.q = e.target.value; draw(); };
-  $("#lbBtns").append(addBtn("Quote", ()=>sheetForm({title:"New quote", sheet:"Letterboxd quotes", preset:{"Movie ID":+f.ID}, hide:["Movie ID"], onDone:rerender})));
+}
+function statusRowHTML(id){
+  const r = stageRow(id) || {};
+  return `<span class="lab">STATUS</span>${CHECKS.map((n,i)=>`<button class="stc ${truthy(r[n])?"on":""}" data-st="${esc(n)}">${CK}<span>${esc(CHECK_LABELS[i])}</span></button>`).join("")}<a class="more" href="#/status/${encodeURIComponent(id)}">More ›</a>`;
+}
+function toggleStatus(id, name){
+  const r = stageRow(id); if (!r) { toast("No status row for this movie"); return false; }
+  r[name] = !truthy(r[name]); markEdited(id);
+  queueUpdate("Status", r._row, r["Movie ID"], {[name]: r[name]});
+  return true;
+}
+function viewFilm(id, tab){
+  const f = filmById(id);
+  if (!f){ setTop("", true); $("#view").innerHTML = `<div class="empty">Movie not found</div>`; return; }
+  setTop("", true, () => editFilm(f));
+  document.title = f["Title"] + " · Movie App";
+  const main = tab==="review" ? "review" : (tab==="research" ? "research" : (filmTab[id] || "research"));
+  filmTab[id] = main;
+  const q = encodeURIComponent(f["Original title"]||f["Title"]);
+  const chips = [
+    ["RT", f["Rotten Tomatoes"], isURL(f["RT link"]) ? f["RT link"] : `https://www.rottentomatoes.com/search?search=${q}`],
+    ["MC", f["Metacritic"], isURL(f["Metacritic link"]) ? f["Metacritic link"] : `https://www.metacritic.com/search/${q}/`],
+    ["IMDb", f["IMDb rating"], isURL(f["IMDb"]) ? f["IMDb"] : `https://www.imdb.com/find/?q=${q}`],
+    ["LB", f["Letterboxd rating"], isURL(f["Letterboxd"]) ? f["Letterboxd"] : `https://letterboxd.com/search/${q}/`]];
+  $("#view").innerHTML = `
+  <div class="fhero">${posterHTML(f)}
+    <div style="min-width:0"><h1 class="ttl-u">${esc(f["Title"])}</h1><p class="orig">${esc(f["Original title"]||"")}</p>
+    <div class="rchips">${chips.map(([l,v,u])=>`<a class="rchip" href="${esc(u)}" target="_blank" rel="noopener"><i>${l}</i>${esc(shortVal(v))}</a>`).join("")}</div>
+    ${f["US release"]?`<div class="rel"><span class="lab">US release</span>${esc(f["US release"])}</div>`:""}</div></div>
+  <div class="strow" id="strow">${statusRowHTML(id)}</div>
+  <div class="fsticky"><div class="mseg" role="tablist"><button data-m="research" aria-selected="${main==="research"}">Research</button><button data-m="review" aria-selected="${main==="review"}">Review</button></div>
+  ${main==="research" ? `<div class="ridx" id="ridx"></div>` : ""}</div>
+  <section class="panel" id="panel"></section>
+  ${f["Edited"] ? `<div class="edited">Edited ${esc(f["Edited"])}</div>` : ""}`;
+  $("#strow").onclick = e => { const b = e.target.closest("[data-st]"); if (!b) return; if (toggleStatus(id, b.dataset.st)) b.classList.toggle("on"); };
+  document.querySelectorAll(".mseg [data-m]").forEach(b => b.onclick = () => { flushPending(); filmTab[id] = b.dataset.m; history.replaceState(null,"","#/film/"+encodeURIComponent(id)+"/"+b.dataset.m); viewFilm(id, b.dataset.m); });
+  const P = $("#panel");
+  if (main==="review") return panelReview(P, f);
+  return panelResearch(P, f);
+}
+function addBtn(label, fn){ return Object.assign(document.createElement("button"),{className:"btn small",innerHTML:icon.plus+" "+esc(label),onclick:fn}); }
+
+function researchRow(id, sec){ return rows("Research").find(r => fid(r)===String(id) && r["Section"]===sec); }
+function panelResearch(P, f){
+  const have = RES.filter(([s]) => researchRow(f.ID, s) && researchRow(f.ID, s)["Text"]);
+  let sec = resSec[f.ID] || (have[0] || RES[0])[0];
+  resSec[f.ID] = sec;
+  const ix = $("#ridx");
+  ix.innerHTML = RES.map(([s,l]) => `<button data-s="${esc(s)}" aria-selected="${s===sec}">${esc(l)}</button>`).join("");
+  ix.onclick = e => { const b = e.target.closest("[data-s]"); if (!b) return; flushPending(); resSec[f.ID] = b.dataset.s; ix.querySelectorAll("button").forEach(x => x.setAttribute("aria-selected", x===b)); drawSection(P, f, b.dataset.s); };
+  const a = ix.querySelector('[aria-selected="true"]'); if (a) a.scrollIntoView({inline:"center", block:"nearest"});
+  drawSection(P, f, sec);
+}
+function drawSection(P, f, sec){
+  const row = researchRow(f.ID, sec);
+  const text = row ? String(row["Text"]||"") : "";
+  if (text.trim()){
+    P.innerHTML = `<div class="rtext text">${renderText(text)}</div>`;
+    $(".rtext", P).onclick = e => { if (e.target.closest("a")) return; editSection(P, f, sec); };
+  } else {
+    P.innerHTML = `<textarea class="paste" placeholder="Paste text here"></textarea>`;
+    const t = $("textarea", P);
+    t.onblur = () => saveSection(f, sec, t.value).then(() => { if (resSec[f.ID]===sec && document.body.contains(P)) drawSection(P, f, sec); });
+  }
+}
+function editSection(P, f, sec){
+  const row = researchRow(f.ID, sec);
+  P.innerHTML = `<textarea class="inl rawedit"></textarea>`;
+  const t = $("textarea", P); t.value = row ? String(row["Text"]||"") : "";
+  autoGrow(t); t.focus();
+  t.oninput = () => { autoGrow(t); if (row) { row["Text"] = t.value; markEdited(f.ID); queueUpdate("Research", row._row, row["Movie ID"], {"Text": t.value}, 1500); } };
+  t.onblur = () => { flushPending(); if (resSec[f.ID]===sec && document.body.contains(P)) drawSection(P, f, sec); };
+}
+async function saveSection(f, sec, text){
+  if (!String(text).trim()) return;
+  const row = researchRow(f.ID, sec);
+  if (row){ row["Text"] = text; markEdited(f.ID); queueUpdate("Research", row._row, row["Movie ID"], {"Text": text}, 200); return; }
+  try{ await api({action:"append", sheet:"Research", values:{"Movie ID":+f.ID, "Section":sec, "Text":text}}); }
+  catch(e){ toast(e.message, 3500); }
 }
 
-function panelStages(P, f){
-  const r = stageRow(f.ID);
-  if (!r){ P.innerHTML = `<div class="empty">No stage row for this movie in the Stages tab</div>`; return; }
-  const st = stagesOf(f.ID);
-  const done = st.filter(x=>x.done).length;
-  P.innerHTML = `<p class="muted" style="margin:0">${done} of ${st.length} done</p>
-  <div class="prog" style="height:6px;margin:8px 0 14px"><i style="width:${st.length?Math.round(done/st.length*100):0}%"></i></div>
-  <div class="list">${st.map((x,i)=>`<div class="item stage ${x.done?"done":""}" data-i="${i}"><span class="ck">${x.done?icon.check:""}</span><div class="main"><b>${esc(x.name)}</b></div></div>`).join("")}</div>`;
-  P.querySelectorAll(".stage").forEach(el => el.onclick = async () => {
-    const x = st[+el.dataset.i]; const values = {[x.name]: !x.done};
-    Object.assign(r, values); panelStages(P, f);
-    try{ await api({action:"update", sheet:"Stages", row:r._row, expect:r["Movie ID"], values}); panelStages(P, filmById(f.ID)||f); }
-    catch(err){ toast(err.message,3500); await load(true).catch(()=>{}); rerender(); }
+function panelReview(P, f){
+  const vers = ["Русский","Английский"];
+  const cur = kubVer[f.ID] || "Русский";
+  const en = cur === "Английский";
+  const r = rows("Review texts").find(x => fid(x)===String(f.ID) && x["Version"]===cur);
+  const v = k => r ? String(r[k] ?? "") : "";
+  P.innerHTML = `<div class="rvbar"><div class="lseg">${vers.map(x=>`<button data-v="${esc(x)}" aria-pressed="${x===cur}">${x==="Русский"?FLAG_RU+"RU":FLAG_US+"EN"}</button>`).join("")}</div>
+    <button class="cbtn" id="copyRv" aria-label="Copy">${icon.copy}</button></div>
+  <div class="rv">
+    <textarea class="inl" data-k="Description" placeholder="Description" rows="1">${esc(v("Description"))}</textarea>
+    <div class="lbl">❤️ ${en?"PROS":"ПЛЮСЫ"}</div>
+    <textarea class="inl" data-k="Pros" placeholder="${en?"Pros":"Плюсы"}" rows="1">${esc(v("Pros"))}</textarea>
+    <div class="lbl">💔 ${en?"CONS":"МИНУСЫ"}</div>
+    <textarea class="inl" data-k="Cons" placeholder="${en?"Cons":"Минусы"}" rows="1">${esc(v("Cons"))}</textarea>
+    <div class="lbl" style="height:4px"></div>
+    <textarea class="inl" data-k="Verdict" placeholder="${en?"Verdict":"Вывод"}" rows="1">${esc(v("Verdict"))}</textarea>
+    <div class="tagl"><span>${en?"#MovieReview":"#ОбзорФильма"}</span><input data-k="Movie hashtag" value="${esc(v("Movie hashtag"))}" placeholder="#hashtag" autocapitalize="off" autocorrect="off" spellcheck="false"><span>${en?"#ReelRussian":"#ОскарОбзор"}</span></div>
+  </div>`;
+  P.querySelectorAll("textarea.inl").forEach(autoGrow);
+  P.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { flushPending(); kubVer[f.ID] = b.dataset.v; panelReview(P, f); });
+  $("#copyRv").onclick = () => {
+    const x = rows("Review texts").find(y => fid(y)===String(f.ID) && y["Version"]===cur) || {};
+    copyText(`${x["Description"]||""}\n\n❤️ ${en?"PROS":"ПЛЮСЫ"}\n${x["Pros"]||""}\n\n💔 ${en?"CONS":"МИНУСЫ"}\n${x["Cons"]||""}\n\n${x["Verdict"]||""}\n________________\n${tagLine(x, en)}`);
+  };
+  let creating = null;
+  P.querySelectorAll("[data-k]").forEach(el => {
+    el.addEventListener("input", async () => {
+      if (el.tagName==="TEXTAREA") autoGrow(el);
+      const row = rows("Review texts").find(x => fid(x)===String(f.ID) && x["Version"]===cur);
+      if (row){ row[el.dataset.k] = el.value; markEdited(f.ID); queueUpdate("Review texts", row._row, row["Movie ID"], {[el.dataset.k]: el.value}, 1500); return; }
+      if (creating) return;
+      creating = api({action:"append", sheet:"Review texts", values:{"Movie ID":+f.ID, "Version":cur, [el.dataset.k]: el.value}})
+        .then(() => { P.querySelectorAll("[data-k]").forEach(o => { if (o!==el && o.value) { const nr = rows("Review texts").find(x => fid(x)===String(f.ID) && x["Version"]===cur); if (nr) queueUpdate("Review texts", nr._row, nr["Movie ID"], {[o.dataset.k]: o.value}); } }); })
+        .catch(e => toast(e.message,3500)).finally(() => { creating = null; });
+    });
+    el.addEventListener("blur", () => flushPending());
   });
+}
+
+/* ============ экран: статусы ============ */
+function viewStatus(id){
+  const f = filmById(id);
+  setTop("", true);
+  if (!f){ $("#view").innerHTML = `<div class="empty">Movie not found</div>`; return; }
+  const r = stageRow(id);
+  $("#view").innerHTML = `<h1 style="font-size:24px;margin:16px 0 2px">Status</h1><p class="muted ttl-u" style="font-size:13px;margin:0 0 8px">${esc(f["Title"])}</p>
+  ${r ? `<div class="slist">${stageNames().map(n => `<div class="srow ${truthy(r[n])?"on":""}" data-n="${esc(n)}"><span class="sbox">${icon.check}</span><span class="sname">${esc(n)}</span></div>`).join("")}</div>` : `<div class="empty">No status row for this movie</div>`}`;
+  document.querySelectorAll(".srow").forEach(el => el.onclick = () => { if (toggleStatus(id, el.dataset.n)) el.classList.toggle("on"); });
 }
 function fmtDate(v){ const d = toISO(v); if(!d) return v; const [y,m,dd] = d.split("-"); return `${MONTHS_EN[+m-1]} ${+dd}, ${y}`; }
 
-const SHEET_EN = {"Movies":"Movie","Review texts":"Review","Research":"Research","Letterboxd quotes":"Letterboxd","Prompts":"Prompts"};
-const SHEET_TAB = {"Review texts":"kub","Letterboxd quotes":"lb"};
+const SHEET_EN = {"Movies":"Movie","Review texts":"Review","Research":"Research","Prompts":"Prompts"};
+const SHEET_TAB = {"Review texts":"review"};
+const hitSec = {};
 function viewSearch(q0){
   setTop("Search", false);
   $("#view").innerHTML = `<div class="lib-tools"><input class="q" type="search" placeholder="Word or phrase across all movies" value="${esc(q0)}" autofocus></div><div id="res"></div>`;
   const run = q => {
     const nq = norm(q.trim());
     history.replaceState(null,"","#/search/"+encodeURIComponent(q));
-    if (nq.length < 2){ $("#res").innerHTML = `<p class="muted">Searches titles, review texts, research, quotes and prompts.</p>`; return; }
+    if (nq.length < 2){ $("#res").innerHTML = `<p class="muted">Searches titles, review texts, research and prompts.</p>`; return; }
     const words = nq.split(/\s+/);
     const hits = [];
     Object.entries(DATA).forEach(([sheet, s]) => {
-      if (["Templates","Stages"].includes(sheet)) return;
+      if (["Templates","Status"].includes(sheet)) return;
       s.rows.forEach(r => {
         const text = s.headers.map(h=>r[h]).filter(v=>v!==""&&v!=null).join(" · ");
         const nt = norm(text);
@@ -736,17 +857,18 @@ function viewSearch(q0){
         const snip = (pos>60?"…":"") + text.slice(Math.max(0,pos-60), pos+160) + (text.length>pos+160?"…":"");
         let href = "#/";
         if (sheet==="Movies") href = "#/film/"+encodeURIComponent(id);
-        else if (sheet==="Research") href = "#/film/"+encodeURIComponent(id)+"/"+encodeURIComponent("s:"+r["Section"]);
+        else if (sheet==="Research") { href = "#/film/"+encodeURIComponent(id)+"/research"; hitSec[href+"|"+r["Section"]] = 1; }
         else if (sheet==="Prompts") href = "#/prompts";
         else if (id) href = "#/film/"+encodeURIComponent(id)+"/"+encodeURIComponent(SHEET_TAB[sheet]||"kub");
         const f = id ? filmById(id) : null;
-        hits.push({sheet, href, title: (f?f["Title"]:"")+(sheet==="Research"?" · "+(SPRAVKA_TAB[r["Section"]]||r["Section"])+" · "+r["Heading"]: sheet==="Movies"?"":" · "+(SHEET_EN[sheet]||sheet)), snip});
+        hits.push({sheet, href, sec: sheet==="Research" ? r["Section"] : "", title: (f?f["Title"]:"")+(sheet==="Research"?" · "+((RES.find(x=>x[0]===r["Section"])||[0,r["Section"]])[1]): sheet==="Movies"?"":" · "+(SHEET_EN[sheet]||sheet)), snip});
       });
     });
     const hl = s => { let h = esc(s); words.forEach(w => { if(!w) return; h = h.replace(new RegExp("("+w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/е/g,"[её]")+")","gi"),"<mark>$1</mark>"); }); return h; };
-    $("#res").innerHTML = `<p class="muted small">Found: ${hits.length}</p>` + hits.slice(0,200).map(h=>`<a class="hit" href="${h.href}"><b>${esc(h.title||h.sheet)}</b><div class="where">${esc(SHEET_EN[h.sheet]||h.sheet)}</div><div>${hl(h.snip)}</div></a>`).join("");
+    $("#res").innerHTML = `<p class="muted small">Found: ${hits.length}</p>` + hits.slice(0,200).map(h=>`<a class="hit" href="${h.href}" data-sec="${esc(h.sec||"")}"><b>${esc(h.title||h.sheet)}</b><div class="where">${esc(SHEET_EN[h.sheet]||h.sheet)}</div><div>${hl(h.snip)}</div></a>`).join("");
   };
   const inp = $(".q"); inp.oninput = e => run(e.target.value); run(q0);
+  $("#res").onclick = e => { const a = e.target.closest("a.hit"); if (!a || !a.dataset.sec) return; const id = decodeURIComponent(a.getAttribute("href").split("/")[2]); resSec[id] = a.dataset.sec; filmTab[id] = "research"; };
   setTimeout(()=>inp.focus(),50);
 }
 
@@ -770,6 +892,10 @@ function viewCalendar(ym){
 }
 
 /* ============ экран: промпты ============ */
+function haptic(){
+  try { if (navigator.vibrate) { navigator.vibrate(15); return; } } catch(e){}
+  try { const l = document.createElement("label"); l.style.cssText = "position:fixed;left:-99px;top:0;opacity:0"; const i = document.createElement("input"); i.type = "checkbox"; i.setAttribute("switch",""); l.appendChild(i); document.body.appendChild(l); l.click(); setTimeout(() => l.remove(), 300); } catch(e){}
+}
 function newPrompt(){
   const pr = rows("Prompts");
   sheetForm({title:"New prompt", sheet:"Prompts", preset:{"No.":(Math.max(0,...pr.map(p=>+p["No."]||0))+1)}, hide:["No."], onDone:rerender});
@@ -786,12 +912,12 @@ function viewPrompts(){
   const fill = t => { const f = filmById($("#pf").value); if (!f) return t; const name = (f["Original title"]||f["Title"]) + (f["Year"]?` (${f["Year"]})`:""); return String(t).replace(/Provided Input/g, name); };
   document.querySelectorAll("#view .prow").forEach(b => {
     let timer = 0, long = false;
-    const start = () => { long = false; clearTimeout(timer); timer = setTimeout(() => { long = true; sheetForm({title:"Prompt", sheet:"Prompts", row:pr[+b.dataset.i], hide:["No."], onDone:rerender}); }, 550); };
+    const start = () => { long = false; clearTimeout(timer); timer = setTimeout(() => { long = true; haptic(); sheetForm({title:"Prompt", sheet:"Prompts", row:pr[+b.dataset.i], hide:["No."], onDone:rerender}); }, 550); };
     const stop = () => clearTimeout(timer);
     b.addEventListener("pointerdown", start);
     ["pointerup","pointerleave","pointercancel"].forEach(ev => b.addEventListener(ev, stop));
     b.addEventListener("contextmenu", e => e.preventDefault());
-    b.onclick = e => { if (long) { e.preventDefault(); long = false; return; } copyText(fill(pr[+b.dataset.i]["Prompt text"])); };
+    b.onclick = e => { if (long) { e.preventDefault(); long = false; return; } b.classList.remove("flash"); void b.offsetWidth; b.classList.add("flash"); copyText(fill(pr[+b.dataset.i]["Prompt text"])); };
   });
 }
 /* ============ экран: настройки ============ */
