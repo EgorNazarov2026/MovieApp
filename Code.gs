@@ -1,16 +1,11 @@
 /**
- * Movie App: связка Google Таблицы «Movie App» и приложения.
- * Читает все вкладки, меняет, добавляет и удаляет строки, загружает картинки
- * в папку «Movie App IMG» на Google Диске.
- *
- * Установка: Расширения > Apps Script, вставить этот код, Сохранить,
- * Развернуть > Новое развертывание > Тип «Веб-приложение»,
- * Выполнять от имени «Меня», Доступ «Все». Ссылку на веб-приложение
- * вписать в приложение (Настройки).
+ * Movie App: connects the "Movie App" Google Sheet with the app.
+ * Reads all tabs, edits, adds and deletes rows, uploads images
+ * to the "Movie App IMG" folder on Google Drive.
  */
 
 var IMG_FOLDER_ID = '14klGLEbzdl8ceJxQI_CYMvBRl8P9BAB4'; // папка «Movie App IMG»
-var FILM_KEY = 'ID фильма';
+var FILM_KEY = 'Movie ID';
 
 /* ---------- вход ---------- */
 
@@ -32,7 +27,7 @@ function doPost(e) {
       case 'newFilm':    res.id = newFilm_(req.values); break;
       case 'deleteFilm': deleteFilm_(req.id); break;
       case 'upload':     res.url = upload_(req.name, req.mime, req.data); break;
-      default: throw new Error('Неизвестное действие: ' + req.action);
+      default: throw new Error('Unknown action: ' + req.action);
     }
     SpreadsheetApp.flush();
     res.ok = true;
@@ -77,7 +72,7 @@ function readAll_() {
 
 function sheet_(name) {
   var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
-  if (!sh) throw new Error('Нет вкладки «' + name + '»');
+  if (!sh) throw new Error('No tab "' + name + '"');
   return sh;
 }
 
@@ -86,11 +81,11 @@ function headers_(sh) {
 }
 
 function guard_(sh, row, expect) {
-  if (!row || row < 2) throw new Error('Неверная строка');
+  if (!row || row < 2) throw new Error('Wrong row');
   if (expect === undefined || expect === null) return;
   var actual = sh.getRange(row, 1).getValue();
   if (String(actual) !== String(expect)) {
-    throw new Error('Таблица изменилась. Обновите приложение и повторите.');
+    throw new Error('The table has changed. Refresh the app and try again.');
   }
 }
 
@@ -100,7 +95,7 @@ function updateRow_(name, row, expect, values) {
   var hs = headers_(sh);
   Object.keys(values || {}).forEach(function (k) {
     var col = hs.indexOf(k);
-    if (col === -1) throw new Error('Нет столбца «' + k + '» во вкладке «' + name + '»');
+    if (col === -1) throw new Error('No column "' + k + '" in tab "' + name + '"');
     sh.getRange(row, col + 1).setValue(values[k]);
   });
 }
@@ -119,7 +114,7 @@ function deleteRow_(name, row, expect) {
 }
 
 function newFilm_(values) {
-  var sh = sheet_('Фильмы');
+  var sh = sheet_('Movies');
   var hs = headers_(sh);
   var ids = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues() : [];
   var max = 0;
@@ -130,15 +125,15 @@ function newFilm_(values) {
   sh.appendRow(hs.map(function (h) { return values[h] !== undefined ? values[h] : ''; }));
 
   // этапы из «Список этапов»
-  var list = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Список этапов');
-  var st = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Этапы');
+  var list = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Stage list');
+  var st = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Stages');
   if (list && st && list.getLastRow() > 1) {
     var stages = list.getRange(2, 1, list.getLastRow() - 1, 2).getValues()
       .filter(function (r) { return r[1] !== ''; })
       .sort(function (a, b) { return Number(a[0]) - Number(b[0]); });
     var sh2 = headers_(st);
     var rows = stages.map(function (r) {
-      var v = {}; v[FILM_KEY] = id; v['Этап'] = r[1]; v['Готово'] = false;
+      var v = {}; v[FILM_KEY] = id; v['Stage'] = r[1]; v['Done'] = false;
       return sh2.map(function (h) { return v[h] !== undefined ? v[h] : ''; });
     });
     if (rows.length) st.getRange(st.getLastRow() + 1, 1, rows.length, sh2.length).setValues(rows);
@@ -147,11 +142,11 @@ function newFilm_(values) {
 }
 
 function deleteFilm_(id) {
-  if (id === undefined || id === null || id === '') throw new Error('Нет ID фильма');
+  if (id === undefined || id === null || id === '') throw new Error('No movie ID');
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   ss.getSheets().forEach(function (sh) {
     var hs = headers_(sh);
-    var col = sh.getName() === 'Фильмы' ? hs.indexOf('ID') : hs.indexOf(FILM_KEY);
+    var col = sh.getName() === 'Movies' ? hs.indexOf('ID') : hs.indexOf(FILM_KEY);
     if (col === -1 || sh.getLastRow() < 2) return;
     var vals = sh.getRange(2, col + 1, sh.getLastRow() - 1, 1).getValues();
     for (var i = vals.length - 1; i >= 0; i--) {
@@ -172,7 +167,7 @@ function upload_(name, mime, base64) {
 // Необязательный ключ: если в Свойствах скрипта задать EDIT_KEY, без него менять нельзя.
 function checkKey_(req) {
   var key = PropertiesService.getScriptProperties().getProperty('EDIT_KEY');
-  if (key && req.key !== key) throw new Error('Нет доступа');
+  if (key && req.key !== key) throw new Error('No access');
 }
 
 function out_(obj) {
