@@ -216,6 +216,12 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px;padding:0 2px
 .mk svg{width:20px;height:20px;display:block}
 .mk.on{color:#2f7d4a}
 @media (prefers-color-scheme: dark){.mk.on{color:#6fbf86}}
+.pfilm{margin:14px 0 6px}
+.pfilm select{appearance:none;-webkit-appearance:none;border-radius:999px;padding:11px 42px 11px 18px;font-weight:700;font-size:16px;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235d5a55' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center/18px}
+.plist{margin:6px 0 10px}
+.prow{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:17px 2px;font-weight:800;font-size:16.5px;letter-spacing:.02em;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:background .2s}
+.prow:last-child{border-bottom:0}
+.prow:active{background:var(--surface2)}
 </style>
 </head>
 <body>
@@ -240,7 +246,7 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px;padding:0 2px
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data3", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data4", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -303,7 +309,7 @@ function posterHTML(f){
   return `<div class="poster" style="background:linear-gradient(160deg,hsl(${h} 45% 34%),hsl(${(h+40)%360} 55% 16%))"><div class="ph">${esc(f["Title"]||"")}</div>${sc}</div>`;
 }
 const stageRow = id => rows("Stages").find(r => fid(r)===String(id));
-const stageNames = () => headers("Stages").filter(h => h !== "Movie ID");
+const stageNames = () => headers("Stages").filter(h => h !== "Movie ID" && h !== "Title");
 function stagesOf(id){ const r = stageRow(id); return r ? stageNames().map(n => ({name:n, done:truthy(r[n])})) : []; }
 function progress(id){ const s=stagesOf(id); if(!s.length) return null; return s.filter(x=>x.done).length / s.length; }
 
@@ -358,7 +364,7 @@ function demoApi(p){
   if (p.action==="append"){ sh.rows.push(Object.assign({}, p.values)); reindex(sh); }
   if (p.action==="delete"){ sh.rows = sh.rows.filter(x=>x._row!==p.row); reindex(sh); }
   if (p.action==="newFilm"){ const id = Math.max(0,...rows("Movies").map(f=>+f.ID||0))+1; DATA["Movies"].rows.push(Object.assign({},p.values,{ID:id}));
-    const sr = {"Movie ID":id}; stageNames().forEach(n=>sr[n]=false); DATA["Stages"].rows.push(sr);
+    const sr = {"Movie ID":id, "Title":p.values["Title"]||""}; stageNames().forEach(n=>sr[n]=false); DATA["Stages"].rows.push(sr);
     Object.values(DATA).forEach(reindex); return {ok:true,id}; }
   if (p.action==="deleteFilm"){ Object.entries(DATA).forEach(([n,s])=>{ s.rows=s.rows.filter(r=> n==="Movies"? String(r.ID)!==String(p.id) : fid(r)!==String(p.id)); reindex(s); }); }
   if (p.action==="upload"){ return {ok:true,url:"data:"+p.mime+";base64,"+p.data}; }
@@ -516,7 +522,9 @@ function setTop(title, back){
   $("#title").textContent = title;
   $("#back").classList.toggle("hidden", !back);
   const home = !location.hash || location.hash === "#/" || location.hash === "#";
-  $("#addFilm").classList.toggle("hidden", !home || back);
+  const prompts = (location.hash||"").startsWith("#/prompts");
+  $("#addFilm").classList.toggle("hidden", !(home || prompts) || back);
+  $("#addFilm").setAttribute("aria-label", prompts ? "New prompt" : "New movie");
   document.title = title + " · Movie App";
 }
 function setNav(hash){
@@ -762,23 +770,30 @@ function viewCalendar(ym){
 }
 
 /* ============ экран: промпты ============ */
+function newPrompt(){
+  const pr = rows("Prompts");
+  sheetForm({title:"New prompt", sheet:"Prompts", preset:{"No.":(Math.max(0,...pr.map(p=>+p["No."]||0))+1)}, hide:["No."], onDone:rerender});
+}
 function viewPrompts(){
   setTop("Prompts", false);
-  const films = rows("Movies");
+  const films = rows("Movies").slice().sort((a,b)=>String(toISO(b["US release"])).localeCompare(String(toISO(a["US release"]))) || (+b.ID)-(+a.ID));
   const pr = rows("Prompts").slice().sort((a,b)=>(+a["No."]||0)-(+b["No."]||0));
-  const sel = localStorage.getItem("movieapp.pfilm") || (films[films.length-1]||{}).ID || "";
-  $("#view").innerHTML = `<label class="f" style="margin-top:16px"><span>Movie to put in place of “Provided Input”</span><select id="pf"><option value="">no movie</option>${films.map(f=>`<option value="${esc(f.ID)}" ${String(f.ID)===String(sel)?"selected":""}>${esc(f["Title"])}${f["Original title"]?" / "+esc(f["Original title"]):""}</option>`).join("")}</select></label>
-  <div class="row" style="justify-content:flex-end" id="prBtns"></div>
-  <div class="list">${pr.map((p,i)=>`<div class="item"><div class="main"><b>${esc(p["No."])}. ${esc(p["Title"])}</b><div class="sub">${p["Result goes to"]?"→ "+esc(p["Result goes to"]):""}</div>
-    <details><summary class="small muted" style="cursor:pointer">text</summary><div class="small" style="white-space:pre-wrap;margin-top:6px">${esc(p["Prompt text"])}</div></details></div>
-    <div class="row" style="flex-direction:column"><button class="btn small" data-c="${i}">${icon.copy} Copy</button><button class="btn small" data-e="${i}">${icon.edit}</button></div></div>`).join("")}</div>`;
+  let sel = localStorage.getItem("movieapp.pfilm");
+  if (!films.some(f=>String(f.ID)===String(sel))) sel = (films[0]||{}).ID || "";
+  $("#view").innerHTML = `<div class="pfilm"><select id="pf" aria-label="Movie">${films.map(f=>`<option value="${esc(f.ID)}" ${String(f.ID)===String(sel)?"selected":""}>${esc(f["Original title"]||f["Title"])}</option>`).join("")}</select></div>
+  <div class="plist">${pr.map((p,i)=>`<button class="prow" data-i="${i}">${esc(p["Title"])}</button>`).join("") || `<div class="empty">No prompts yet</div>`}</div>`;
   $("#pf").onchange = e => localStorage.setItem("movieapp.pfilm", e.target.value);
   const fill = t => { const f = filmById($("#pf").value); if (!f) return t; const name = (f["Original title"]||f["Title"]) + (f["Year"]?` (${f["Year"]})`:""); return String(t).replace(/Provided Input/g, name); };
-  document.querySelectorAll("#view [data-c]").forEach(b => b.onclick = () => copyText(fill(pr[+b.dataset.c]["Prompt text"])));
-  document.querySelectorAll("#view [data-e]").forEach(b => b.onclick = () => sheetForm({title:"Prompt", sheet:"Prompts", row:pr[+b.dataset.e], onDone:rerender}));
-  $("#prBtns").append(addBtn("Prompt", ()=>sheetForm({title:"New prompt", sheet:"Prompts", preset:{"No.":(Math.max(0,...pr.map(p=>+p["No."]||0))+1)}, onDone:rerender})));
+  document.querySelectorAll("#view .prow").forEach(b => {
+    let timer = 0, long = false;
+    const start = () => { long = false; clearTimeout(timer); timer = setTimeout(() => { long = true; sheetForm({title:"Prompt", sheet:"Prompts", row:pr[+b.dataset.i], hide:["No."], onDone:rerender}); }, 550); };
+    const stop = () => clearTimeout(timer);
+    b.addEventListener("pointerdown", start);
+    ["pointerup","pointerleave","pointercancel"].forEach(ev => b.addEventListener(ev, stop));
+    b.addEventListener("contextmenu", e => e.preventDefault());
+    b.onclick = e => { if (long) { e.preventDefault(); long = false; return; } copyText(fill(pr[+b.dataset.i]["Prompt text"])); };
+  });
 }
-
 /* ============ экран: настройки ============ */
 function viewSettings(){
   setTop("Settings", false);
@@ -804,7 +819,8 @@ document.querySelectorAll(".nav button[data-go]").forEach(b => b.onclick = () =>
 /* меню */
 const NAV = $(".nav");
 function setActive(sec){ NAV.querySelectorAll("button[data-go]").forEach(b => b.setAttribute("aria-current", b.dataset.go===sec ? "page" : "false")); }
-$("#addFilm").onclick = () => { if (!DATA) { location.hash = "#/settings"; return; } newFilm(); };
+$("#addFilm").onclick = () => { if (!DATA) { location.hash = "#/settings"; return; } if ((location.hash||"").startsWith("#/prompts")) newPrompt(); else newFilm(); };
+document.addEventListener("touchstart", () => {}, {passive:true});
 $("#back").onclick = () => { if (history.length > 1) history.back(); else location.hash = "#/"; };
 $("#sync").onclick = async () => { if (DEMO || busy) return; try{ await load(true); rerender(); }catch(e){} };
 document.addEventListener("visibilitychange", () => { if (document.visibilityState==="visible" && !DEMO && API && !document.querySelector(".sheet-bg")) load(true).then(rerender).catch(()=>{}); });

@@ -128,7 +128,7 @@ function newFilm_(values) {
   var st = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Stages');
   if (st) {
     var sh2 = headers_(st);
-    st.appendRow(sh2.map(function (h) { return h === FILM_KEY ? id : false; }));
+    st.appendRow(sh2.map(function (h) { return h === FILM_KEY ? id : (h === 'Title' ? '' : false); }));
   }
   return id;
 }
