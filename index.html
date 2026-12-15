@@ -324,7 +324,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data9", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data10", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -450,7 +450,23 @@ function clean(D){ Object.values(D||{}).forEach(t => { const k = (t.headers||[])
 /* отложенное сохранение: правки копятся и уходят одним запросом */
 const pending = new Map(); let flushTimer = 0;
 function nowStamp(){ const d = new Date(); let h = d.getHours(), ap = h>=12?"PM":"AM"; h = h%12||12; const p2 = n=>String(n).padStart(2,"0"); return `${p2(d.getMonth()+1)}/${p2(d.getDate())}/${d.getFullYear()}, ${h}:${p2(d.getMinutes())} ${ap}`; }
-function markEdited(id){ const f = filmById(id); if (f) f["Edited"] = nowStamp(); }
+const LS_TOUCH = "movieapp.touch";
+let TOUCH = {}; try{ TOUCH = JSON.parse(localStorage.getItem(LS_TOUCH)||"{}") || {}; }catch(e){}
+function markEdited(id){
+  const f = filmById(id); if (!f) return;
+  f["Edited"] = nowStamp();
+  TOUCH[String(f.ID)] = Date.now(); try{ localStorage.setItem(LS_TOUCH, JSON.stringify(TOUCH)); }catch(e){}
+  const el = $("#edited");
+  if (el && el.dataset.id === String(f.ID)) el.textContent = "Edited " + f["Edited"];
+}
+/* время последнего изменения: из таблицы (Edited) и точное локальное */
+function editedMs(f){
+  const m = String(f["Edited"]||"").match(/(\d{1,2})\/(\d{1,2})\/(\d{4}),?\s+(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+  let t = 0;
+  if (m){ let h = +m[4]; if (m[6]) h = h % 12 + (/pm/i.test(m[6]) ? 12 : 0); t = new Date(+m[3], +m[1]-1, +m[2], h, +m[5]).getTime(); }
+  return Math.max(t, +TOUCH[String(f.ID)] || 0);
+}
+const byEdited = (a,b) => (editedMs(b) - editedMs(a)) || ((+b.ID) - (+a.ID));
 function queueUpdate(sheet, row, expect, values, delay=900){
   const k = sheet+"|"+row;
   const op = pending.get(k) || {action:"update", sheet, row, expect, values:{}};
@@ -681,7 +697,7 @@ function marks(id){
 }
 function viewLibrary(){
   setTop("Movies", false);
-  const films = rows("Movies").slice().sort((a,b)=>(+b.ID)-(+a.ID));
+  const films = rows("Movies").slice().sort(byEdited);
   $("#view").innerHTML = films.length ? `<div class="flist">${films.map(f => `<a class="frow" href="#/film/${encodeURIComponent(f.ID)}">
     <div class="thumb">${posterHTML(f, 200)}</div>
     <div class="names"><div class="ru">${esc(f["Title"])}</div><div class="en">${esc(f["Original title"]||"")}</div></div>${marks(f.ID)}</a>`).join("")}</div>`
@@ -768,7 +784,7 @@ function viewFilm(id, tab){
   <div class="fsticky"><div class="mseg" role="tablist"><button data-m="research" aria-selected="${main==="research"}">Research</button><button data-m="review" aria-selected="${main==="review"}">Review</button></div>
   ${main==="research" ? `<div class="ridx" id="ridx"></div>` : ""}</div>
   <section class="panel" id="panel"></section>
-  ${f["Edited"] ? `<div class="edited">Edited ${esc(f["Edited"])}</div>` : ""}`;
+  <div class="edited" id="edited" data-id="${esc(f.ID)}">${f["Edited"] ? "Edited "+esc(f["Edited"]) : ""}</div>`;
   posterMenu(f);
   $("#strow").onclick = e => { const b = e.target.closest("[data-st]"); if (!b) return; if (toggleStatus(id, b.dataset.st)) b.classList.toggle("on"); };
   document.querySelectorAll(".mseg [data-m]").forEach(b => b.onclick = () => {
@@ -881,10 +897,13 @@ async function saveSection(f, sec, text){
   if (!String(text).trim()) return;
   const row = researchRow(f.ID, sec);
   if (row){ row["Text"] = text; markEdited(f.ID); queueUpdate("Research", row._row, row["Movie ID"], {"Text": text}, 200); return; }
-  try{ await api({action:"append", sheet:"Research", values:{"Movie ID":+f.ID, "Section":sec, "Text":text}}); }
+  try{ await api({action:"append", sheet:"Research", values:{"Movie ID":+f.ID, "Section":sec, "Text":text}}); markEdited(f.ID); saveCache(); }
   catch(e){ toast(e.message, 3500); }
 }
 
+function reviewBody(x, en){
+  return `${x["Description"]||""}\n\n❤️ ${en?"PROS":"ПЛЮСЫ"}\n${x["Pros"]||""}\n\n💔 ${en?"CONS":"МИНУСЫ"}\n${x["Cons"]||""}\n\n${x["Verdict"]||""}`;
+}
 function panelReview(P, f){
   const vers = ["Русский","Английский"];
   const cur = kubVer[f.ID] || "Русский";
@@ -907,7 +926,7 @@ function panelReview(P, f){
   P.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { flushPending(); kubVer[f.ID] = b.dataset.v; panelReview(P, f); });
   $("#copyRv").onclick = () => {
     const x = rows("Review texts").find(y => fid(y)===String(f.ID) && y["Version"]===cur) || {};
-    copyText(`${x["Description"]||""}\n\n❤️ ${en?"PROS":"ПЛЮСЫ"}\n${x["Pros"]||""}\n\n💔 ${en?"CONS":"МИНУСЫ"}\n${x["Cons"]||""}\n\n${x["Verdict"]||""}\n________________\n${tagLine(x, en)}`);
+    copyText(`${reviewBody(x, en)}\n________________\n${tagLine(x, en)}`);
   };
   let creating = null;
   P.querySelectorAll("[data-k]").forEach(el => {
@@ -917,7 +936,7 @@ function panelReview(P, f){
       if (row){ row[el.dataset.k] = el.value; markEdited(f.ID); queueUpdate("Review texts", row._row, row["Movie ID"], {[el.dataset.k]: el.value}, 1500); return; }
       if (creating) return;
       creating = api({action:"append", sheet:"Review texts", values:{"Movie ID":+f.ID, "Version":cur, [el.dataset.k]: el.value}})
-        .then(() => { P.querySelectorAll("[data-k]").forEach(o => { if (o!==el && o.value) { const nr = rows("Review texts").find(x => fid(x)===String(f.ID) && x["Version"]===cur); if (nr) queueUpdate("Review texts", nr._row, nr["Movie ID"], {[o.dataset.k]: o.value}); } }); })
+        .then(() => { markEdited(f.ID); saveCache(); P.querySelectorAll("[data-k]").forEach(o => { if (o!==el && o.value) { const nr = rows("Review texts").find(x => fid(x)===String(f.ID) && x["Version"]===cur); if (nr) queueUpdate("Review texts", nr._row, nr["Movie ID"], {[o.dataset.k]: o.value}); } }); })
         .catch(e => toast(e.message,3500)).finally(() => { creating = null; });
     });
     el.addEventListener("blur", () => flushPending());
@@ -1005,14 +1024,23 @@ function newPrompt(){
 }
 function viewPrompts(){
   setTop("Prompts", false);
-  const films = rows("Movies").slice().sort((a,b)=>String(toISO(b["US release"])).localeCompare(String(toISO(a["US release"]))) || (+b.ID)-(+a.ID));
+  const films = rows("Movies").slice().sort(byEdited);
   const pr = rows("Prompts").slice().sort((a,b)=>(+a["No."]||0)-(+b["No."]||0));
   let sel = localStorage.getItem("movieapp.pfilm");
   if (!films.some(f=>String(f.ID)===String(sel))) sel = (films[0]||{}).ID || "";
   $("#view").innerHTML = `<div class="pfilm"><select id="pf" aria-label="Movie">${films.map(f=>`<option value="${esc(f.ID)}" ${String(f.ID)===String(sel)?"selected":""}>${esc(f["Original title"]||f["Title"])}</option>`).join("")}</select></div>
   <div class="plist">${pr.map((p,i)=>`<button class="prow" data-i="${i}">${esc(p["Title"])}</button>`).join("") || `<div class="empty">No prompts yet</div>`}</div>`;
   $("#pf").onchange = e => localStorage.setItem("movieapp.pfilm", e.target.value);
-  const fill = t => { const f = filmById($("#pf").value); if (!f) return t; const name = (f["Original title"]||f["Title"]) + (f["Year"]?` (${f["Year"]})`:""); return String(t).replace(/Provided Input/g, name); };
+  const REVIEW_IN = /^(ИСПРАВЬ ТЕКСТ|ПЕРЕВЕДИ)$/;
+  const fill = p => {
+    const t = String(p["Prompt text"]||""), f = filmById($("#pf").value); if (!f) return t;
+    if (REVIEW_IN.test(String(p["Title"]||"").trim())){
+      const x = rows("Review texts").find(y => fid(y)===String(f.ID) && y["Version"]==="Русский");
+      if (!x || ![x["Description"],x["Pros"],x["Cons"],x["Verdict"]].some(v => String(v||"").trim())) return null;
+      return t.replace(/Provided Input/g, () => reviewBody(x, false));
+    }
+    const name = (f["Original title"]||f["Title"]) + (f["Year"]?` (${f["Year"]})`:""); return t.replace(/Provided Input/g, name);
+  };
   document.querySelectorAll("#view .prow").forEach(b => {
     let timer = 0, long = false;
     const start = () => { long = false; clearTimeout(timer); timer = setTimeout(() => { long = true; haptic(); sheetForm({title:"Prompt", sheet:"Prompts", row:pr[+b.dataset.i], hide:["No."], onDone:rerender}); }, 550); };
@@ -1020,7 +1048,7 @@ function viewPrompts(){
     b.addEventListener("pointerdown", start);
     ["pointerup","pointerleave","pointercancel"].forEach(ev => b.addEventListener(ev, stop));
     b.addEventListener("contextmenu", e => e.preventDefault());
-    b.onclick = e => { if (long) { e.preventDefault(); long = false; return; } b.classList.remove("flash"); void b.offsetWidth; b.classList.add("flash"); copyText(fill(pr[+b.dataset.i]["Prompt text"])); };
+    b.onclick = e => { if (long) { e.preventDefault(); long = false; return; } const txt = fill(pr[+b.dataset.i]); if (txt === null) { toast("Russian review is empty"); return; } b.classList.remove("flash"); void b.offsetWidth; b.classList.add("flash"); copyText(txt); };
   });
 }
 /* ============ экран: настройки ============ */
