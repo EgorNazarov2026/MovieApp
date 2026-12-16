@@ -7,6 +7,9 @@
 var IMG_FOLDER_ID = '14klGLEbzdl8ceJxQI_CYMvBRl8P9BAB4'; // папка «Movie App IMG»
 var FILM_KEY = 'Movie ID';
 var STATUS_SHEET = 'Status';
+var CAL_NAME = 'Movie App';                 // календарь Google, куда уходят публикации
+var APP_URL = 'https://egornazarov2026.github.io/MovieApp/#/film/';
+var NEED_SYNC = false;
 
 /* ---------- вход ---------- */
 
@@ -29,6 +32,7 @@ function doPost(e) {
     }
     stamp_(touched);
     SpreadsheetApp.flush();
+    if (NEED_SYNC) { try { res.cal = syncCalendar_(); } catch (e) { res.calError = String(e && e.message || e); } }
     res.ok = true;
     if (!req.lite) res.data = readAll_();
     return out_(res);
@@ -40,6 +44,7 @@ function doPost(e) {
 }
 
 function run_(req, res, touched) {
+  if (['Schedule', 'Status', 'Movies'].indexOf(req.sheet) !== -1 || req.action === 'newFilm' || req.action === 'deleteFilm') NEED_SYNC = true;
   switch (req.action) {
     case 'update':     touch_(touched, req.sheet, req.row, req.values); updateRow_(req.sheet, req.row, req.expect, req.values); break;
     case 'append':     touch_(touched, req.sheet, null, req.values); appendRow_(req.sheet, req.values); break;
@@ -251,4 +256,75 @@ function out_(obj) {
 function authorize() {
   readAll_();
   DriveApp.getFolderById(IMG_FOLDER_ID).getName();
+}
+
+/* ---------- Google Календарь: публикации (Post, Review) из вкладки Schedule ----------
+   Связь в одну сторону: таблица → календарь «Movie App».
+   Каждое событие помечено тегами movieapp=1 и sid=<ID строки Schedule>, по ним находим, меняем и удаляем. */
+
+var PUB_CAL = {
+  'Post':   function (st) { return st.posted ? {dot: '🟢', label: 'Post', color: CalendarApp.EventColor.GREEN} : {dot: '🔴', label: 'Post', color: CalendarApp.EventColor.RED}; },
+  'Review': function (st) { return {dot: '🟣', label: 'Review', color: CalendarApp.EventColor.MAUVE}; }
+};
+
+function calendar_() {
+  var cals = CalendarApp.getCalendarsByName(CAL_NAME);
+  if (!cals.length) throw new Error('No Google calendar named "' + CAL_NAME + '"');
+  return cals[0];
+}
+
+function table_(name) {
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+  if (!sh || sh.getLastRow() < 2) return [];
+  var vals = sh.getDataRange().getValues(), hs = vals.shift().map(String);
+  return vals.map(function (r) { var o = {}; hs.forEach(function (h, i) { o[h] = r[i]; }); return o; });
+}
+
+function dayOf_(v) {
+  if (v instanceof Date) return new Date(v.getFullYear(), v.getMonth(), v.getDate());
+  var m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+}
+
+function syncCalendar_() {
+  var cal = calendar_();
+  var films = {}; table_('Movies').forEach(function (f) { films[String(f['ID'])] = f; });
+  var stat = {}; table_(STATUS_SHEET).forEach(function (r) {
+    stat[String(r[FILM_KEY])] = {posted: r['Разместил кубики'] === true, planned: r['Только запланировал в календарь'] === true};
+  });
+  var want = {};
+  table_('Schedule').forEach(function (r) {
+    var make = PUB_CAL[r['Type']], f = films[String(r[FILM_KEY])], d = dayOf_(r['Date']);
+    if (!make || !f || !d || !r['ID']) return;
+    var k = make(stat[String(r[FILM_KEY])] || {});
+    want[String(r['ID'])] = {title: k.dot + ' ' + f['Title'] + ' · ' + k.label, date: d, color: k.color, desc: APP_URL + f['ID']};
+  });
+  var now = new Date(), from = new Date(now.getFullYear() - 2, 0, 1), to = new Date(now.getFullYear() + 3, 0, 1);
+  var have = {}, n = {created: 0, updated: 0, deleted: 0};
+  cal.getEvents(from, to).forEach(function (ev) {
+    if (ev.getTag('movieapp') !== '1') return;
+    var sid = ev.getTag('sid');
+    if (!want[sid] || have[sid]) { ev.deleteEvent(); n.deleted++; return; }
+    have[sid] = ev;
+  });
+  Object.keys(want).forEach(function (sid) {
+    var w = want[sid], ev = have[sid];
+    if (!ev) {
+      ev = cal.createAllDayEvent(w.title, w.date, {description: w.desc});
+      ev.setTag('movieapp', '1'); ev.setTag('sid', sid); ev.setColor(w.color); n.created++;
+      return;
+    }
+    var changed = false;
+    if (ev.getTitle() !== w.title) { ev.setTitle(w.title); changed = true; }
+    if (ev.getAllDayStartDate().getTime() !== w.date.getTime()) { ev.setAllDayDate(w.date); changed = true; }
+    if (ev.getColor() !== String(w.color)) { ev.setColor(w.color); changed = true; }
+    if (ev.getDescription() !== w.desc) { ev.setDescription(w.desc); changed = true; }
+    if (changed) n.updated++;
+  });
+  return n;
+}
+
+/* Запустить один раз вручную в редакторе: Google попросит разрешить доступ к календарю. Потом сразу синхронизирует всё. */
+function authorizeCalendar() {
+  Logger.log(JSON.stringify(syncCalendar_()));
 }
