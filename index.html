@@ -293,7 +293,7 @@ body.editing{padding-bottom:40vh}
 .fhero .poster{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;cursor:pointer}
 .reldate{display:inline-block;margin-top:8px;font-size:13px;font-weight:700;color:var(--accent);text-decoration:none}
 .day.hl{background:var(--accent-soft);border-radius:12px;margin:0 -10px;padding:10px}
-html,body{max-width:100%;overflow-x:hidden}
+html,body{max-width:100%;overflow-x:clip}
 input,textarea,select{font-size:16px}
 textarea.paste,.rv .tagl input{font-size:16px}
 #view{overflow-wrap:anywhere}
@@ -326,7 +326,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data13", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data14", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -855,7 +855,8 @@ function pickPoster(f){
 }
 function keepScroll(fn){
   const P = $("#panel"), y = scrollY, sr = $("#strow");
-  const stuckAt = sr ? sr.getBoundingClientRect().bottom + scrollY - 57 : 0;
+  const fs = $(".fsticky"), stTop = fs ? (parseFloat(getComputedStyle(fs).top) || 57) : 57;
+  const stuckAt = sr ? sr.getBoundingClientRect().bottom + scrollY - stTop : 0;
   if (P) P.style.minHeight = P.offsetHeight + "px";
   fn();
   if (P) requestAnimationFrame(() => { P.style.minHeight = ""; });
