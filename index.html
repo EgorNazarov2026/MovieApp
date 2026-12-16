@@ -326,7 +326,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data15", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data16", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -674,6 +674,8 @@ function route(){
   const fab = $(".fab"); if (fab) fab.remove();
   if (!DATA && !h.startsWith("#/settings")) return viewWelcome();
   const p = h.slice(2).split("/").map(decodeURIComponent);
+  const cardId = (p[0]==="film" || p[0]==="status") && p[1] ? p[1] : null;
+  if (cardId !== CARD) { RPOS = {}; CARD = cardId; }
   if (p[0]==="film" && p[1]) return viewFilm(p[1], p[2]);
   if (p[0]==="status" && p[1]) return viewStatus(p[1]);
   if (p[0]==="search") return viewSearch(p[1]||"");
@@ -805,12 +807,14 @@ function viewFilm(id, tab){
   $("#strow").onclick = e => { const b = e.target.closest("[data-st]"); if (!b) return; if (toggleStatus(id, b.dataset.st)) b.classList.toggle("on"); };
   document.querySelectorAll(".mseg [data-m]").forEach(b => b.onclick = () => {
     if (b.getAttribute("aria-selected")==="true") return;
+    clearTimeout(rposTimer); if (b.dataset.m==="review") saveRpos(f.ID, resSec[f.ID]);
     flushPending(); filmTab[id] = b.dataset.m; history.replaceState(null,"","#/film/"+encodeURIComponent(id)+"/"+b.dataset.m);
     document.querySelectorAll(".mseg [data-m]").forEach(x => x.setAttribute("aria-selected", x===b));
     const old = $("#ridx"); if (old) old.remove();
     if (b.dataset.m==="research"){ const ix = document.createElement("div"); ix.className = "ridx"; ix.id = "ridx"; $(".fsticky").appendChild(ix); }
     const P = $("#panel"); P.style.animation = "none"; void P.offsetWidth; P.style.animation = "";
     keepScroll(() => { if (b.dataset.m==="review") panelReview(P, f); else panelResearch(P, f); });
+    if (b.dataset.m==="research"){ const off = (RPOS[f.ID]||{})[resSec[f.ID]] || 0; if (off) scrollTo(0, stuckY() + off); }
   });
   const P = $("#panel");
   if (main==="review") return panelReview(P, f);
@@ -858,15 +862,14 @@ function stuckY(){
   const sr = $("#strow"), fs = $(".fsticky"), stTop = fs ? (parseFloat(getComputedStyle(fs).top) || 57) : 57;
   return sr ? Math.max(0, sr.getBoundingClientRect().bottom + scrollY - stTop) : 0;
 }
-/* место чтения в каждом разделе Research: отдельно для каждого фильма, хранится и после закрытия */
-const LS_RPOS = "movieapp.rpos";
-let RPOS = {}; try{ RPOS = JSON.parse(localStorage.getItem(LS_RPOS)||"{}") || {}; }catch(e){}
+/* место чтения в каждом разделе Research: помнится, пока открыта карточка фильма; вышел из карточки, всё сначала */
+let RPOS = {}, CARD = null;
+try{ localStorage.removeItem("movieapp.rpos"); }catch(e){}
 function saveRpos(id, sec){
   if (!id || !sec || !$("#ridx")) return;
   const st = stuckY(); if (scrollY < st - 1) return;
   const off = Math.round(scrollY - st);
   (RPOS[id] = RPOS[id] || {})[sec] = off;
-  try{ localStorage.setItem(LS_RPOS, JSON.stringify(RPOS)); }catch(e){}
 }
 let rposTimer = 0;
 addEventListener("scroll", () => {
