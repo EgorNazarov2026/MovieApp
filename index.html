@@ -394,7 +394,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data22", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data23", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -1298,7 +1298,8 @@ function pubState(row){
 function calEvents(mode){
   const out = [];
   if (mode === "rel"){
-    rows("Movies").forEach(f => { const d = toISO(f["US release"]); if (d) out.push({d, kind:"rel", f, title:f["Title"]}); });
+    const hidden = new Set(schedRows().filter(r => r["Type"]==="Premiere hidden").map(r => String(r["Movie ID"])));
+    rows("Movies").forEach(f => { const d = toISO(f["US release"]); if (d && !hidden.has(String(f.ID))) out.push({d, kind:"rel", f, title:f["Title"]}); });
     schedRows().forEach(r => { if (r["Type"]==="Premiere"){ const d = toISO(r["Date"]); if (d) out.push({d, kind:"prem", row:r, title:r["Title"]}); } });
   } else {
     schedRows().forEach(r => { const t = PUB_TYPES[r["Type"]], f = filmById(r["Movie ID"]), d = toISO(r["Date"]); if (t && f && d) out.push({d, kind:"pub", row:r, f, title:f["Title"]}); });
@@ -1366,7 +1367,7 @@ function calDraw(){
     : `<div class="cempty">${CAL.mode==="rel" ? "No premieres" : "Nothing planned"}</div>`;
   $("#clist").querySelectorAll("[data-i]").forEach(b => b.onclick = () => {
     const e = es[+b.dataset.i];
-    if (e.kind === "rel") location.hash = "#/film/"+encodeURIComponent(e.f.ID);
+    if (e.kind === "rel") relItem(e);
     else if (e.kind === "prem") premItem(e); else calItem(e);
   });
 }
@@ -1473,6 +1474,29 @@ function premAdd(){
     const values = {"ID": Date.now().toString(36), "Date": d, "Type": "Premiere", "Title": title, "Created": new Date().toISOString()};
     const local = Object.assign({_row:-1, _local:true}, values); schedRows().push(local);
     bs.close(); CAL.y = +d.slice(0,4); CAL.m = +d.slice(5,7); CAL.sel = d; calUrl(); calDraw(); haptic();
+    calSave({action:"append", sheet:"Schedule", values}, () => { const a = DATA["Schedule"].rows, i = a.indexOf(local); if (i >= 0) a.splice(i, 1); });
+  };
+}
+/* премьера из карточки фильма: открыть фильм, перенести дату релиза, убрать из календаря (карточка остаётся) */
+function relItem(e){
+  const f = e.f;
+  const bs = bsheet(`<h3 style="margin-bottom:2px">${esc(e.title)}</h3><p class="bsub">Premiere · ${dayTitle(e.d)}</p>
+    <div class="addlist">
+      <button type="button" data-a="open">Open movie<span>›</span></button>
+      <label>Move to <input type="date" data-a="move" value="${esc(e.d)}"></label>
+      <button type="button" data-a="del" style="color:var(--accent)">Remove from calendar</button></div>`);
+  $('[data-a="open"]', bs.sh).onclick = () => { bs.close(); location.hash = "#/film/"+encodeURIComponent(f.ID); };
+  $('[data-a="move"]', bs.sh).onchange = ev => {
+    const v = ev.target.value; if (!v) return;
+    const old = f["US release"]; f["US release"] = mdY(v); markEdited(f.ID); bs.close();
+    CAL.y = +v.slice(0,4); CAL.m = +v.slice(5,7); CAL.sel = v; calUrl(); calDraw();
+    calSave({action:"update", sheet:"Movies", row:f._row, expect:f.ID, values:{"US release": mdY(v)}}, () => { f["US release"] = old; });
+  };
+  $('[data-a="del"]', bs.sh).onclick = async () => {
+    if (!await confirmBox("Remove from calendar? The movie card stays.")) return;
+    bs.close();
+    const values = {"ID": Date.now().toString(36), "Movie ID": +f.ID, "Type": "Premiere hidden", "Created": new Date().toISOString()};
+    const local = Object.assign({_row:-1, _local:true}, values); schedRows().push(local); calDraw();
     calSave({action:"append", sheet:"Schedule", values}, () => { const a = DATA["Schedule"].rows, i = a.indexOf(local); if (i >= 0) a.splice(i, 1); });
   };
 }
