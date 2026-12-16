@@ -326,7 +326,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data16", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data17", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -817,8 +817,8 @@ function viewFilm(id, tab){
     if (b.dataset.m==="research"){ const off = (RPOS[f.ID]||{})[resSec[f.ID]] || 0; if (off) scrollTo(0, stuckY() + off); }
   });
   const P = $("#panel");
-  if (main==="review") return panelReview(P, f);
-  return panelResearch(P, f);
+  if (main==="review") panelReview(P, f); else panelResearch(P, f);
+  panelMin();
 }
 function posterMenu(f){
   const pst = $("#fhero .poster"); if (!pst) return;
@@ -859,8 +859,9 @@ function pickPoster(f){
 }
 /* где меню карточки прилипает к верху: начало раздела сразу под меню */
 function stuckY(){
-  const sr = $("#strow"), fs = $(".fsticky"), stTop = fs ? (parseFloat(getComputedStyle(fs).top) || 57) : 57;
-  return sr ? Math.max(0, sr.getBoundingClientRect().bottom + scrollY - stTop) : 0;
+  const P = $("#panel"), fs = $(".fsticky"); if (!P || !fs) return 0;
+  const stTop = parseFloat(getComputedStyle(fs).top) || 57;
+  return Math.max(0, Math.round(P.getBoundingClientRect().top - parseFloat(getComputedStyle(P).marginTop || 0) + scrollY - fs.offsetHeight - stTop));
 }
 /* место чтения в каждом разделе Research: помнится, пока открыта карточка фильма; вышел из карточки, всё сначала */
 let RPOS = {}, CARD = null;
@@ -876,12 +877,21 @@ addEventListener("scroll", () => {
   clearTimeout(rposTimer);
   rposTimer = setTimeout(() => { const m = location.hash.match(/^#\/film\/([^/]+)/); if (m) { const id = decodeURIComponent(m[1]); saveRpos(id, resSec[id]); } }, 250);
 }, {passive:true});
+/* место под меню карточки не короче экрана: меню всегда может прилипнуть к верху и не прыгает при переключениях */
+function panelMin(){
+  const P = $("#panel"), fs = $(".fsticky"); if (!P || !fs) return;
+  const top = parseFloat(getComputedStyle(fs).top) || 57;
+  const pad = parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
+  const ed = $("#edited"), edH = ed ? ed.offsetHeight + 28 : 0;
+  P.style.minHeight = Math.max(0, Math.ceil(innerHeight - top - fs.offsetHeight - edH - pad)) + "px";
+}
+addEventListener("resize", () => panelMin());
 function keepScroll(fn){
   const P = $("#panel"), y = scrollY;
   const stuckAt = stuckY();
   if (P) P.style.minHeight = P.offsetHeight + "px";
   fn();
-  if (P) requestAnimationFrame(() => { P.style.minHeight = ""; });
+  if (P) requestAnimationFrame(panelMin);
   scrollTo(0, Math.min(y, Math.max(0, stuckAt)));
 }
 function addBtn(label, fn){ return Object.assign(document.createElement("button"),{className:"btn small",innerHTML:icon.plus+" "+esc(label),onclick:fn}); }
