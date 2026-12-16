@@ -52,6 +52,36 @@
 .nsheet.dark .nt,.nsheet.dark .mn{color:#3f3f3f}
 .nsheet.dark textarea{caret-color:#5a2226}
 .nsheet.dark textarea::placeholder{color:#2a2a2a}
+/* Календарь: сетка месяца как в iPhone, точки под днями */
+.cal2{user-select:none;-webkit-user-select:none}
+.cal2 .mt{font-size:22px;font-weight:700;margin:14px 2px 8px}
+.cal2 .wdh{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:11.5px;font-weight:700;color:var(--muted);padding-bottom:4px}
+.cal2 .gwrap{overflow:hidden;touch-action:pan-y;margin:0 -6px}
+.cal2 .mgrid{display:grid;grid-template-columns:repeat(7,1fr);padding:0 6px;will-change:transform}
+.cal2 .mgrid.anim{transition:transform .22s ease,opacity .22s ease}
+.cc{height:58px;display:flex;flex-direction:column;align-items:center;padding-top:6px;border-top:1px solid var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cc.pad{cursor:default}
+.cc .n{width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:18.5px}
+.cc.we .n{color:var(--muted)}
+.cc.today .n{color:var(--accent);font-weight:700}
+.cc.sel .n{background:var(--ink);color:var(--bg);font-weight:700}
+.cc.sel.today .n{background:var(--accent);color:#fff}
+.cc .dots{display:flex;gap:3px;height:6px;margin-top:4px}
+.cc .dots i,.cit i.dt{width:6px;height:6px;border-radius:50%;display:block;flex:none}
+.cit i.dt{width:10px;height:10px;margin-top:6px}
+.cal2 .clist{margin:12px 0 0;padding-bottom:70px}
+.cit{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;font:inherit;color:inherit;cursor:pointer}
+.cit b{font-size:15px;display:block}
+.cit .s{font-size:13px;color:var(--muted)}
+.cal2 .cempty{color:var(--muted);font-size:14px;text-align:center;padding:14px 0}
+.calseg{position:fixed;left:50%;transform:translateX(-50%);width:calc(100% - 36px);max-width:520px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:30;display:flex;background:var(--surface2);border-radius:10px;padding:3px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.calseg button{flex:1;border:0;background:none;font:inherit;font-size:14.5px;font-weight:700;padding:7px 0;border-radius:8px;color:var(--muted);cursor:pointer}
+.calseg button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.addlist button{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;font-size:16px;padding:12px 4px;color:var(--ink);cursor:pointer}
+.addlist .on{color:var(--accent);font-weight:700}
+.calseg2{display:flex;background:var(--surface2);border-radius:10px;padding:3px;margin:0 0 10px}
+.calseg2 button{flex:1;border:0;background:none;font:inherit;font-size:15px;font-weight:700;padding:8px 0;border-radius:8px;color:var(--muted);cursor:pointer}
+.calseg2 button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:17px;line-height:1.55;
@@ -347,7 +377,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data20", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data21", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -587,7 +617,7 @@ function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger, 
     const v = vals[h] ?? "";
     const id = "f_"+Math.random().toString(36).slice(2);
     if (h === "Done") return `<label class="f row" style="gap:10px"><input type="checkbox" data-h="${esc(h)}" ${truthy(v)?"checked":""} style="width:22px;height:22px"> <span style="margin:0;font-size:16px;color:var(--ink)">Done</span></label>`;
-    if (h === "Date") return `<label class="f"><span>${esc(L(h))}</span><input type="date" data-h="${esc(h)}" value="${esc(toISO(v))}"></label>`;
+    if (h === "Date" || h === "US release") return `<label class="f"><span>${esc(L(h))}</span><input type="date" data-h="${esc(h)}" value="${esc(toISO(v))}"></label>`;
     const isImg = (h === "Poster");
     if (isImg) return `<div class="f"><span class="lab" style="display:block;margin-bottom:6px">Poster</span><div class="row" style="align-items:flex-end;gap:12px"><img class="thumbprev" data-thumb src="${isURL(v)?esc(v):""}" alt="" ${isURL(v)?"":'style="visibility:hidden"'}><input type="hidden" data-h="${esc(h)}" value="${esc(v)}"><div><label class="btn small">${icon.plus} Upload poster<input type="file" accept="image/*" data-up="${esc(h)}" hidden></label><div class="small muted" data-upst="${esc(h)}" style="margin-top:4px"></div></div></div></div>`;
     const long = LONG.test(h) && !/Hashtags/.test(h) ? true : (String(v).length > 80);
@@ -628,7 +658,7 @@ function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger, 
     bg.querySelectorAll("[data-h]").forEach(el => {
       const h = el.dataset.h;
       let v = el.type==="checkbox" ? el.checked : el.value;
-      if (el.type==="date" && v) v = v;
+      if (el.type==="date" && h === "US release") v = mdY(v);
       if (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v.trim()) && /ID|Order|score|Year|No\./.test(h)) v = Number(v);
       values[h] = v;
     });
@@ -681,8 +711,9 @@ function setTop(title, back, onEdit){
   $("#back").classList.toggle("hidden", !back);
   const home = !location.hash || location.hash === "#/" || location.hash === "#";
   const prompts = (location.hash||"").startsWith("#/prompts");
-  $("#addFilm").classList.toggle("hidden", !(home || prompts) || back);
-  $("#addFilm").setAttribute("aria-label", prompts ? "New prompt" : "New movie");
+  const cal = (location.hash||"").startsWith("#/calendar");
+  $("#addFilm").classList.toggle("hidden", !(home || prompts || cal) || back);
+  $("#addFilm").setAttribute("aria-label", prompts ? "New prompt" : cal ? "Add to calendar" : "New movie");
   document.title = (title || "Movie") + " · Movie App";
 }
 function setNav(hash){
@@ -701,7 +732,7 @@ function route(){
   if (p[0]==="film" && p[1]) return viewFilm(p[1], p[2]);
   if (p[0]==="status" && p[1]) return viewStatus(p[1]);
   if (p[0]==="search") return viewSearch(p[1]||"");
-  if (p[0]==="calendar") return viewCalendar(p[1], p[2]);
+  if (p[0]==="calendar") return viewCalendar(p[1], p[2], p[3]);
   if (p[0]==="prompts") return viewPrompts();
   if (p[0]==="settings") return viewSettings();
   return viewLibrary();
@@ -735,17 +766,19 @@ function addFab(label, fn){
   const b = document.createElement("button"); b.className="fab"; b.setAttribute("aria-label", label); b.innerHTML = icon.plus; b.onclick = fn;
   document.body.appendChild(b);
 }
-function newFilm(){
+/* дата в таблице Movies: MM/dd/yyyy; из выбора даты приходит yyyy-mm-dd */
+const mdY = iso => { const m = String(iso||"").match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[2]}/${m[3]}/${m[1]}` : iso; };
+function newFilm(preset={}){
   const hs = headers("Movies").filter(h=>!["ID","Edited","Poster"].includes(h));
   const bg = document.createElement("div"); bg.className="sheet-bg";
   bg.innerHTML = `<div class="sheet"><h3>New movie</h3><form>
-    ${hs.map(h=>`<label class="f"><span>${esc(L(h))}</span><input type="text" data-h="${esc(h)}" ${h==="Year"?`value="${new Date().getFullYear()}"`:""}></label>`).join("")}
+    ${hs.map(h=>`<label class="f"><span>${esc(L(h))}</span>${h==="US release" ? `<input type="date" data-h="${esc(h)}" value="${esc(toISO(preset["US release"]||""))}">` : `<input type="text" data-h="${esc(h)}" ${h==="Year"?`value="${new Date().getFullYear()}"`:""}>`}</label>`).join("")}
     <div class="actions"><span></span><div class="row"><button type="button" class="btn" data-c>Cancel</button><button class="btn primary">Create</button></div></div></form></div>`;
   document.body.appendChild(bg);
   $("[data-c]",bg).onclick = () => bg.remove();
   $("form",bg).onsubmit = async e => {
     e.preventDefault();
-    const values = {}; bg.querySelectorAll("[data-h]").forEach(i => { values[i.dataset.h] = /Year|score/.test(i.dataset.h) && i.value.trim() && !isNaN(i.value) ? Number(i.value) : i.value; });
+    const values = {}; bg.querySelectorAll("[data-h]").forEach(i => { values[i.dataset.h] = i.type==="date" ? mdY(i.value) : /Year|score/.test(i.dataset.h) && i.value.trim() && !isNaN(i.value) ? Number(i.value) : i.value; });
     if (!values["Title"]) { toast("Title is required"); return; }
     const btn = $("button.primary", bg); if (btn.disabled) return;
     btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Creating…'; $("[data-c]",bg).disabled = true;
@@ -820,7 +853,7 @@ function viewFilm(id, tab){
   <div class="fhero" id="fhero">${posterHTML(f, 600)}
     <div style="min-width:0"><h1 class="ttl-u">${esc(f["Title"])}</h1><p class="orig">${esc(f["Original title"]||"")}</p>
     <div class="rchips">${chips.map(([l,v,u])=>`<a class="rchip" href="${esc(u)}" target="_blank" rel="noopener"><i>${l}</i>${esc(shortVal(v))}</a>`).join("")}</div>
-    ${toISO(f["US release"]) ? `<a class="reldate" href="#/calendar/${toISO(f["US release"]).slice(0,7)}/${+toISO(f["US release"]).slice(8)}">${+toISO(f["US release"]).slice(8)} ${MONTHS_EN[+toISO(f["US release"]).slice(5,7)-1]}</a>` : (f["US release"] ? `<div class="rel">${esc(f["US release"])}</div>` : "")}<div class="strow2" id="strow">${statusRowHTML(id)}</div></div></div>
+    ${toISO(f["US release"]) ? `<a class="reldate" href="#/calendar/${toISO(f["US release"]).slice(0,7)}/${+toISO(f["US release"]).slice(8)}/r">${+toISO(f["US release"]).slice(8)} ${MONTHS_EN[+toISO(f["US release"]).slice(5,7)-1]}</a>` : (f["US release"] ? `<div class="rel">${esc(f["US release"])}</div>` : "")}<div class="strow2" id="strow">${statusRowHTML(id)}</div></div></div>
   <div class="fsticky"><div class="mseg" role="tablist"><button data-m="research" aria-selected="${main==="research"}">Research</button><button data-m="review" aria-selected="${main==="review"}">Review</button></div>
   ${main==="research" ? `<div class="ridx" id="ridx"></div>` : ""}</div>
   <section class="panel" id="panel"></section>
@@ -1177,23 +1210,140 @@ function viewSearch(q0){
 }
 
 /* ============ экран: календарь ============ */
-function viewCalendar(ym, hlDay){
+/* Типы публикаций. Новый тип добавляется одной строкой: цвет готового и галочка в Status, которая значит «готово». */
+const PUB_TYPES = {
+  "Post":   {label:"Post",   color:"#2fa24a", done:"Разместил кубики"},
+  "Review": {label:"Review", color:"#8e44c9", done:"Ролик размещен"}
+};
+const NOT_READY = "#d6323a", PREMIERE = "#8a8780";
+const CAL = {y:0, m:0, sel:"", mode:"pub"};
+const isoOf = (y,m,d) => `${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+const todayISO = () => { const t = new Date(); return isoOf(t.getFullYear(), t.getMonth()+1, t.getDate()); };
+function pubReady(e){ const t = PUB_TYPES[e["Type"]], r = stageRow(e["Movie ID"]); return !!(t && r && truthy(r[t.done])); }
+/* все события календаря: публикации из Schedule или премьеры из Movies */
+function calEvents(mode){
+  if (mode === "rel") return rows("Movies").map(f => ({d: toISO(f["US release"]), f, kind:"rel"})).filter(e => e.d);
+  return rows("Schedule").map(e => ({d: toISO(e["Date"]), f: filmById(e["Movie ID"]), row: e, kind:"pub"})).filter(e => e.d && e.f);
+}
+function evColor(e){ if (e.kind === "rel") return PREMIERE; const t = PUB_TYPES[e.row["Type"]]; return pubReady(e.row) && t ? t.color : NOT_READY; }
+function viewCalendar(ym, day, mode){
   setTop("Calendar", false);
   const now = new Date();
-  let [y,m] = (ym||`${now.getFullYear()}-${now.getMonth()+1}`).split("-").map(Number);
-  const events = [];
-  rows("Movies").forEach(f => {
-    const d = toISO(f["US release"]); if (d) events.push({d, title:f["Title"], kind:"US release", rel:true, href:"#/film/"+encodeURIComponent(f.ID)});
+  const [y,m] = (ym||`${now.getFullYear()}-${now.getMonth()+1}`).split("-").map(Number);
+  CAL.y = y; CAL.m = m; CAL.mode = mode === "r" ? "rel" : "pub";
+  CAL.sel = day ? isoOf(y,m,+day) : (todayISO().startsWith(isoOf(y,m,1).slice(0,8)) ? todayISO() : isoOf(y,m,1));
+  $("#view").innerHTML = `<div class="cal2"><div class="mt" id="mt"></div>
+    <div class="wdh"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
+    <div class="gwrap" id="gwrap"><div class="mgrid" id="mgrid"></div></div>
+    <div class="clist" id="clist"></div></div>
+    <div class="calseg" role="tablist"><button data-cm="pub" aria-selected="${CAL.mode==="pub"}">Publications</button><button data-cm="rel" aria-selected="${CAL.mode==="rel"}">Premieres</button></div>`;
+  document.querySelectorAll("[data-cm]").forEach(b => b.onclick = () => {
+    CAL.mode = b.dataset.cm; document.querySelectorAll("[data-cm]").forEach(x => x.setAttribute("aria-selected", x===b));
+    calUrl(); calDraw();
   });
-  const key = `${y}-${String(m).padStart(2,"0")}`;
-  const mon = events.filter(e=>e.d.startsWith(key)).sort((a,b)=>a.d.localeCompare(b.d));
-  const days = {}; mon.forEach(e => (days[e.d] = days[e.d] || []).push(e));
-  const prev = m===1?`${y-1}-12`:`${y}-${m-1}`, next = m===12?`${y+1}-1`:`${y}-${m+1}`;
-  const wd = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-  $("#view").innerHTML = `<div class="cal-head"><a class="iconbtn" href="#/calendar/${prev}" aria-label="Previous month"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></a><h2>${MONTHS_N[m-1]} ${y}</h2><a class="iconbtn" href="#/calendar/${next}" aria-label="Next month"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></a></div>
-  ${Object.keys(days).length ? Object.entries(days).map(([d,es])=>{ const dt=new Date(d+"T12:00:00"); return `<div class="day${hlDay && dt.getDate()===+hlDay ? " hl" : ""}" ${hlDay && dt.getDate()===+hlDay ? 'id="hlday"' : ""}><div class="d">${dt.getDate()}<small>${wd[dt.getDay()]}</small></div><div>${es.map(e=>`<a class="ev ${e.rel?"rel":e.ok?"ok":""}" href="${e.href}"><b>${esc(e.title)}</b><div class="k">${esc(e.kind)}</div></a>`).join("")}</div></div>`; }).join("")
-    : `<div class="empty">Nothing this month.<br><span class="small">US release dates show up here.</span></div>`}`;
-  const hd = $("#hlday"); if (hd) setTimeout(() => hd.scrollIntoView({block:"center"}), 30);
+  $("#mgrid").onclick = e => {
+    const c = e.target.closest("[data-d]"); if (!c) return;
+    if (c.dataset.d === CAL.sel) { calAdd(); return; }
+    CAL.sel = c.dataset.d; calUrl(); calDraw();
+  };
+  calSwipe();
+  calDraw();
+}
+function calUrl(){ history.replaceState(null, "", `#/calendar/${CAL.y}-${CAL.m}/${+CAL.sel.slice(8)}${CAL.mode==="rel"?"/r":""}`); }
+function calDraw(){
+  const {y, m} = CAL;
+  $("#mt").textContent = `${MONTHS_EN[m-1].slice(0,3)} ${y}`;
+  const days = {}; calEvents(CAL.mode).forEach(e => { if (e.d.startsWith(isoOf(y,m,1).slice(0,8))) (days[e.d] = days[e.d] || []).push(e); });
+  const first = new Date(y, m-1, 1).getDay(), n = new Date(y, m, 0).getDate(), today = todayISO();
+  let h = ""; for (let i=0; i<first; i++) h += `<div class="cc pad"></div>`;
+  for (let d=1; d<=n; d++){
+    const iso = isoOf(y,m,d), wd = (first + d - 1) % 7, es = days[iso] || [];
+    const dots = es.slice(0,4).map(e => `<i style="background:${evColor(e)}"></i>`).join("");
+    h += `<div class="cc${wd===0||wd===6?" we":""}${iso===today?" today":""}${iso===CAL.sel?" sel":""}" data-d="${iso}"><span class="n">${d}</span><span class="dots">${dots}</span></div>`;
+  }
+  $("#mgrid").innerHTML = h;
+  const es = (days[CAL.sel] || []);
+  $("#clist").innerHTML = es.length ? es.map((e,i) => {
+    const t = e.kind==="rel" ? "US release" : `${(PUB_TYPES[e.row["Type"]]||{label:e.row["Type"]}).label} · ${pubReady(e.row) ? "ready" : "not ready"}`;
+    return `<button class="cit" data-i="${i}"><i class="dt" style="background:${evColor(e)}"></i><span><b>${esc(e.f["Title"])}</b><span class="s">${esc(t)}</span></span></button>`;
+  }).join("") : `<div class="cempty">${CAL.mode==="rel" ? "No premieres" : "Nothing planned"}</div>`;
+  $("#clist").querySelectorAll("[data-i]").forEach(b => b.onclick = () => { const e = es[+b.dataset.i]; if (e.kind==="rel") location.hash = "#/film/"+encodeURIComponent(e.f.ID); else calItem(e); });
+}
+/* листание месяцев свайпом по сетке */
+function calSwipe(){
+  const w = $("#gwrap"), g = $("#mgrid"); let s = null;
+  w.addEventListener("touchstart", e => { if (e.touches.length===1) s = {x:e.touches[0].clientX, y:e.touches[0].clientY, h:null}; }, {passive:true});
+  w.addEventListener("touchmove", e => {
+    if (!s) return; const dx = e.touches[0].clientX - s.x, dy = e.touches[0].clientY - s.y;
+    if (s.h === null){ if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; s.h = Math.abs(dx) > Math.abs(dy); }
+    if (!s.h){ s = null; return; }
+    e.preventDefault(); s.dx = dx; g.classList.remove("anim"); g.style.transform = `translateX(${dx}px)`;
+  }, {passive:false});
+  const end = () => {
+    if (!s || !s.h){ s = null; return; }
+    const dx = s.dx || 0; s = null;
+    if (Math.abs(dx) < 60){ g.classList.add("anim"); g.style.transform = ""; return; }
+    calMonth(dx < 0 ? 1 : -1);
+  };
+  w.addEventListener("touchend", end); w.addEventListener("touchcancel", end);
+}
+function calMonth(step){
+  const g = $("#mgrid"), W = $("#gwrap").offsetWidth;
+  g.classList.add("anim"); g.style.transform = `translateX(${-step*W}px)`; g.style.opacity = "0";
+  setTimeout(() => {
+    let {y, m} = CAL; m += step; if (m < 1){ m = 12; y--; } if (m > 12){ m = 1; y++; }
+    CAL.y = y; CAL.m = m;
+    CAL.sel = todayISO().startsWith(isoOf(y,m,1).slice(0,8)) ? todayISO() : isoOf(y,m,1);
+    calUrl(); g.classList.remove("anim"); g.style.transform = `translateX(${step*W}px)`; calDraw();
+    void g.offsetWidth; g.classList.add("anim"); g.style.transform = ""; g.style.opacity = "";
+  }, 200);
+}
+/* поставить пост или обзор на выбранный день */
+function calAdd(){
+  if (CAL.mode === "rel"){ newFilm({"US release": CAL.sel}); return; }
+  const dt = new Date(CAL.sel+"T12:00:00");
+  const films = rows("Movies").slice().sort(byEdited);
+  let type = "Post";
+  const bg = document.createElement("div"); bg.className = "sheet-bg";
+  bg.innerHTML = `<div class="sheet"><h3 style="text-align:center">${["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][dt.getDay()]}, ${dt.getDate()} ${MONTHS_EN[dt.getMonth()]}</h3>
+    <div class="calseg2">${Object.keys(PUB_TYPES).map(k => `<button type="button" data-t="${k}" aria-selected="${k===type}">${PUB_TYPES[k].label}</button>`).join("")}</div>
+    <div class="addlist">${films.map(f => `<button type="button" data-f="${esc(f.ID)}">${esc(f["Title"])}<span></span></button>`).join("")}</div></div>`;
+  document.body.appendChild(bg);
+  bg.addEventListener("click", e => { if (e.target === bg) bg.remove(); });
+  bg.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { type = b.dataset.t; bg.querySelectorAll("[data-t]").forEach(x => x.setAttribute("aria-selected", x===b)); });
+  bg.querySelectorAll("[data-f]").forEach(b => b.onclick = async () => {
+    if (bg.dataset.busy) return; bg.dataset.busy = "1";
+    b.classList.add("on"); b.lastElementChild.innerHTML = '<span class="spin"></span>';
+    const values = {"ID": Date.now().toString(36), "Date": CAL.sel, "Movie ID": +b.dataset.f, "Type": type, "Created": new Date().toISOString()};
+    try{ await api({action:"append", sheet:"Schedule", values}); markEdited(b.dataset.f); bg.remove(); haptic(); calDraw(); }
+    catch(e){ toast(e.message, 3500); delete bg.dataset.busy; b.classList.remove("on"); b.lastElementChild.innerHTML = ""; }
+  });
+}
+/* запись в календаре: открыть фильм, перенести, убрать */
+function calItem(e){
+  const t = PUB_TYPES[e.row["Type"]] || {label:e.row["Type"]};
+  const bg = document.createElement("div"); bg.className = "sheet-bg";
+  bg.innerHTML = `<div class="sheet"><h3>${esc(e.f["Title"])}</h3><p class="muted" style="margin:-6px 0 12px">${esc(t.label)} · ${pubReady(e.row) ? "ready" : "not ready"}</p>
+    <div class="addlist"><button type="button" data-a="open">Open movie<span>›</span></button>
+    <button type="button" data-a="status">Status<span>›</span></button>
+    <label style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:8px 4px;font-size:16px">Move to <input type="date" data-a="move" value="${esc(e.d)}" style="width:auto"></label>
+    <button type="button" data-a="del" style="color:var(--accent)">Remove from calendar<span></span></button></div></div>`;
+  document.body.appendChild(bg);
+  const close = () => bg.remove();
+  bg.addEventListener("click", ev => { if (ev.target === bg) close(); });
+  $('[data-a="open"]', bg).onclick = () => { close(); location.hash = "#/film/"+encodeURIComponent(e.f.ID); };
+  $('[data-a="status"]', bg).onclick = () => { close(); location.hash = "#/status/"+encodeURIComponent(e.f.ID); };
+  $('[data-a="move"]', bg).onchange = async ev => {
+    const v = ev.target.value; if (!v) return;
+    try{ await api({action:"update", sheet:"Schedule", row:e.row._row, expect:e.row["ID"], values:{"Date": v}}); markEdited(e.f.ID); close();
+      const [yy,mm] = v.split("-").map(Number); CAL.y = yy; CAL.m = mm; CAL.sel = v; calUrl(); calDraw(); }
+    catch(err){ toast(err.message, 3500); }
+  };
+  $('[data-a="del"]', bg).onclick = async () => {
+    if (!await confirmBox("Remove from calendar?")) return;
+    try{ await api({action:"delete", sheet:"Schedule", row:e.row._row, expect:e.row["ID"]}); close(); calDraw(); toast("Removed"); }
+    catch(err){ toast(err.message, 3500); }
+  };
 }
 
 /* ============ экран: промпты ============ */
@@ -1257,7 +1407,7 @@ document.querySelectorAll(".nav button[data-go]").forEach(b => b.onclick = () =>
 /* меню */
 const NAV = $(".nav");
 function setActive(sec){ NAV.querySelectorAll("button[data-go]").forEach(b => b.setAttribute("aria-current", b.dataset.go===sec ? "page" : "false")); }
-$("#addFilm").onclick = () => { if (!DATA) { location.hash = "#/settings"; return; } if ((location.hash||"").startsWith("#/prompts")) newPrompt(); else newFilm(); };
+$("#addFilm").onclick = () => { if (!DATA) { location.hash = "#/settings"; return; } const h = location.hash||""; if (h.startsWith("#/prompts")) newPrompt(); else if (h.startsWith("#/calendar")) calAdd(); else newFilm(); };
 document.addEventListener("touchstart", () => {}, {passive:true});
 document.addEventListener("focusin", e => { if (e.target.closest("#view") && e.target.matches("textarea, input[type=text], input:not([type])")) document.body.classList.add("editing"); });
 document.addEventListener("blur", e => { if (e.target && e.target.matches && e.target.matches("textarea, input")) setTimeout(() => { if (!document.activeElement || !document.activeElement.matches("#view textarea, #view input")) document.body.classList.remove("editing"); }, 60); }, true);
