@@ -31,6 +31,25 @@
     --bar:#000000; --bar-ink:rgba(255,255,255,.6); --bar-active:rgba(255,255,255,.17); --bar-active-ink:#ffffff;
   }
 }
+/* Notes: лист на весь экран, выезжает свайпом справа налево из карточки */
+.nsheet{position:fixed;inset:0;z-index:100;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;
+  padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);transform:translateX(100%);visibility:hidden;
+  transition:transform .3s cubic-bezier(.2,.8,.2,1);box-shadow:-10px 0 28px rgba(0,0,0,.14)}
+.nsheet.on{visibility:visible}
+.nsheet.open{transform:none}
+.nsheet.drag{transition:none}
+.nsheet .nh{display:flex;align-items:center;gap:8px;height:46px;padding:0 8px;flex:none}
+.nsheet .done{border:0;background:none;color:var(--accent);font:inherit;font-weight:700;font-size:17px;display:flex;align-items:center;gap:2px;padding:8px 6px;cursor:pointer}
+.nsheet .nt{flex:1;text-align:center;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nsheet .mn{border:0;background:none;color:var(--muted);padding:8px;display:flex;cursor:pointer}
+.nsheet .done svg,.nsheet .mn svg{width:22px;height:22px}
+.nsheet textarea{flex:1;width:100%;border:0;outline:none;resize:none;background:transparent;color:inherit;font:inherit;font-size:18px;line-height:1.55;padding:6px 18px 28px;-webkit-user-select:text;user-select:text}
+.nsheet textarea::placeholder{color:var(--muted)}
+.nsheet.dark{background:#000;color:#6f6f6f;box-shadow:none}
+.nsheet.dark .done{color:#5a2226}
+.nsheet.dark .nt,.nsheet.dark .mn{color:#3f3f3f}
+.nsheet.dark textarea{caret-color:#5a2226}
+.nsheet.dark textarea::placeholder{color:#2a2a2a}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:17px;line-height:1.55;
@@ -326,7 +345,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data17", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data18", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -676,6 +695,7 @@ function route(){
   const p = h.slice(2).split("/").map(decodeURIComponent);
   const cardId = (p[0]==="film" || p[0]==="status") && p[1] ? p[1] : null;
   if (cardId !== CARD) { RPOS = {}; CARD = cardId; }
+  if ($("#nsheet") && $("#nsheet").classList.contains("on")) closeNotes(true);
   if (p[0]==="film" && p[1]) return viewFilm(p[1], p[2]);
   if (p[0]==="status" && p[1]) return viewStatus(p[1]);
   if (p[0]==="search") return viewSearch(p[1]||"");
@@ -1005,6 +1025,100 @@ function panelReview(P, f){
     el.addEventListener("blur", () => flushPending());
   });
 }
+
+/* ============ Notes: заметки к фильму ============ */
+const LS_NDARK = "movieapp.notesDark";
+const THEME0 = (document.querySelector('meta[name="theme-color"]')||{}).content || "#8c1d24";
+let nFilm = null, nCreating = null;
+function setTheme(c){ const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = c; }
+function notesSheet(){
+  let s = $("#nsheet"); if (s) return s;
+  s = document.createElement("div"); s.id = "nsheet"; s.className = "nsheet";
+  if (localStorage.getItem(LS_NDARK)==="1") s.classList.add("dark");
+  s.innerHTML = `<div class="nh"><button class="done" id="nDone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Done</button>
+    <div class="nt" id="nTitle"></div>
+    <button class="mn" id="nMoon" aria-label="Dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button></div>
+    <textarea id="nText" placeholder="Notes"></textarea>`;
+  document.body.appendChild(s);
+  $("#nDone").onclick = () => closeNotes();
+  $("#nMoon").onclick = () => { const d = s.classList.toggle("dark"); try{ localStorage.setItem(LS_NDARK, d?"1":"0"); }catch(e){} setTheme(d ? "#000000" : THEME0); };
+  $("#nText").addEventListener("input", e => saveNote(e.target.value));
+  $("#nText").addEventListener("blur", () => flushPending());
+  s.addEventListener("transitionend", () => { if (!s.classList.contains("open")) s.classList.remove("on"); });
+  return s;
+}
+function noteRow(id){ return rows("Notes").find(r => fid(r)===String(id)); }
+function prepNotes(f){
+  const s = notesSheet(); nFilm = f;
+  $("#nTitle").textContent = (f["Original title"] || f["Title"] || "") + " · Notes";
+  const r = noteRow(f.ID), t = $("#nText");
+  if (document.activeElement !== t) t.value = r ? String(r["Text"]||"") : "";
+  return s;
+}
+function openNotes(){
+  const s = $("#nsheet"); if (!s) return;
+  s.classList.add("on"); void s.offsetWidth; s.classList.add("open");
+  setTheme(s.classList.contains("dark") ? "#000000" : THEME0);
+}
+function closeNotes(instant){
+  const s = $("#nsheet"); if (!s) return;
+  const t = $("#nText"); if (document.activeElement === t) t.blur();
+  flushPending();
+  if (instant){ s.classList.add("drag"); s.classList.remove("open","on"); void s.offsetWidth; s.classList.remove("drag"); }
+  else s.classList.remove("open");
+  setTheme(THEME0);
+}
+function saveNote(v){
+  const f = nFilm; if (!f) return;
+  const r = noteRow(f.ID);
+  if (r){ r["Text"] = v; markEdited(f.ID); queueUpdate("Notes", r._row, r["Movie ID"], {"Text": v}, 1200); return; }
+  if (nCreating) return;
+  nCreating = api({action:"append", sheet:"Notes", values:{"Movie ID": +f.ID, "Text": v}})
+    .then(() => { markEdited(f.ID); saveCache(); const cur = $("#nText").value, nr = noteRow(f.ID); if (nr && cur !== v){ nr["Text"] = cur; queueUpdate("Notes", nr._row, nr["Movie ID"], {"Text": cur}, 600); } })
+    .catch(e => toast(e.message, 3500)).finally(() => { nCreating = null; });
+}
+/* жест: справа налево на карточке открывает, слева направо на заметках закрывает */
+let ng = null;
+document.addEventListener("touchstart", e => {
+  ng = null;
+  if (e.touches.length !== 1) return;
+  const s = $("#nsheet"), open = !!(s && s.classList.contains("open")), t = e.target;
+  if (!open){
+    if (!$("#fhero") || !CARD) return;
+    if (t.closest("#ridx, input, textarea, select, .pmenu, .sheet, .modal")) return;
+  }
+  const p = e.touches[0];
+  ng = {x0:p.clientX, y0:p.clientY, t0:Date.now(), open, mode:null, dx:0};
+}, {passive:true});
+document.addEventListener("touchmove", e => {
+  if (!ng) return;
+  const p = e.touches[0], dx = p.clientX - ng.x0, dy = p.clientY - ng.y0;
+  if (!ng.mode){
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+    if (ng.open && Date.now() - ng.t0 > 400){ ng = null; return; }
+    if (Math.abs(dx) > Math.abs(dy) * 1.5 && (ng.open ? dx > 0 : dx < 0)){
+      ng.mode = "h";
+      const s = ng.open ? $("#nsheet") : prepNotes(filmById(CARD));
+      if (!s){ ng = null; return; }
+      if (ng.open){ const t = $("#nText"); if (document.activeElement === t) t.blur(); }
+      s.classList.add("on", "drag");
+    } else { ng = null; return; }
+  }
+  e.preventDefault();
+  ng.dx = dx;
+  const W = innerWidth, x = ng.open ? Math.max(0, dx) : Math.max(0, W + dx);
+  $("#nsheet").style.transform = `translateX(${x}px)`;
+}, {passive:false});
+function endSwipe(){
+  if (!ng || ng.mode !== "h"){ ng = null; return; }
+  const s = $("#nsheet"), W = innerWidth, v = ng.dx / Math.max(1, Date.now() - ng.t0);
+  s.classList.remove("drag"); s.style.transform = "";
+  const toOpen = ng.open ? !(ng.dx > W * 0.25 || v > 0.45) : (ng.dx < -W * 0.25 || v < -0.45);
+  if (toOpen){ haptic(); openNotes(); } else closeNotes();
+  ng = null;
+}
+document.addEventListener("touchend", endSwipe);
+document.addEventListener("touchcancel", endSwipe);
 
 /* ============ экран: статусы ============ */
 function viewStatus(id){
