@@ -326,7 +326,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data14", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data15", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -853,10 +853,29 @@ function pickPoster(f){
   };
   inp.click();
 }
+/* где меню карточки прилипает к верху: начало раздела сразу под меню */
+function stuckY(){
+  const sr = $("#strow"), fs = $(".fsticky"), stTop = fs ? (parseFloat(getComputedStyle(fs).top) || 57) : 57;
+  return sr ? Math.max(0, sr.getBoundingClientRect().bottom + scrollY - stTop) : 0;
+}
+/* место чтения в каждом разделе Research: отдельно для каждого фильма, хранится и после закрытия */
+const LS_RPOS = "movieapp.rpos";
+let RPOS = {}; try{ RPOS = JSON.parse(localStorage.getItem(LS_RPOS)||"{}") || {}; }catch(e){}
+function saveRpos(id, sec){
+  if (!id || !sec || !$("#ridx")) return;
+  const st = stuckY(); if (scrollY < st - 1) return;
+  const off = Math.round(scrollY - st);
+  (RPOS[id] = RPOS[id] || {})[sec] = off;
+  try{ localStorage.setItem(LS_RPOS, JSON.stringify(RPOS)); }catch(e){}
+}
+let rposTimer = 0;
+addEventListener("scroll", () => {
+  clearTimeout(rposTimer);
+  rposTimer = setTimeout(() => { const m = location.hash.match(/^#\/film\/([^/]+)/); if (m) { const id = decodeURIComponent(m[1]); saveRpos(id, resSec[id]); } }, 250);
+}, {passive:true});
 function keepScroll(fn){
-  const P = $("#panel"), y = scrollY, sr = $("#strow");
-  const fs = $(".fsticky"), stTop = fs ? (parseFloat(getComputedStyle(fs).top) || 57) : 57;
-  const stuckAt = sr ? sr.getBoundingClientRect().bottom + scrollY - stTop : 0;
+  const P = $("#panel"), y = scrollY;
+  const stuckAt = stuckY();
   if (P) P.style.minHeight = P.offsetHeight + "px";
   fn();
   if (P) requestAnimationFrame(() => { P.style.minHeight = ""; });
@@ -871,7 +890,18 @@ function panelResearch(P, f){
   resSec[f.ID] = sec;
   const ix = $("#ridx");
   ix.innerHTML = RES.map(([s,l]) => `<button data-s="${esc(s)}" aria-selected="${s===sec}">${esc(l)}</button>`).join("");
-  ix.onclick = e => { const b = e.target.closest("[data-s]"); if (!b) return; flushPending(); resSec[f.ID] = b.dataset.s; ix.querySelectorAll("button").forEach(x => x.setAttribute("aria-selected", x===b)); P.style.animation = "none"; void P.offsetWidth; P.style.animation = ""; keepScroll(() => drawSection(P, f, b.dataset.s)); };
+  ix.onclick = e => {
+    const b = e.target.closest("[data-s]"); if (!b) return;
+    const cur = resSec[f.ID], to = b.dataset.s;
+    clearTimeout(rposTimer);
+    if (to === cur) { const off = (RPOS[f.ID]||{})[to] || 0; if (scrollY < stuckY() && off) scrollTo(0, stuckY() + off); return; }
+    flushPending(); saveRpos(f.ID, cur);
+    resSec[f.ID] = to; ix.querySelectorAll("button").forEach(x => x.setAttribute("aria-selected", x===b));
+    P.style.animation = "none"; void P.offsetWidth; P.style.animation = "";
+    keepScroll(() => drawSection(P, f, to));
+    const off = (RPOS[f.ID]||{})[to] || 0;
+    if (off) scrollTo(0, stuckY() + off);
+  };
   const a = ix.querySelector('[aria-selected="true"]'); if (a) a.scrollIntoView({inline:"center", block:"nearest"});
   drawSection(P, f, sec);
 }
