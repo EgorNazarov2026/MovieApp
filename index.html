@@ -45,7 +45,9 @@
 .nsheet .done svg,.nsheet .mn svg{width:22px;height:22px}
 .nsheet textarea{flex:1;width:100%;border:0;outline:none;resize:none;background:transparent;color:inherit;font:inherit;font-size:18px;line-height:1.55;padding:6px 18px 28px;-webkit-user-select:text;user-select:text}
 .nsheet textarea::placeholder{color:var(--muted)}
-.nsheet.dark{background:#000;color:#6f6f6f;box-shadow:none}
+.nsheet textarea:focus{outline:none;box-shadow:none;border:0}
+.nsheet .done:focus-visible,.nsheet .mn:focus-visible{outline:none}
+.nsheet.dark{background:#000;color:#6f6f6f;box-shadow:none;color-scheme:dark}
 .nsheet.dark .done{color:#5a2226}
 .nsheet.dark .nt,.nsheet.dark .mn{color:#3f3f3f}
 .nsheet.dark textarea{caret-color:#5a2226}
@@ -345,7 +347,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data18", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data19", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -1030,7 +1032,11 @@ function panelReview(P, f){
 const LS_NDARK = "movieapp.notesDark";
 const THEME0 = (document.querySelector('meta[name="theme-color"]')||{}).content || "#8c1d24";
 let nFilm = null, nCreating = null;
-function setTheme(c){ const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = c; }
+function setTheme(c){
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = c;
+  /* тёмная клавиатура iPhone: страница сообщает, что она тёмная, только пока открыты тёмные заметки */
+  document.documentElement.style.colorScheme = c === "#000000" ? "dark" : "";
+}
 function notesSheet(){
   let s = $("#nsheet"); if (s) return s;
   s = document.createElement("div"); s.id = "nsheet"; s.className = "nsheet";
