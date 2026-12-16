@@ -269,6 +269,8 @@ textarea.paste{width:100%;min-height:220px;margin-top:14px;font-size:15px}
 .rv .lbl{font-weight:800;margin:12px 0 2px}
 .rv .tagl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px;font-size:14px;color:var(--muted)}
 .rv .tagl input{border:0;border-bottom:1px dashed var(--line);border-radius:0;background:transparent;padding:2px 0;width:auto;min-width:120px;font-size:14px;color:var(--ink)}
+.rpl{display:flex;align-items:center;gap:7px;margin:10px 0 0 auto;padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--accent);font:inherit;font-weight:700;font-size:15px;cursor:pointer}
+.rpl svg{width:18px;height:18px}
 .edited{font-size:12px;color:var(--muted);opacity:.8;text-align:center;margin:22px 0 6px}
 .slist .srow{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .slist .srow:last-child{border-bottom:0}
@@ -324,7 +326,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data12", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data13", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -355,6 +357,7 @@ const icon = {
   plus:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   copy:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
   ext:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>',
+  paste:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 11h6M9 15h4"/></svg>',
   check:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>'
 };
 
@@ -928,13 +931,21 @@ function panelReview(P, f){
   <div class="rv">
     <textarea class="inl" data-k="Text" rows="1"></textarea>
     <div class="tagl"><span>${en?"#MovieReview":"#ОбзорФильма"}</span><input data-k="Movie hashtag" value="${esc(v("Movie hashtag"))}" placeholder="#hashtag" autocapitalize="off" autocorrect="off" spellcheck="false"><span>${en?"#ReelRussian":"#ОскарОбзор"}</span></div>
-  </div>`;
+  </div>
+  <button class="rpl" id="replRv">${icon.paste} Replace</button>`;
   $('textarea[data-k="Text"]', P).value = r && String(r["Text"]||"").trim() ? v("Text") : reviewSkel(en, f);
   P.querySelectorAll("textarea.inl").forEach(autoGrow);
   P.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { flushPending(); kubVer[f.ID] = b.dataset.v; panelReview(P, f); });
   $("#copyRv").onclick = () => {
     const x = rows("Review texts").find(y => fid(y)===String(f.ID) && y["Version"]===cur) || {};
     copyText(`${reviewBody(x)}\n________________\n${tagLine(x, en)}`);
+  };
+  $("#replRv").onclick = async () => {
+    let t = "";
+    try{ t = await navigator.clipboard.readText(); }catch(e){ toast("Can't read clipboard"); return; }
+    if (!String(t).trim()){ toast("Clipboard is empty"); return; }
+    const ta = $('textarea[data-k="Text"]', P);
+    ta.value = t; ta.dispatchEvent(new Event("input")); flushPending(); toast("Replaced");
   };
   let creating = null;
   P.querySelectorAll("[data-k]").forEach(el => {
