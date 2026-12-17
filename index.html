@@ -394,7 +394,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data23", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data24", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -482,7 +482,7 @@ async function load(force){
   if (!force){
     const cached = localStorage.getItem(LS_DATA);
     if (cached){ try{ DATA = JSON.parse(cached); }catch(e){} }
-    if (DATA) return;
+    if (DATA){ applyDrafts(); return; }
   }
   if (!API){ return; }
   setSync("load");
@@ -490,7 +490,7 @@ async function load(force){
     const r = await fetch(API, {method:"GET"});
     const j = await r.json();
     if (!j.ok) throw new Error(j.error||"Error");
-    DATA = clean(j.data); saveCache();
+    DATA = clean(j.data); applyDrafts(); saveCache();
     setSync("ok");
   }catch(e){
     setSync("err", "Offline. Retry");
@@ -501,21 +501,25 @@ async function load(force){
 function saveCache(){
   try{ localStorage.setItem(LS_DATA, JSON.stringify(DATA)); localStorage.setItem(LS_TIME, new Date().toISOString()); }catch(e){}
 }
-async function api(payload){
+async function api(payload, opt={}){
   if (DEMO) return demoApi(payload);
   if (!API) throw new Error("No table link (Settings)");
   busy++; setSync("load");
+  let tm = 0;
   try{
     const key = localStorage.getItem(LS_KEY); if (key) payload.key = key;
-    const r = await fetch(API, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify(payload)});
+    const body = JSON.stringify(payload), init = {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body};
+    if (opt.keep && body.length < 60000) init.keepalive = true;
+    if (opt.timeout && window.AbortController){ const ac = new AbortController(); init.signal = ac.signal; tm = setTimeout(() => ac.abort(), opt.timeout); }
+    const r = await fetch(API, init);
     const j = await r.json();
     if (!j.ok) throw new Error(j.error||"Error");
-    if (j.data) DATA = clean(j.data);
+    if (j.data){ DATA = clean(j.data); applyDrafts(); }
     saveCache();
     if (busy===1 && !pending.size) setSync("ok");
     return j;
   } catch(e){ setSync("err", "Not saved"); throw e; }
-  finally { busy--; }
+  finally { busy--; clearTimeout(tm); }
 }
 function clean(D){ Object.values(D||{}).forEach(t => { const k = (t.headers||[])[0]; if (k) t.rows = t.rows.filter(r => r[k] !== "" && r[k] != null); }); return D; }
 /* отложенное сохранение: правки копятся и уходят одним запросом */
@@ -745,7 +749,6 @@ function route(){
   const p = h.slice(2).split("/").map(decodeURIComponent);
   const cardId = (p[0]==="film" || p[0]==="status") && p[1] ? p[1] : null;
   if (cardId !== CARD) { RPOS = {}; CARD = cardId; }
-  if ($("#nsheet") && $("#nsheet").classList.contains("on")) closeNotes(true);
   if (p[0]==="film" && p[1]) return viewFilm(p[1], p[2]);
   if (p[0]==="status" && p[1]) return viewStatus(p[1]);
   if (p[0]==="search") return viewSearch(p[1]||"");
@@ -754,7 +757,7 @@ function route(){
   if (p[0]==="settings") return viewSettings();
   return viewLibrary();
 }
-function rerender(){ const y = scrollY; route(); scrollTo(0,y); }
+function rerender(){ if (notesOpen()){ NEED_RERENDER = true; return; } const y = scrollY; route(); scrollTo(0,y); }
 
 /* ============ экран: приветствие ============ */
 function viewWelcome(){
@@ -1079,9 +1082,17 @@ function panelReview(P, f){
 }
 
 /* ============ Notes: заметки к фильму ============ */
-const LS_NDARK = "movieapp.notesDark";
+/* Надёжность: каждая буква сразу пишется в память телефона (черновик). Черновик удаляется только
+   после того, как таблица подтвердила этот же текст. Пока черновик есть, он главнее данных из таблицы.
+   Отправка повторяется сама, пока не пройдёт (в том числе после перезапуска приложения). */
+const LS_NDARK = "movieapp.notesDark", LS_NDRAFT = "movieapp.noteDrafts", LS_NOPEN = "movieapp.notesOpen";
 const THEME0 = (document.querySelector('meta[name="theme-color"]')||{}).content || "#8c1d24";
-let nFilm = null, nCreating = null;
+let nId = null, NEED_RERENDER = false, nWarned = false;
+let NDR = {}; try{ NDR = JSON.parse(localStorage.getItem(LS_NDRAFT)||"{}") || {}; }catch(e){ NDR = {}; }
+const nSend = {};
+function saveDrafts(){ try{ localStorage.setItem(LS_NDRAFT, JSON.stringify(NDR)); return true; }catch(e){ return false; } }
+function applyDrafts(){ if (!DATA) return; Object.keys(NDR).forEach(id => { const r = noteRow(id); if (r) r["Text"] = NDR[id].text; }); }
+function notesOpen(){ const s = $("#nsheet"); return !!(s && s.classList.contains("open")); }
 function setTheme(c){
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = c;
   /* тёмная клавиатура iPhone: страница сообщает, что она тёмная, только пока открыты тёмные заметки */
@@ -1096,50 +1107,138 @@ function notesSheet(){
     <button class="mn" id="nMoon" aria-label="Dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button></div>
     <textarea id="nText" placeholder="Notes"></textarea>`;
   document.body.appendChild(s);
+  const t = $("#nText");
   $("#nDone").onclick = () => closeNotes();
-  $("#nMoon").onclick = () => { const d = s.classList.toggle("dark"); try{ localStorage.setItem(LS_NDARK, d?"1":"0"); }catch(e){} setTheme(d ? "#000000" : THEME0); };
-  $("#nText").addEventListener("input", e => saveNote(e.target.value));
-  $("#nText").addEventListener("blur", () => flushPending());
+  /* кнопка луны не забирает фокус у текста, чтобы клавиатура не пряталась */
+  $("#nMoon").addEventListener("mousedown", e => e.preventDefault());
+  $("#nMoon").onclick = () => { const d = s.classList.toggle("dark"); try{ localStorage.setItem(LS_NDARK, d?"1":"0"); }catch(e){} if (notesOpen()) setTheme(d ? "#000000" : THEME0); };
+  t.addEventListener("input", noteInput);
+  t.addEventListener("blur", () => { if (nId && NDR[nId]) noteSend(nId); rememberOpen(); });
+  t.addEventListener("scroll", rememberOpen, {passive:true});
+  t.addEventListener("keyup", rememberOpen);
+  t.addEventListener("click", rememberOpen);
   s.addEventListener("transitionend", () => { if (!s.classList.contains("open")) s.classList.remove("on"); });
   return s;
 }
 function noteRow(id){ return rows("Notes").find(r => fid(r)===String(id)); }
+function noteText(id){ if (NDR[id]) return NDR[id].text; const r = noteRow(id); return r ? String(r["Text"]||"") : ""; }
 function prepNotes(f){
-  const s = notesSheet(); nFilm = f;
+  const s = notesSheet(), id = String(f.ID), t = $("#nText");
   $("#nTitle").textContent = (f["Original title"] || f["Title"] || "") + " · Notes";
-  const r = noteRow(f.ID), t = $("#nText");
-  if (document.activeElement !== t) t.value = r ? String(r["Text"]||"") : "";
+  /* текст в поле меняется только при открытии заметки другого фильма или закрытой заметки, никогда во время набора */
+  if (nId !== id || !notesOpen()){ if (document.activeElement !== t) t.value = noteText(id); }
+  nId = id;
   return s;
+}
+function rememberOpen(){
+  if (!nId || !notesOpen()) return;
+  const t = $("#nText");
+  try{ localStorage.setItem(LS_NOPEN, JSON.stringify({id:nId, s:t.selectionStart, e:t.selectionEnd, top:t.scrollTop})); }catch(e){}
 }
 function openNotes(){
   const s = $("#nsheet"); if (!s) return;
   s.classList.add("on"); void s.offsetWidth; s.classList.add("open");
   setTheme(s.classList.contains("dark") ? "#000000" : THEME0);
+  rememberOpen();
 }
 function closeNotes(instant){
   const s = $("#nsheet"); if (!s) return;
   const t = $("#nText"); if (document.activeElement === t) t.blur();
+  if (nId && NDR[nId]) noteSend(nId);
   flushPending();
+  try{ localStorage.removeItem(LS_NOPEN); }catch(e){}
   if (instant){ s.classList.add("drag"); s.classList.remove("open","on"); void s.offsetWidth; s.classList.remove("drag"); }
   else s.classList.remove("open");
   setTheme(THEME0);
+  if (NEED_RERENDER){ NEED_RERENDER = false; setTimeout(rerender, instant ? 0 : 320); }
 }
-function saveNote(v){
-  const f = nFilm; if (!f) return;
-  const r = noteRow(f.ID);
-  if (r){ r["Text"] = v; markEdited(f.ID); queueUpdate("Notes", r._row, r["Movie ID"], {"Text": v}, 1200); return; }
-  if (nCreating) return;
-  nCreating = api({action:"append", sheet:"Notes", values:{"Movie ID": +f.ID, "Text": v}})
-    .then(() => { markEdited(f.ID); saveCache(); const cur = $("#nText").value, nr = noteRow(f.ID); if (nr && cur !== v){ nr["Text"] = cur; queueUpdate("Notes", nr._row, nr["Movie ID"], {"Text": cur}, 600); } })
-    .catch(e => toast(e.message, 3500)).finally(() => { nCreating = null; });
+/* после перезапуска приложения (iOS выгрузил его из памяти) заметка открывается снова */
+function restoreNotes(){
+  let o = null; try{ o = JSON.parse(localStorage.getItem(LS_NOPEN)||"null"); }catch(e){}
+  if (!o || !o.id) return;
+  const f = filmById(o.id);
+  if (!f){ try{ localStorage.removeItem(LS_NOPEN); }catch(e){} return; }
+  const want = "#/film/" + encodeURIComponent(o.id);
+  if (!(location.hash === want || location.hash.startsWith(want + "/"))){ history.replaceState(null, "", want); CARD = null; route(); }
+  const s = prepNotes(f), t = $("#nText");
+  s.classList.add("drag", "on", "open"); void s.offsetWidth; s.classList.remove("drag");
+  setTheme(s.classList.contains("dark") ? "#000000" : THEME0);
+  t.scrollTop = o.top || 0;
 }
-/* жест: справа налево на карточке открывает, слева направо на заметках закрывает */
+function noteInput(){
+  const id = nId; if (!id) return;
+  const v = $("#nText").value;
+  NDR[id] = {text:v, t:Date.now(), creating: !!(NDR[id] && NDR[id].creating)};
+  if (!saveDrafts() && !nWarned){ nWarned = true; toast("Phone storage is full. Keep the app open until the note is sent.", 4000); }
+  const r = noteRow(id); if (r) r["Text"] = v;
+  markEdited(id);
+  rememberOpen();
+  noteSchedule(id, 1200);
+}
+function noteSchedule(id, ms){
+  const s = nSend[id] || (nSend[id] = {busy:false, again:false, timer:0, tries:0});
+  clearTimeout(s.timer); s.timer = setTimeout(() => noteSend(id), ms);
+}
+async function noteSend(id, keep){
+  const s = nSend[id] || (nSend[id] = {busy:false, again:false, timer:0, tries:0});
+  clearTimeout(s.timer);
+  const d = NDR[id]; if (!d) return;
+  if (s.busy){ s.again = true; return; }
+  if (!DEMO && !API) return;
+  s.busy = true;
+  const text = d.text;
+  try{
+    let r = noteRow(id);
+    /* прошлое создание могло дойти до таблицы без ответа: сначала проверяем, не появилась ли строка */
+    if (!r && d.creating && !DEMO){ await load(true); r = noteRow(id); }
+    if (r){
+      await api({action:"batch", ops:[{action:"update", sheet:"Notes", row:r._row, expect:r["Movie ID"], values:{"Text":text}}], lite:true}, {keep, timeout:25000});
+    } else {
+      d.creating = true; saveDrafts();
+      await api({action:"append", sheet:"Notes", values:{"Movie ID": +id, "Text": text}}, {keep, timeout:25000});
+      if (DEMO) applyDrafts();
+    }
+    s.tries = 0;
+    const cur = NDR[id];
+    if (cur && cur.text === text){ delete NDR[id]; saveDrafts(); }
+    else if (cur){ if (noteRow(id)) cur.creating = false; saveDrafts(); s.again = true; }
+    saveCache();
+    if (!pending.size && busy === 0) setSync("ok");
+  }catch(e){
+    s.tries++;
+    if (/changed|Wrong row/i.test(String(e && e.message))){ try{ await load(true); }catch(_){} }
+    if (s.tries === 3) toast("The note is saved on the phone and will be sent when the connection is back.", 3500);
+    if (NDR[id]) noteSchedule(id, Math.min(30000, 2000 * Math.pow(2, s.tries - 1)));
+  }finally{
+    s.busy = false;
+    if (s.again){ s.again = false; if (NDR[id]) noteSchedule(id, 300); }
+  }
+}
+/* если iOS вернул старую копию страницы из памяти, берём самый свежий черновик из памяти телефона */
+function reloadDrafts(){
+  try{ NDR = JSON.parse(localStorage.getItem(LS_NDRAFT)||"{}") || {}; }catch(e){}
+  applyDrafts();
+  const t = $("#nText");
+  if (t && nId && NDR[nId] && notesOpen() && document.activeElement !== t && t.value !== NDR[nId].text) t.value = NDR[nId].text;
+}
+addEventListener("pageshow", e => { if (e.persisted) reloadDrafts(); });
+function sendAllNotes(ms, keep){ Object.keys(NDR).forEach(id => ms ? noteSchedule(id, ms) : noteSend(id, keep)); }
+addEventListener("online", () => sendAllNotes(0));
+addEventListener("pagehide", () => { rememberOpen(); sendAllNotes(0, true); });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden"){ rememberOpen(); sendAllNotes(0, true); }
+  else { reloadDrafts(); Object.keys(NDR).forEach(id => { const s = nSend[id]; if (s) s.tries = 0; noteSchedule(id, 400); }); }
+});
+/* жест: справа налево на карточке открывает, слева направо на заметках закрывает.
+   Пока клавиатура открыта (идёт набор), свайп заметку не закрывает: только Done. */
 let ng = null;
 document.addEventListener("touchstart", e => {
   ng = null;
   if (e.touches.length !== 1) return;
   const s = $("#nsheet"), open = !!(s && s.classList.contains("open")), t = e.target;
-  if (!open){
+  if (open){
+    if (document.activeElement === $("#nText")) return;
+  } else {
     if (!$("#fhero") || !CARD) return;
     if (t.closest("#ridx, input, textarea, select, .pmenu, .sheet, .modal")) return;
   }
@@ -1151,12 +1250,11 @@ document.addEventListener("touchmove", e => {
   const p = e.touches[0], dx = p.clientX - ng.x0, dy = p.clientY - ng.y0;
   if (!ng.mode){
     if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-    if (ng.open && Date.now() - ng.t0 > 400){ ng = null; return; }
+    if (ng.open && (Date.now() - ng.t0 > 400 || document.activeElement === $("#nText"))){ ng = null; return; }
     if (Math.abs(dx) > Math.abs(dy) * 1.5 && (ng.open ? dx > 0 : dx < 0)){
       ng.mode = "h";
       const s = ng.open ? $("#nsheet") : prepNotes(filmById(CARD));
       if (!s){ ng = null; return; }
-      if (ng.open){ const t = $("#nText"); if (document.activeElement === t) t.blur(); }
       s.classList.add("on", "drag");
     } else { ng = null; return; }
   }
@@ -1170,7 +1268,9 @@ function endSwipe(){
   const s = $("#nsheet"), W = innerWidth, v = ng.dx / Math.max(1, Date.now() - ng.t0);
   s.classList.remove("drag"); s.style.transform = "";
   const toOpen = ng.open ? !(ng.dx > W * 0.25 || v > 0.45) : (ng.dx < -W * 0.25 || v < -0.45);
-  if (toOpen){ haptic(); openNotes(); } else closeNotes();
+  if (toOpen){ if (!ng.open) haptic(); openNotes(); }
+  else if (ng.open) closeNotes();
+  else setTimeout(() => { if (!s.classList.contains("open")) s.classList.remove("on"); }, 350);
   ng = null;
 }
 document.addEventListener("touchend", endSwipe);
@@ -1586,6 +1686,7 @@ $("#back").onclick = () => { if (history.length > 1) history.back(); else locati
 $("#sync").onclick = async () => { if (DEMO || busy) return; try{ await load(true); rerender(); }catch(e){} };
 document.addEventListener("visibilitychange", () => { if (document.visibilityState==="visible" && !DEMO && API && !document.querySelector(".sheet-bg")) load(true).then(rerender).catch(()=>{}); });
 addEventListener("hashchange", () => {
+  if (notesOpen()) closeNotes(true);
   document.querySelectorAll(".sheet-bg").forEach(x => x.remove());
   const v = $("#view"); v.classList.add("swap"); void v.offsetWidth; v.classList.remove("swap");
   route(); scrollTo(0,0);
@@ -1593,6 +1694,8 @@ addEventListener("hashchange", () => {
 (async () => {
   try{ await load(false); }catch(e){}
   route();
+  restoreNotes();
+  sendAllNotes(1500);
   if (!DEMO && API && localStorage.getItem(LS_DATA)) { load(true).then(()=>{ if(!document.querySelector(".sheet-bg")) rerender(); }).catch(()=>{}); }
 })();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("./sw.js", {updateViaCache:"none"}).catch(()=>{});
