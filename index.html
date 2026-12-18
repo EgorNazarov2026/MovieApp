@@ -56,8 +56,8 @@
 /* Календарь: сетка месяца как в iPhone, точки под днями */
 .cal2{user-select:none;-webkit-user-select:none}
 .chead{position:sticky;top:calc(57px + env(safe-area-inset-top,0px));z-index:14;background:var(--bg);margin:0 -18px;padding:0 18px;box-shadow:0 8px 10px -10px rgba(0,0,0,.25)}
-.cal2 .gwrap{overflow:hidden;touch-action:pan-y;margin:0 -18px;transition:height .22s ease}
-.cal2 .strip{display:flex;align-items:flex-start;will-change:transform}
+.cal2 .gwrap{overflow:hidden;touch-action:none;margin:0 -18px;transition:height .26s cubic-bezier(.2,.8,.2,1)}
+.cal2 .strip{display:flex;flex-direction:column;will-change:transform}
 .cal2 .strip.anim{transition:transform .26s cubic-bezier(.2,.8,.2,1)}
 .cal2 .mp{flex:none;padding:0 12px}
 .cal2 .mt{font-size:22px;font-weight:700;margin:14px 8px 8px;cursor:default;display:flex;align-items:center}
@@ -420,7 +420,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data33", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data34", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -1596,7 +1596,7 @@ function calDraw(){
   const W = $("#gwrap").offsetWidth, st = $("#strip");
   st.innerHTML = [-1,0,1].map(k => { const [yy,mm] = addMonth(CAL.y, CAL.m, k); return monthPanel(yy, mm, byDay); }).join("");
   st.querySelectorAll(".mp").forEach(p => p.style.width = W + "px");
-  st.classList.remove("anim"); st.style.transform = `translateX(${-W}px)`;
+  st.classList.remove("anim"); st.style.transform = `translateY(${-st.children[0].offsetHeight}px)`;
   $("#gwrap").style.height = st.children[1].offsetHeight + "px";
   const es = byDay[CAL.sel] || [];
   $("#clist").innerHTML = es.length ? es.map((e,i) => e.kind === "pub"
@@ -1609,21 +1609,21 @@ function calDraw(){
     else if (e.kind === "prem") premItem(e); else calItem(e);
   });
 }
-/* листание месяцев: соседние месяцы уже нарисованы справа и слева */
+/* листание месяцев как в iPhone: вверх следующий месяц, вниз прошлый; соседние месяцы уже нарисованы сверху и снизу */
 function calSwipe(){
   const w = $("#gwrap"), st = $("#strip"); let g = null;
-  w.addEventListener("touchstart", e => { if (e.touches.length===1) g = {x:e.touches[0].clientX, y:e.touches[0].clientY, t:Date.now(), h:null, dx:0}; }, {passive:true});
+  w.addEventListener("touchstart", e => { if (e.touches.length===1) g = {x:e.touches[0].clientX, y:e.touches[0].clientY, t:Date.now(), v:null, dy:0, h0:st.children[0].offsetHeight}; }, {passive:true});
   w.addEventListener("touchmove", e => {
     if (!g) return; const dx = e.touches[0].clientX - g.x, dy = e.touches[0].clientY - g.y;
-    if (g.h === null){ if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; g.h = Math.abs(dx) > Math.abs(dy); }
-    if (!g.h){ g = null; return; }
-    e.preventDefault(); g.dx = dx; st.classList.remove("anim"); st.style.transform = `translateX(${-w.offsetWidth + dx}px)`;
+    if (g.v === null){ if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; g.v = Math.abs(dy) >= Math.abs(dx); }
+    if (!g.v){ g = null; return; }
+    e.preventDefault(); g.dy = dy; st.classList.remove("anim"); st.style.transform = `translateY(${-g.h0 + dy}px)`;
   }, {passive:false});
   const end = () => {
-    if (!g || !g.h){ g = null; return; }
-    const W = w.offsetWidth, v = g.dx / Math.max(1, Date.now() - g.t), dx = g.dx; g = null;
-    const step = (dx < -W*0.2 || v < -0.45) ? 1 : (dx > W*0.2 || v > 0.45) ? -1 : 0;
-    st.classList.add("anim"); st.style.transform = `translateX(${-W - step*W}px)`;
+    if (!g || !g.v){ g = null; return; }
+    const h0 = g.h0, h1 = st.children[1].offsetHeight, v = g.dy / Math.max(1, Date.now() - g.t), dy = g.dy; g = null;
+    const step = (dy < -h1*0.2 || v < -0.45) ? 1 : (dy > h0*0.2 || v > 0.45) ? -1 : 0;
+    st.classList.add("anim"); st.style.transform = `translateY(${step === 1 ? -(h0 + h1) : step === -1 ? 0 : -h0}px)`;
     if (!step) return;
     w.style.height = st.children[1 + step].offsetHeight + "px";
     setTimeout(() => {
