@@ -34,7 +34,7 @@
 /* Notes: лист на весь экран, выезжает свайпом справа налево из карточки */
 .nsheet{position:fixed;inset:0;z-index:100;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;
   padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);transform:translateX(100%);visibility:hidden;
-  transition:transform .3s cubic-bezier(.2,.8,.2,1);box-shadow:-10px 0 28px rgba(0,0,0,.14)}
+  transition:transform .3s cubic-bezier(.2,.8,.2,1);box-shadow:-10px 0 28px rgba(0,0,0,.14);overscroll-behavior:contain}
 .nsheet.on{visibility:visible}
 .nsheet.open{transform:none}
 .nsheet.drag{transition:none}
@@ -44,7 +44,7 @@
 .nsheet .nt{flex:1;text-align:center;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nsheet .mn{border:0;background:none;color:var(--muted);padding:8px;display:flex;cursor:pointer}
 .nsheet .done svg,.nsheet .mn svg{width:22px;height:22px}
-.nsheet textarea{flex:1;width:100%;border:0;outline:none;resize:none;background:transparent;color:inherit;font:inherit;font-size:18px;line-height:1.55;padding:6px 18px 28px;-webkit-user-select:text;user-select:text}
+.nsheet textarea{flex:1;width:100%;overscroll-behavior:contain;border:0;outline:none;resize:none;background:transparent;color:inherit;font:inherit;font-size:18px;line-height:1.55;padding:6px 18px 28px;-webkit-user-select:text;user-select:text}
 .nsheet textarea::placeholder{color:var(--muted)}
 .nsheet textarea:focus{outline:none;box-shadow:none;border:0}
 .nsheet .done:focus-visible,.nsheet .mn:focus-visible{outline:none}
@@ -395,7 +395,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data25", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data26", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -478,7 +478,7 @@ function progress(id){ const s=stagesOf(id); if(!s.length) return null; return s
 async function load(force){
   if (DEMO){
     if (!DATA || force){ DATA = await (await fetch("./demo-data.json")).json(); }
-    setSync("", ""); return;
+    setSync("", ""); return false;
   }
   if (!force){
     const cached = localStorage.getItem(LS_DATA);
@@ -489,16 +489,22 @@ async function load(force){
   setSync("load");
   try{
     const r = await fetch(API, {method:"GET"});
-    const j = await r.json();
+    const txt = await r.text();
+    const j = JSON.parse(txt);
     if (!j.ok) throw new Error(j.error||"Error");
+    /* перерисовываем экран только если в таблице что-то поменялось: иначе страница не дёргается */
+    const sig = strHash(txt), changed = sig !== localStorage.getItem(LS_SIG);
+    try{ localStorage.setItem(LS_SIG, sig); }catch(e){}
     DATA = clean(j.data); applyDrafts(); saveCache();
     setSync("ok");
+    return changed;
   }catch(e){
     setSync("err", "Offline. Retry");
     if (!DATA) throw e;
     toast("No connection. Showing the saved copy.");
   }
 }
+function strHash(t){ let h = 2166136261; for (let i = 0; i < t.length; i++){ h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + "." + t.length; }
 function saveCache(){
   try{ localStorage.setItem(LS_DATA, JSON.stringify(DATA)); localStorage.setItem(LS_TIME, new Date().toISOString()); }catch(e){}
 }
@@ -1089,6 +1095,23 @@ function panelReview(P, f){
 const LS_NDARK = "movieapp.notesDark", LS_NDRAFT = "movieapp.noteDrafts", LS_NOPEN = "movieapp.notesOpen";
 const THEME0 = (document.querySelector('meta[name="theme-color"]')||{}).content || "#8c1d24";
 let nId = null, NEED_RERENDER = false, nWarned = false;
+/* страница под заметкой (адрес, вкладка, раздел, место прокрутки): запоминается при открытии заметки, после закрытия всё ровно там же */
+let NPAGE = null;
+function snapPage(){
+  const id = CARD;
+  NPAGE = {hash: location.hash || "#/", y: Math.round(scrollY), tab: id ? filmTab[id] : null, sec: id ? resSec[id] : null, rpos: id && RPOS[id] ? Object.assign({}, RPOS[id]) : null};
+}
+function pageBack(force){
+  const p = NPAGE; if (!p) return;
+  const m = p.hash.match(/^#\/film\/([^/]+)/), id = m ? decodeURIComponent(m[1]) : null;
+  if (force || location.hash !== p.hash || (id && !$("#fhero"))){
+    if (id){ if (p.tab) filmTab[id] = p.tab; if (p.sec) resSec[id] = p.sec; }
+    if (location.hash !== p.hash) history.replaceState(null, "", p.hash);
+    CARD = null; route();
+    if (id && p.rpos) RPOS[id] = Object.assign({}, p.rpos);
+  }
+  if (Math.abs(scrollY - p.y) > 1) scrollTo(0, p.y);
+}
 let NDR = {}; try{ NDR = JSON.parse(localStorage.getItem(LS_NDRAFT)||"{}") || {}; }catch(e){ NDR = {}; }
 const nSend = {};
 function saveDrafts(){ try{ localStorage.setItem(LS_NDRAFT, JSON.stringify(NDR)); return true; }catch(e){ return false; } }
@@ -1116,7 +1139,7 @@ function notesSheet(){
   t.addEventListener("input", noteInput);
   t.addEventListener("input", () => requestAnimationFrame(keepCaret));
   t.addEventListener("focus", () => { fitNotes(); setTimeout(fitNotes, 300); setTimeout(fitNotes, 650); });
-  t.addEventListener("blur", () => { if (nId && NDR[nId]) noteSend(nId); rememberOpen(); setTimeout(fitNotes, 350); });
+  t.addEventListener("blur", () => { if (nId && NDR[nId]) noteSend(nId); rememberOpen(); setTimeout(() => { fitNotes(); if (notesOpen()) pageBack(); }, 350); });
   t.addEventListener("scroll", rememberOpen, {passive:true});
   t.addEventListener("keyup", rememberOpen);
   t.addEventListener("click", rememberOpen);
@@ -1136,7 +1159,7 @@ function prepNotes(f){
 function rememberOpen(){
   if (!nId || !notesOpen()) return;
   const t = $("#nText");
-  try{ localStorage.setItem(LS_NOPEN, JSON.stringify({id:nId, s:t.selectionStart, e:t.selectionEnd, top:t.scrollTop})); }catch(e){}
+  try{ localStorage.setItem(LS_NOPEN, JSON.stringify({id:nId, s:t.selectionStart, e:t.selectionEnd, top:t.scrollTop, page:NPAGE})); }catch(e){}
 }
 /* клавиатура iPhone ложится поверх страницы: пока она открыта, лист заметок заканчивается у её верхнего края,
    а текст прокручивается так, чтобы строка с курсором была видна */
@@ -1177,6 +1200,7 @@ if (window.visualViewport){
 }
 function openNotes(){
   const s = $("#nsheet"); if (!s) return;
+  if (!NPAGE) snapPage();
   s.classList.add("on"); void s.offsetWidth; s.classList.add("open");
   setTheme(s.classList.contains("dark") ? "#000000" : THEME0);
   rememberOpen(); fitNotes();
@@ -1187,6 +1211,8 @@ function closeNotes(instant){
   if (nId && NDR[nId]) noteSend(nId);
   flushPending();
   try{ localStorage.removeItem(LS_NOPEN); }catch(e){}
+  if (!instant) pageBack();
+  NPAGE = null;
   if (instant){ s.classList.add("drag"); s.classList.remove("open","on"); void s.offsetWidth; s.classList.remove("drag"); }
   else s.classList.remove("open");
   fitNotes();
@@ -1200,7 +1226,11 @@ function restoreNotes(){
   const f = filmById(o.id);
   if (!f){ try{ localStorage.removeItem(LS_NOPEN); }catch(e){} return; }
   const want = "#/film/" + encodeURIComponent(o.id);
-  if (!(location.hash === want || location.hash.startsWith(want + "/"))){ history.replaceState(null, "", want); CARD = null; route(); }
+  if (o.page && o.page.hash && o.page.hash.startsWith(want)){ NPAGE = o.page; pageBack(true); }
+  else if (!(location.hash === want || location.hash.startsWith(want + "/"))){ history.replaceState(null, "", want); CARD = null; route(); }
+  if (!NPAGE) snapPage();
+  /* картинки могут догрузиться позже: ставим место прокрутки ещё раз */
+  requestAnimationFrame(() => pageBack()); setTimeout(() => { if (notesOpen()) pageBack(); }, 400);
   const s = prepNotes(f), t = $("#nText");
   s.classList.add("drag", "on", "open"); void s.offsetWidth; s.classList.remove("drag");
   setTheme(s.classList.contains("dark") ? "#000000" : THEME0);
@@ -1294,6 +1324,7 @@ document.addEventListener("touchmove", e => {
     if (ng.open && (Date.now() - ng.t0 > 400 || document.activeElement === $("#nText"))){ ng = null; return; }
     if (Math.abs(dx) > Math.abs(dy) * 1.5 && (ng.open ? dx > 0 : dx < 0)){
       ng.mode = "h";
+      if (!ng.open) snapPage(); else pageBack();
       const s = ng.open ? $("#nsheet") : prepNotes(filmById(CARD));
       if (!s){ ng = null; return; }
       s.classList.add("on", "drag");
@@ -1311,7 +1342,7 @@ function endSwipe(){
   const toOpen = ng.open ? !(ng.dx > W * 0.25 || v > 0.45) : (ng.dx < -W * 0.25 || v < -0.45);
   if (toOpen){ if (!ng.open) haptic(); openNotes(); }
   else if (ng.open) closeNotes();
-  else setTimeout(() => { if (!s.classList.contains("open")) s.classList.remove("on"); }, 350);
+  else { NPAGE = null; setTimeout(() => { if (!s.classList.contains("open")) s.classList.remove("on"); }, 350); }
   ng = null;
 }
 document.addEventListener("touchend", endSwipe);
@@ -1725,7 +1756,7 @@ document.addEventListener("focusin", e => { if (e.target.closest("#view") && e.t
 document.addEventListener("blur", e => { if (e.target && e.target.matches && e.target.matches("textarea, input")) setTimeout(() => { if (!document.activeElement || !document.activeElement.matches("#view textarea, #view input")) document.body.classList.remove("editing"); }, 60); }, true);
 $("#back").onclick = () => { if (history.length > 1) history.back(); else location.hash = "#/"; };
 $("#sync").onclick = async () => { if (DEMO || busy) return; try{ await load(true); rerender(); }catch(e){} };
-document.addEventListener("visibilitychange", () => { if (document.visibilityState==="visible" && !DEMO && API && !document.querySelector(".sheet-bg")) load(true).then(rerender).catch(()=>{}); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState==="visible" && !DEMO && API && !document.querySelector(".sheet-bg")) load(true).then(ch => { if (ch) rerender(); }).catch(()=>{}); });
 addEventListener("hashchange", () => {
   if (notesOpen()) closeNotes(true);
   document.querySelectorAll(".sheet-bg").forEach(x => x.remove());
@@ -1737,7 +1768,7 @@ addEventListener("hashchange", () => {
   route();
   restoreNotes();
   sendAllNotes(1500);
-  if (!DEMO && API && localStorage.getItem(LS_DATA)) { load(true).then(()=>{ if(!document.querySelector(".sheet-bg")) rerender(); }).catch(()=>{}); }
+  if (!DEMO && API && localStorage.getItem(LS_DATA)) { load(true).then(ch => { if (ch && !document.querySelector(".sheet-bg")) rerender(); }).catch(()=>{}); }
 })();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("./sw.js", {updateViaCache:"none"}).catch(()=>{});
 </script>
