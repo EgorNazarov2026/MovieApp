@@ -393,7 +393,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data29", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data30", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -831,7 +831,7 @@ function newFilm(preset={}, onCreated){
     if (!values["Title"]) { toast("Title is required"); return; }
     const btn = $("button.primary", bg); if (btn.disabled) return;
     btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Creating…'; $("[data-c]",bg).disabled = true;
-    try{ const r = await api({action:"newFilm", values}); bg.remove(); if (onCreated) await onCreated(r.id); location.hash = "#/film/"+r.id; toast("Movie created"); }
+    try{ const r = await api({action:"newFilm", values}); bg.remove(); if (onCreated) await onCreated(r.id); nav("#/film/"+r.id); toast("Movie created"); }
     catch(err){ btn.disabled = false; btn.textContent = "Create"; $("[data-c]",bg).disabled = false; toast(err.message, 3500); }
   };
 }
@@ -871,7 +871,7 @@ function editFilm(f){
     if (!await confirmBox("Delete this movie and all its data from every tab?")) return;
     d.disabled = true; d.innerHTML = '<span class="spin"></span> Deleting…';
     bg.querySelectorAll("button").forEach(b => b.disabled = true);
-    try{ await api({action:"deleteFilm", id:f.ID}); bg.remove(); location.hash="#/"; toast("Movie deleted"); }
+    try{ await api({action:"deleteFilm", id:f.ID}); bg.remove(); nav("#/", true); toast("Movie deleted"); }
     catch(e){ bg.querySelectorAll("button").forEach(b => b.disabled = false); d.textContent = "Delete the whole movie"; toast(e.message,3500); }
   };
 }
@@ -916,9 +916,8 @@ function viewFilm(id, tab){
     document.querySelectorAll(".mseg [data-m]").forEach(x => x.setAttribute("aria-selected", x===b));
     const old = $("#ridx"); if (old) old.remove();
     if (b.dataset.m==="research"){ const ix = document.createElement("div"); ix.className = "ridx"; ix.id = "ridx"; $(".fsticky").appendChild(ix); }
-    const P = $("#panel"); P.style.animation = "none"; void P.offsetWidth; P.style.animation = "";
-    keepScroll(() => { if (b.dataset.m==="review") panelReview(P, f); else panelResearch(P, f); });
-    if (b.dataset.m==="research"){ const off = (RPOS[f.ID]||{})[resSec[f.ID]] || 0; if (off) scrollTo(0, stuckY() + off); }
+    const P = $("#panel");
+    keepScroll(() => { if (b.dataset.m==="review") panelReview(P, f); else panelResearch(P, f); }, b.dataset.m==="research" ? ((RPOS[f.ID]||{})[resSec[f.ID]] || 0) : 0);
   });
   const P = $("#panel");
   if (main==="review") panelReview(P, f); else panelResearch(P, f);
@@ -990,13 +989,15 @@ function panelMin(){
   P.style.minHeight = Math.max(0, Math.ceil(innerHeight - top - fs.offsetHeight - edH - pad)) + "px";
 }
 addEventListener("resize", () => panelMin());
-function keepScroll(fn){
+/* переключение раздела или вкладки: страница сдвигается один раз, сразу туда, где читал (иначе на iPhone мигает закреплённое меню) */
+function keepScroll(fn, off){
   const P = $("#panel"), y = scrollY;
   const stuckAt = stuckY();
   if (P) P.style.minHeight = P.offsetHeight + "px";
   fn();
+  const t = off ? stuckAt + off : Math.min(y, Math.max(0, stuckAt));
+  if (Math.abs(scrollY - t) > 1) scrollTo(0, t);
   if (P) requestAnimationFrame(panelMin);
-  scrollTo(0, Math.min(y, Math.max(0, stuckAt)));
 }
 function addBtn(label, fn){ return Object.assign(document.createElement("button"),{className:"btn small",innerHTML:icon.plus+" "+esc(label),onclick:fn}); }
 
@@ -1014,10 +1015,7 @@ function panelResearch(P, f){
     if (to === cur) { const off = (RPOS[f.ID]||{})[to] || 0; if (scrollY < stuckY() && off) scrollTo(0, stuckY() + off); return; }
     flushPending(); saveRpos(f.ID, cur);
     resSec[f.ID] = to; ix.querySelectorAll("button").forEach(x => x.setAttribute("aria-selected", x===b));
-    P.style.animation = "none"; void P.offsetWidth; P.style.animation = "";
-    keepScroll(() => drawSection(P, f, to));
-    const off = (RPOS[f.ID]||{})[to] || 0;
-    if (off) scrollTo(0, stuckY() + off);
+    keepScroll(() => drawSection(P, f, to), (RPOS[f.ID]||{})[to] || 0);
   };
   const a = ix.querySelector('[aria-selected="true"]'); if (a) a.scrollIntoView({inline:"center", block:"nearest"});
   drawSection(P, f, sec);
@@ -1225,7 +1223,7 @@ if (window.visualViewport){
 const STANDALONE = !!(navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches));
 try{ history.scrollRestoration = "manual"; }catch(e){}
 const notesEntry = () => !!(history.state && history.state.notes);
-function pushNotes(){ if (!notesEntry()) history.pushState({notes:1}, "", location.href); }
+function pushNotes(){ if (STANDALONE) return; if (!notesEntry()) history.pushState({notes:1}, "", location.href); }
 function openNotes(instant){
   const s = $("#nsheet"); if (!s) return;
   if (!NPAGE) snapPage();
@@ -1669,7 +1667,7 @@ function calItem(e){
     setPubState(e.row, b.dataset.k); bs.sh.querySelectorAll("[data-k]").forEach(x => x.setAttribute("aria-selected", x===b)); haptic(); calDraw();
   });
   $('[data-a="move"]', bs.sh).onchange = ev => moveRow(e.row, ev.target.value, bs.close);
-  $('[data-a="open"]', bs.sh).onclick = () => { bs.close(); location.hash = "#/film/"+encodeURIComponent(e.f.ID); };
+  $('[data-a="open"]', bs.sh).onclick = () => { bs.close(); nav("#/film/"+encodeURIComponent(e.f.ID)); };
   $('[data-a="del"]', bs.sh).onclick = () => removeRow(e.row, bs.close);
 }
 /* премьеры: только название и дата, без карточки фильма */
@@ -1696,7 +1694,7 @@ function relItem(e){
       <button type="button" data-a="open">Open movie<span>›</span></button>
       <label>Move to <input type="date" data-a="move" value="${esc(e.d)}"></label>
       <button type="button" data-a="del" style="color:var(--accent)">Remove from calendar</button></div>`);
-  $('[data-a="open"]', bs.sh).onclick = () => { bs.close(); location.hash = "#/film/"+encodeURIComponent(f.ID); };
+  $('[data-a="open"]', bs.sh).onclick = () => { bs.close(); nav("#/film/"+encodeURIComponent(f.ID)); };
   $('[data-a="move"]', bs.sh).onchange = ev => {
     const v = ev.target.value; if (!v) return;
     const old = f["US release"]; f["US release"] = mdY(v); markEdited(f.ID); bs.close();
@@ -1778,22 +1776,22 @@ function viewSettings(){
     API = $("#api").value.trim(); localStorage.setItem(LS_API, API);
     const k = $("#key").value.trim(); if (k) localStorage.setItem(LS_KEY, k); else localStorage.removeItem(LS_KEY);
     $("#save").innerHTML = '<span class="spin"></span>';
-    try{ await load(true); toast("Loaded"); location.hash = "#/"; }
+    try{ await load(true); toast("Loaded"); nav("#/", true); }
     catch(e){ toast("Could not load: "+e.message, 4000); $("#save").textContent = "Save and load"; }
   };
 }
 
 /* ============ запуск ============ */
-document.querySelectorAll(".nav button[data-go]").forEach(b => b.onclick = () => { if (b.getAttribute("aria-current")==="page" && location.hash.split("/").length<=2){ scrollTo({top:0,behavior:"smooth"}); return; } location.hash = b.dataset.go; });
+document.querySelectorAll(".nav button[data-go]").forEach(b => b.onclick = () => { if (b.getAttribute("aria-current")==="page" && location.hash.split("/").length<=2){ scrollTo({top:0,behavior:"smooth"}); return; } nav(b.dataset.go, true); });
 
 /* меню */
 const NAV = $(".nav");
 function setActive(sec){ NAV.querySelectorAll("button[data-go]").forEach(b => b.setAttribute("aria-current", b.dataset.go===sec ? "page" : "false")); }
-$("#addFilm").onclick = () => { if (!DATA) { location.hash = "#/settings"; return; } const h = location.hash||""; if (h.startsWith("#/prompts")) newPrompt(); else if (h.startsWith("#/calendar")) calAdd(); else newFilm(); };
+$("#addFilm").onclick = () => { if (!DATA) { nav("#/settings", true); return; } const h = location.hash||""; if (h.startsWith("#/prompts")) newPrompt(); else if (h.startsWith("#/calendar")) calAdd(); else newFilm(); };
 document.addEventListener("touchstart", () => {}, {passive:true});
 document.addEventListener("focusin", e => { if (e.target.closest("#view") && e.target.matches("textarea, input[type=text], input:not([type])")) document.body.classList.add("editing"); });
 document.addEventListener("blur", e => { if (e.target && e.target.matches && e.target.matches("textarea, input")) setTimeout(() => { if (!document.activeElement || !document.activeElement.matches("#view textarea, #view input")) document.body.classList.remove("editing"); }, 60); }, true);
-$("#back").onclick = () => { if (history.length > 1) history.back(); else location.hash = "#/"; };
+$("#back").onclick = () => goBack();
 $("#sync").onclick = async () => { if (DEMO || busy) return; try{ await load(true); rerender(); }catch(e){} };
 document.addEventListener("visibilitychange", () => { if (document.visibilityState==="visible" && !DEMO && API && !document.querySelector(".sheet-bg")) load(true).then(ch => { if (ch) rerender(); }).catch(()=>{}); });
 /* переход нажатием: плавное появление и страница сверху. Жест Safari «назад/вперёд» или кнопка Back:
@@ -1806,9 +1804,64 @@ addEventListener("hashchange", e => {
   document.querySelectorAll(".sheet-bg").forEach(x => x.remove());
   const tap = Date.now() - NAVTAP < 1000; NAVTAP = 0;
   route();
-  const h = location.hash || "#/", home = h === "#/" || h === "#";
-  scrollTo(0, !tap && home ? (SCR["#/"] || SCR["#"] || 0) : 0);
+  const h = location.hash || "#/", home = h === "#/" || h === "#", y = !tap && home ? (SCR["#/"] || SCR["#"] || 0) : 0;
+  scrollTo(0, y); keepY(y);
 });
+/* место на странице помнится при каждой прокрутке */
+let scrT = 0;
+addEventListener("scroll", () => { clearTimeout(scrT); scrT = setTimeout(() => { SCR[location.hash || "#/"] = Math.round(scrollY); }, 120); }, {passive:true});
+/* если iPhone после перехода сам сбросил прокрутку наверх, место ставится ещё раз */
+function keepY(y){
+  if (!y) return; const h = location.hash;
+  requestAnimationFrame(() => { if (location.hash === h && Math.abs(scrollY - y) > 1) scrollTo(0, y); });
+  setTimeout(() => { if (location.hash === h && scrollY < 2) scrollTo(0, y); }, 350);
+}
+/* В приложении с экрана «Домой» переход на другой экран не пишется в историю браузера: иначе свайп назад самого iPhone
+   показывает пустой экран и сбрасывает прокрутку. Куда возвращаться, помнит свой список STK (адрес и место на странице).
+   Назад: кнопка Back или свайп от левого края. В Safari всё через обычную историю. */
+const STK = [];
+function showPage(y){
+  if (notesOpen()){ NEED_RERENDER = false; closeNotes(true, true); }
+  document.querySelectorAll(".sheet-bg").forEach(x => x.remove());
+  route(); scrollTo(0, y); keepY(y);
+}
+function nav(h, tab){
+  if (!STANDALONE){ location.hash = h; return; }
+  const cur = location.hash || "#/";
+  if (tab) STK.length = 0;
+  if (cur === h) { if (tab) scrollTo(0, 0); return; }
+  if (!tab){ STK.push({hash: cur, y: Math.round(scrollY)}); if (STK.length > 40) STK.shift(); }
+  history.replaceState(null, "", h);
+  showPage(0);
+}
+function goBack(){
+  if (!STANDALONE){ if (history.length > 1) history.back(); else location.hash = "#/"; return; }
+  const p = STK.pop();
+  history.replaceState(null, "", p ? p.hash : "#/");
+  showPage(p ? p.y : 0);
+}
+document.addEventListener("click", e => {
+  if (!STANDALONE || e.defaultPrevented) return;
+  const a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a || a.target) return;
+  e.preventDefault(); nav(a.getAttribute("href"));
+});
+/* свайп от левого края вправо: назад (без протягивания экрана за пальцем) */
+let eb = null;
+document.addEventListener("touchstart", e => {
+  eb = null;
+  if (!STANDALONE || e.touches.length !== 1 || notesOpen() || !STK.length) return;
+  const p = e.touches[0]; if (p.clientX > 22) return;
+  if (document.querySelector(".sheet-bg") || document.body.classList.contains("editing")) return;
+  eb = {x0:p.clientX, y0:p.clientY, ok:false};
+}, {passive:true});
+document.addEventListener("touchmove", e => {
+  if (!eb) return;
+  const p = e.touches[0], dx = p.clientX - eb.x0, dy = p.clientY - eb.y0;
+  if (Math.abs(dy) > 40 && Math.abs(dy) > dx) { eb = null; return; }
+  if (dx > 70 && dx > Math.abs(dy) * 1.5) eb.ok = true;
+}, {passive:true});
+document.addEventListener("touchend", () => { const ok = eb && eb.ok; eb = null; if (ok) goBack(); });
+document.addEventListener("touchcancel", () => { eb = null; });
 (async () => {
   try{ await load(false); }catch(e){}
   route();
