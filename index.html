@@ -60,7 +60,19 @@
 .cal2 .strip{display:flex;align-items:flex-start;will-change:transform}
 .cal2 .strip.anim{transition:transform .26s cubic-bezier(.2,.8,.2,1)}
 .cal2 .mp{flex:none;padding:0 12px}
-.cal2 .mt{font-size:22px;font-weight:700;margin:14px 8px 8px;cursor:default}
+.cal2 .mt{font-size:22px;font-weight:700;margin:14px 8px 8px;cursor:default;display:flex;align-items:center}
+/* премьеры месяца: всего (серый), посмотрел (зелёный), пропущено (красный) */
+.pc{margin-left:auto;display:flex;align-items:center;gap:6px}
+.pc i{font-style:normal;min-width:24px;height:24px;padding:0 6px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;border:1.8px solid currentColor;box-sizing:border-box}
+.pc .g{color:#8a8a8a}.pc .w{color:#2f9e55}.pc .x{color:#b3261e}
+/* окно премьеры выше, глаз «посмотрел» справа от названия */
+.sheet-bg.bs .sheet.tall{min-height:66vh}
+.sheet h3.wh{display:flex;align-items:center;gap:10px}
+.eyeb{margin-left:auto;flex:none;border:0;background:none;padding:4px;display:flex;cursor:pointer}
+.eyeb svg{width:30px;height:30px}
+.eyeb path,.eyeb circle{stroke:#9a9a9a;fill:none}
+.eyeb[aria-pressed="true"] path{stroke:#2f9e55;fill:#2f9e55}
+.eyeb[aria-pressed="true"] circle{stroke:#fff;fill:#fff}
 .cal2 .wdh{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:11.5px;font-weight:700;color:var(--muted);padding-bottom:4px}
 .cal2 .mgrid{display:grid;grid-template-columns:repeat(7,1fr);padding-bottom:4px}
 .cc{height:54px;display:flex;flex-direction:column;align-items:center;padding-top:5px;border-top:1px solid var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -400,7 +412,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data31", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data32", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -1565,7 +1577,7 @@ function monthPanel(y, m, byDay){
     const dots = es.slice(0,4).map(e => `<i style="background:${evColor(e)}"></i>`).join("");
     h += `<div class="cc${wd===0||wd===6?" we":""}${iso===today?" today":""}${iso===CAL.sel?" sel":""}" data-d="${iso}"><span class="n">${d}</span><span class="dots">${dots}</span></div>`;
   }
-  return `<div class="mp"><div class="mt">${MONTHS_EN[m-1].slice(0,3)} ${y}</div>
+  return `<div class="mp"><div class="mt">${MONTHS_EN[m-1].slice(0,3)} ${y}${CAL.mode === "rel" ? premCounts(y, m) : ""}</div>
     <div class="wdh"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
     <div class="mgrid">${h}</div></div>`;
 }
@@ -1694,14 +1706,38 @@ function premAdd(){
     calSave({action:"append", sheet:"Schedule", values}, () => { const a = DATA["Schedule"].rows, i = a.indexOf(local); if (i >= 0) a.splice(i, 1); });
   };
 }
+/* «посмотрел»: у фильма с карточкой галочка «Посмотрел» во вкладке Status, у премьеры без карточки столбец Watched в Schedule */
+const WATCH_ST = "Посмотрел";
+function premWatched(e){ return e.kind === "rel" ? truthy((stageRow(e.f.ID) || {})[WATCH_ST]) : truthy(e.row["Watched"]); }
+function premCounts(y, m){
+  const pre = isoOf(y, m, 1).slice(0, 8), today = todayISO(); let t = 0, w = 0, x = 0;
+  calEvents("rel").forEach(e => { if (!e.d.startsWith(pre)) return; t++; if (premWatched(e)) w++; else if (e.d < today) x++; });
+  return `<span class="pc"><i class="g">${t}</i><i class="w">${w}</i><i class="x">${x}</i></span>`;
+}
+const EYE = `<svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
+const premHead = e => `<h3 class="wh" style="margin-bottom:2px"><span>${esc(e.title)}</span><button type="button" class="eyeb" data-a="watch" aria-label="Watched" aria-pressed="${premWatched(e)}">${EYE}</button></h3><p class="bsub">Premiere · ${dayTitle(e.d)}</p>`;
+function bindWatch(e, bs){
+  const b = $('[data-a="watch"]', bs.sh);
+  b.onclick = () => {
+    if (e.kind === "rel"){
+      if (!toggleStatus(e.f.ID, WATCH_ST)) return;
+    } else {
+      if (notSaved(e.row)) return;
+      const old = e.row["Watched"], v = !truthy(old); e.row["Watched"] = v;
+      calSave({action:"update", sheet:"Schedule", row:e.row._row, expect:e.row["ID"], values:{"Watched": v}}, () => { e.row["Watched"] = old; b.setAttribute("aria-pressed", premWatched(e)); });
+    }
+    b.setAttribute("aria-pressed", premWatched(e)); haptic(); calDraw();
+  };
+}
 /* премьера из карточки фильма: открыть фильм, перенести дату релиза, убрать из календаря (карточка остаётся) */
 function relItem(e){
   const f = e.f;
-  const bs = bsheet(`<h3 style="margin-bottom:2px">${esc(e.title)}</h3><p class="bsub">Premiere · ${dayTitle(e.d)}</p>
+  const bs = bsheet(`${premHead(e)}
     <div class="addlist">
       <button type="button" data-a="open">Open movie<span>›</span></button>
       <label>Move to <input type="date" data-a="move" value="${esc(e.d)}"></label>
       <button type="button" data-a="del" style="color:var(--accent)">Remove from calendar</button></div>`);
+  bs.sh.classList.add("tall"); bindWatch(e, bs);
   $('[data-a="open"]', bs.sh).onclick = () => { bs.close(); nav("#/film/"+encodeURIComponent(f.ID)); };
   $('[data-a="move"]', bs.sh).onchange = ev => {
     const v = ev.target.value; if (!v) return;
@@ -1718,16 +1754,20 @@ function relItem(e){
   };
 }
 function premItem(e){
-  const bs = bsheet(`<h3 style="margin-bottom:2px">${esc(e.title)}</h3><p class="bsub">Premiere · ${dayTitle(e.d)}</p>
+  const bs = bsheet(`${premHead(e)}
     <div class="addlist">
       <button type="button" data-a="card">Create movie card<span>›</span></button>
       <label>Move to <input type="date" data-a="move" value="${esc(e.d)}"></label>
       <button type="button" data-a="del" style="color:var(--accent)">Remove from calendar</button></div>`);
+  bs.sh.classList.add("tall"); bindWatch(e, bs);
   $('[data-a="card"]', bs.sh).onclick = () => {
     if (notSaved(e.row)) return;
     bs.close();
-    newFilm({"Title": e.title, "US release": e.d}, async () => {
+    const watched = truthy(e.row["Watched"]);
+    newFilm({"Title": e.title, "US release": e.d}, async id => {
       try{ await api({action:"delete", sheet:"Schedule", row:e.row._row, expect:e.row["ID"]}); }catch(err){}
+      /* отметка «посмотрел» переходит в карточку */
+      if (watched){ const r = stageRow(id); if (r){ r[WATCH_ST] = true; try{ await api({action:"update", sheet:"Status", row:r._row, expect:r["Movie ID"], values:{[WATCH_ST]: true}}); }catch(err){} } }
     });
   };
   $('[data-a="move"]', bs.sh).onchange = ev => moveRow(e.row, ev.target.value, bs.close);
