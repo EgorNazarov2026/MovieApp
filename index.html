@@ -156,17 +156,6 @@ svg{flex-shrink:0}
 .nav button:active svg{transform:scale(.86)}
 /* без серой вспышки при нажатии и без появления из прозрачности */
 html,*{-webkit-tap-highlight-color:transparent}
-/* переходы как в iOS: снимок старого экрана (.ghost) и новый экран едут навстречу */
-.ghost{position:fixed;inset:0;z-index:30;overflow-y:scroll;overflow-x:hidden;background:var(--bg);scrollbar-width:none;pointer-events:none;will-change:transform;box-shadow:-6px 0 22px rgba(0,0,0,.14)}
-.ghost::-webkit-scrollbar{display:none}
-.ghost .top{background:var(--bg)}
-.ghost .gview{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
-.ghost.below{z-index:10;box-shadow:none}
-.ghost.under{z-index:24;box-shadow:none}
-.vtdim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:25}
-.vtdim.low{z-index:12}
-body.vt .top{background:var(--bg)}
-body.vt-push #view{position:relative;z-index:15;background:var(--bg);min-height:100vh;box-shadow:-6px 0 22px rgba(0,0,0,.14)}
 
 /* поля */
 input[type=text],input[type=search],input[type=url],input[type=date],input[type=number],select,textarea{
@@ -404,7 +393,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data28", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data29", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -492,7 +481,7 @@ function posterOk(img){
 function reusePosters(){
   document.querySelectorAll("#view img[data-k]").forEach(n => {
     const o = POOL.get(n.dataset.k);
-    if (o && o !== n && !o.isConnected && !o.__snap && o.complete && o.naturalWidth) n.replaceWith(o);
+    if (o && o !== n && !o.isConnected && o.complete && o.naturalWidth) n.replaceWith(o);
   });
 }
 function preloadPosters(){ rows("Movies").forEach(f => {
@@ -797,7 +786,7 @@ function routeView(){
   if (p[0]==="settings") return viewSettings();
   return viewLibrary();
 }
-function rerender(){ if (notesOpen()){ NEED_RERENDER = true; return; } if (VT_BUSY){ VT_RR = true; return; } const y = scrollY; route(); scrollTo(0,y); }
+function rerender(){ if (notesOpen()){ NEED_RERENDER = true; return; } const y = scrollY; route(); scrollTo(0,y); }
 
 /* ============ экран: приветствие ============ */
 function viewWelcome(){
@@ -1357,7 +1346,7 @@ document.addEventListener("touchstart", e => {
   if (e.touches.length !== 1) return;
   const s = $("#nsheet"), open = !!(s && s.classList.contains("open")), t = e.target;
   if (open){
-    /* закрыть заметку можно только свайпом от левого края, как в iOS; в середине экрана палец только листает текст */
+    /* закрыть заметку можно только свайпом от левого края; в середине экрана палец только листает текст */
     if (!STANDALONE || e.touches[0].clientX > 24 || document.activeElement === $("#nText")) return;
   } else {
     if (!$("#fhero") || !CARD) return;
@@ -1804,149 +1793,22 @@ $("#addFilm").onclick = () => { if (!DATA) { location.hash = "#/settings"; retur
 document.addEventListener("touchstart", () => {}, {passive:true});
 document.addEventListener("focusin", e => { if (e.target.closest("#view") && e.target.matches("textarea, input[type=text], input:not([type])")) document.body.classList.add("editing"); });
 document.addEventListener("blur", e => { if (e.target && e.target.matches && e.target.matches("textarea, input")) setTimeout(() => { if (!document.activeElement || !document.activeElement.matches("#view textarea, #view input")) document.body.classList.remove("editing"); }, 60); }, true);
-$("#back").onclick = () => { if (history.length > 1){ BACKBTN = true; history.back(); } else location.hash = "#/"; };
+$("#back").onclick = () => { if (history.length > 1) history.back(); else location.hash = "#/"; };
 $("#sync").onclick = async () => { if (DEMO || busy) return; try{ await load(true); rerender(); }catch(e){} };
 document.addEventListener("visibilitychange", () => { if (document.visibilityState==="visible" && !DEMO && API && !document.querySelector(".sheet-bg")) load(true).then(ch => { if (ch) rerender(); }).catch(()=>{}); });
-/* ============ переходы между экранами, как в iOS ============
-   Нажатие по ссылке: новый экран въезжает справа поверх старого. Back: экран уезжает вправо, под ним прежний.
-   Свайп от левого края (в приложении с экрана «Домой») тянет экран за пальцем назад. Нижнее меню переключает без анимации.
-   У каждой записи истории свой номер (history.state.i), по нему видно, вперёд или назад. */
-const VT_EASE = "cubic-bezier(.32,.72,0,1)", VT_MS = 420;
-let IDX = 0, LASTHASH = location.hash, BACKBTN = false, NAVTAB = 0, SWIPEBACK = false, VT_BUSY = false, VT_RR = false, VT_END = null;
-const SCRY = {}, SNAP = {};
-const rawReplace = history.replaceState.bind(history), rawPush = history.pushState.bind(history);
-history.replaceState = (st, t, u) => { rawReplace(Object.assign({}, st || {}, {i: IDX}), t, u); LASTHASH = location.hash; };
-history.pushState = (st, t, u) => { IDX += 1; rawPush(Object.assign({}, st || {}, {i: IDX}), t, u); LASTHASH = location.hash; };
-{ const st = history.state; if (st && typeof st.i === "number") IDX = st.i; else rawReplace(Object.assign({}, st || {}, {i: 0}), ""); }
-addEventListener("popstate", () => { const st = history.state; if (location.hash === LASTHASH && st && typeof st.i === "number") IDX = st.i; }, true);
-document.addEventListener("click", e => { if (e.target.closest && e.target.closest(".nav button[data-go]")) NAVTAB = Date.now(); }, true);
-const reduceMotion = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
-/* снимок текущего экрана: шапка (копия) и содержимое (настоящие элементы) в отдельном слое с той же прокруткой */
-function ghostFrom(){
-  const y = scrollY, a = document.activeElement; if (a && a.closest && a.closest("#view")) a.blur();
-  const g = document.createElement("div"); g.className = "ghost";
-  const hd = $("header.top").cloneNode(true); hd.querySelectorAll("[id]").forEach(x => x.removeAttribute("id"));
-  const m = document.createElement("main"); m.className = "wrap gview";
-  const v = $("#view"); while (v.firstChild) m.appendChild(v.firstChild);
-  g.append(hd, m); document.body.appendChild(g); g.scrollTop = y;
-  return {g, m, y};
-}
-function dimEl(low){ const d = document.createElement("div"); d.className = "vtdim" + (low ? " low" : ""); document.body.appendChild(d); return d; }
-function keepSnap(i, gh){
-  gh.g.querySelectorAll("[id]").forEach(x => x.removeAttribute("id"));
-  gh.g.querySelectorAll("img").forEach(x => x.__snap = 1);
-  gh.g.style.transform = ""; gh.g.classList.remove("below");
-  SNAP[i] = {g: gh.g, y: gh.y};
-  Object.keys(SNAP).map(Number).sort((x, y) => x - y).slice(0, -6).forEach(dropSnap);
-}
-function dropSnap(i){ const sn = SNAP[i]; if (!sn) return; sn.g.querySelectorAll("img").forEach(x => x.__snap = 0); if (sn.g.isConnected) sn.g.remove(); delete SNAP[i]; }
-function vtDone(){
-  VT_BUSY = false; VT_END = null;
-  document.body.classList.remove("vt", "vt-push");
-  if (VT_RR){ VT_RR = false; rerender(); }
-}
-function finishVT(){ if (VT_END) VT_END(); }
-const live = () => [$("header.top"), $("#view")];
-function animPush(gh, fromIdx){
-  VT_BUSY = true; gh.g.classList.add("below");
-  const d = dimEl(true); document.body.classList.add("vt", "vt-push");
-  const o = {duration: VT_MS, easing: VT_EASE};
-  const an = [
-    ...live().map(el => el.animate([{transform:"translateX(100%)"}, {transform:"translateX(0)"}], o)),
-    gh.g.animate([{transform:"translateX(0)"}, {transform:"translateX(-30%)"}], Object.assign({fill:"forwards"}, o)),
-    d.animate([{opacity:0}, {opacity:.08}], Object.assign({fill:"forwards"}, o))
-  ];
-  let done = false;
-  VT_END = () => { if (done) return; done = true; an.forEach(x => { try{ x.cancel(); }catch(e){} }); d.remove(); gh.g.remove(); keepSnap(fromIdx, gh); vtDone(); };
-  an[0].finished.then(VT_END, () => {});
-}
-function animPop(gh){
-  VT_BUSY = true; const d = dimEl(false); document.body.classList.add("vt");
-  const o = {duration: VT_MS, easing: VT_EASE};
-  const an = [
-    gh.g.animate([{transform:"translateX(0)"}, {transform:"translateX(100%)"}], Object.assign({fill:"forwards"}, o)),
-    ...live().map(el => el.animate([{transform:"translateX(-30%)"}, {transform:"translateX(0)"}], o)),
-    d.animate([{opacity:.08}, {opacity:0}], Object.assign({fill:"forwards"}, o))
-  ];
-  let done = false;
-  VT_END = () => { if (done) return; done = true; an.forEach(x => { try{ x.cancel(); }catch(e){} }); d.remove(); gh.g.remove(); vtDone(); };
-  an[0].finished.then(VT_END, () => {});
-}
-addEventListener("hashchange", () => {
-  finishVT();
-  const prev = IDX, st = history.state;
-  let dir = "new";
-  if (st && typeof st.i === "number" && st.i !== prev){ dir = st.i < prev ? "back" : "fwd"; IDX = st.i; }
-  else if (!(st && typeof st.i === "number")){ IDX = prev + 1; rawReplace(Object.assign({}, st || {}, {i: IDX}), ""); }
-  else dir = "same";
-  LASTHASH = location.hash;
-  const swipe = SWIPEBACK, backBtn = BACKBTN, tab = Date.now() - NAVTAB < 1500; SWIPEBACK = BACKBTN = false; NAVTAB = 0;
-  if (!swipe) SCRY[prev] = scrollY;
+/* переход нажатием: плавное появление и страница сверху. Жест Safari «назад/вперёд» или кнопка Back:
+   без появления (Safari уже показал страницу), главная встаёт на прежнее место */
+let NAVTAP = 0; const SCR = {};
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest('a[href^="#"], .nav button[data-go]')) NAVTAP = Date.now(); }, true);
+addEventListener("hashchange", e => {
+  const oh = (e.oldURL || "").split("#")[1]; if (oh !== undefined) SCR["#" + oh] = scrollY;
   if (notesOpen()){ NEED_RERENDER = false; closeNotes(true, true); }
   document.querySelectorAll(".sheet-bg").forEach(x => x.remove());
-  const h = location.hash || "#/", root = h.slice(2).split("/").filter(Boolean).length <= 1;
-  if (dir === "new") Object.keys(SNAP).map(Number).forEach(k => { if (k >= prev || root || tab) dropSnap(k); });
-  if (dir === "back" || dir === "fwd") dropSnap(IDX);
-  const y = dir === "new" ? 0 : (SCRY[IDX] || 0);
-  if (swipe){ swipeFinish(); route(); scrollTo(0, y); return; }
-  const canAnim = !!DATA && !reduceMotion() && $("#view").firstChild;
-  if (dir === "new" && !root && !tab && canAnim){ const gh = ghostFrom(); route(); scrollTo(0, 0); animPush(gh, prev); return; }
-  if (dir === "back" && backBtn && canAnim){ const gh = ghostFrom(); route(); scrollTo(0, y); animPop(gh); return; }
-  route(); scrollTo(0, y);
+  const tap = Date.now() - NAVTAP < 1000; NAVTAP = 0;
+  route();
+  const h = location.hash || "#/", home = h === "#/" || h === "#";
+  scrollTo(0, !tap && home ? (SCR["#/"] || SCR["#"] || 0) : 0);
 });
-/* свайп назад от левого края: только в приложении с экрана «Домой» (в Safari этот жест у самого Safari) */
-let bs2 = null, SW = null;
-function swipeFinish(){ if (!SW) return; SW.gh.g.remove(); SW.d.remove(); SW.sn.g.remove(); SW = null; VT_BUSY = false; document.body.classList.remove("vt"); }
-document.addEventListener("touchstart", e => {
-  bs2 = null;
-  if (!STANDALONE || VT_BUSY || e.touches.length !== 1 || notesOpen()) return;
-  const p = e.touches[0]; if (p.clientX > 22) return;
-  if (!SNAP[IDX - 1] || document.querySelector(".sheet-bg") || document.body.classList.contains("editing")) return;
-  if (e.target.closest && e.target.closest(".gwrap, input, textarea, select")) return;
-  bs2 = {x0:p.clientX, y0:p.clientY, t0:Date.now(), on:false, dx:0};
-}, {passive:true});
-document.addEventListener("touchmove", e => {
-  if (!bs2) return;
-  const p = e.touches[0], dx = p.clientX - bs2.x0, dy = p.clientY - bs2.y0;
-  if (!bs2.on){
-    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-    if (!(dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.2)){ bs2 = null; return; }
-    const sn = SNAP[IDX - 1]; if (!sn){ bs2 = null; return; }
-    bs2.on = true; VT_BUSY = true; document.body.classList.add("vt");
-    SCRY[IDX] = scrollY;
-    const gh = ghostFrom();
-    sn.g.classList.add("under"); document.body.insertBefore(sn.g, gh.g); sn.g.scrollTop = sn.y;
-    const d = dimEl(false); document.body.insertBefore(d, gh.g);
-    SW = {gh, sn, d};
-  }
-  e.preventDefault();
-  bs2.dx = Math.max(0, dx);
-  const W = innerWidth, k = Math.min(1, bs2.dx / W);
-  SW.gh.g.style.transform = `translateX(${bs2.dx}px)`;
-  SW.sn.g.style.transform = `translateX(${-30 * (1 - k)}%)`;
-  SW.d.style.opacity = String(.08 * (1 - k));
-}, {passive:false});
-function bsEnd(e){
-  if (!bs2 || !bs2.on){ bs2 = null; return; }
-  const W = innerWidth, v = bs2.dx / Math.max(1, Date.now() - bs2.t0), k = Math.min(1, bs2.dx / W);
-  const go = e.type !== "touchcancel" && (bs2.dx > W * 0.35 || v > 0.5);
-  const ms = Math.round(VT_MS * (go ? Math.max(.35, 1 - k) : Math.max(.35, k))), o = {duration: ms, easing: VT_EASE, fill: "forwards"};
-  const w = SW; bs2 = null;
-  const a = w.gh.g.animate([{transform: w.gh.g.style.transform}, {transform: go ? "translateX(100%)" : "translateX(0)"}], o);
-  w.sn.g.animate([{transform: w.sn.g.style.transform}, {transform: go ? "translateX(0)" : "translateX(-30%)"}], o);
-  w.d.animate([{opacity: w.d.style.opacity}, {opacity: go ? 0 : .08}], o);
-  a.finished.then(() => {
-    if (go){ SWIPEBACK = true; history.back(); return; }
-    /* отмена: экран возвращается на место ровно таким, каким был */
-    const v2 = $("#view"); while (w.gh.m.firstChild) v2.appendChild(w.gh.m.firstChild);
-    scrollTo(0, w.gh.y);
-    w.gh.g.remove(); w.d.remove(); w.sn.g.getAnimations().forEach(x => x.cancel()); w.sn.g.remove(); w.sn.g.classList.remove("under"); w.sn.g.style.transform = "";
-    SW = null; VT_BUSY = false; document.body.classList.remove("vt");
-    if (VT_RR){ VT_RR = false; rerender(); }
-  });
-}
-document.addEventListener("touchend", bsEnd);
-document.addEventListener("touchcancel", bsEnd);
 (async () => {
   try{ await load(false); }catch(e){}
   route();
