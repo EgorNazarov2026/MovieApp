@@ -38,6 +38,7 @@
 .nsheet.on{visibility:visible}
 .nsheet.open{transform:none}
 .nsheet.drag{transition:none}
+.nsheet.kb{bottom:auto;padding-bottom:0}
 .nsheet .nh{display:flex;align-items:center;gap:8px;height:46px;padding:0 8px;flex:none}
 .nsheet .done{border:0;background:none;color:var(--accent);font:inherit;font-weight:700;font-size:17px;display:flex;align-items:center;gap:2px;padding:8px 6px;cursor:pointer}
 .nsheet .nt{flex:1;text-align:center;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -394,7 +395,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data24", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data25", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -1113,7 +1114,9 @@ function notesSheet(){
   $("#nMoon").addEventListener("mousedown", e => e.preventDefault());
   $("#nMoon").onclick = () => { const d = s.classList.toggle("dark"); try{ localStorage.setItem(LS_NDARK, d?"1":"0"); }catch(e){} if (notesOpen()) setTheme(d ? "#000000" : THEME0); };
   t.addEventListener("input", noteInput);
-  t.addEventListener("blur", () => { if (nId && NDR[nId]) noteSend(nId); rememberOpen(); });
+  t.addEventListener("input", () => requestAnimationFrame(keepCaret));
+  t.addEventListener("focus", () => { fitNotes(); setTimeout(fitNotes, 300); setTimeout(fitNotes, 650); });
+  t.addEventListener("blur", () => { if (nId && NDR[nId]) noteSend(nId); rememberOpen(); setTimeout(fitNotes, 350); });
   t.addEventListener("scroll", rememberOpen, {passive:true});
   t.addEventListener("keyup", rememberOpen);
   t.addEventListener("click", rememberOpen);
@@ -1135,11 +1138,48 @@ function rememberOpen(){
   const t = $("#nText");
   try{ localStorage.setItem(LS_NOPEN, JSON.stringify({id:nId, s:t.selectionStart, e:t.selectionEnd, top:t.scrollTop})); }catch(e){}
 }
+/* клавиатура iPhone ложится поверх страницы: пока она открыта, лист заметок заканчивается у её верхнего края,
+   а текст прокручивается так, чтобы строка с курсором была видна */
+function fitNotes(){
+  const s = $("#nsheet"); if (!s) return;
+  const vv = window.visualViewport;
+  if (vv && notesOpen() && innerHeight - vv.height > 80){
+    s.classList.add("kb");
+    s.style.top = Math.max(0, vv.offsetTop) + "px";
+    s.style.height = vv.height + "px";
+  } else if (s.classList.contains("kb")){
+    s.classList.remove("kb"); s.style.top = ""; s.style.height = "";
+  }
+  keepCaret();
+}
+let caretMirror = null;
+function caretY(t){
+  /* невидимая копия поля: где по высоте стоит курсор */
+  if (!caretMirror){ caretMirror = document.createElement("div"); caretMirror.setAttribute("aria-hidden","true"); document.body.appendChild(caretMirror); }
+  const cs = getComputedStyle(t), m = caretMirror;
+  ["fontFamily","fontSize","fontWeight","lineHeight","letterSpacing","paddingTop","paddingRight","paddingBottom","paddingLeft","borderTopWidth","borderRightWidth","borderBottomWidth","borderLeftWidth","boxSizing","textIndent","tabSize"].forEach(k => m.style[k] = cs[k]);
+  Object.assign(m.style, {position:"absolute", visibility:"hidden", top:"0", left:"-9999px", width: t.clientWidth + "px", whiteSpace:"pre-wrap", overflowWrap:"break-word", wordBreak:"break-word"});
+  m.textContent = t.value.slice(0, t.selectionEnd);
+  const mk = document.createElement("span"); mk.textContent = "\u200b"; m.appendChild(mk);
+  return {top: mk.offsetTop, h: parseFloat(cs.lineHeight) || 28};
+}
+function keepCaret(){
+  const t = $("#nText");
+  if (!t || document.activeElement !== t || !notesOpen()) return;
+  if (t.selectionEnd >= t.value.length){ t.scrollTop = t.scrollHeight; return; }
+  const c = caretY(t), pad = 12;
+  if (c.top + c.h + pad > t.scrollTop + t.clientHeight) t.scrollTop = c.top + c.h + pad - t.clientHeight;
+  else if (c.top - pad < t.scrollTop) t.scrollTop = Math.max(0, c.top - pad);
+}
+if (window.visualViewport){
+  visualViewport.addEventListener("resize", fitNotes);
+  visualViewport.addEventListener("scroll", fitNotes);
+}
 function openNotes(){
   const s = $("#nsheet"); if (!s) return;
   s.classList.add("on"); void s.offsetWidth; s.classList.add("open");
   setTheme(s.classList.contains("dark") ? "#000000" : THEME0);
-  rememberOpen();
+  rememberOpen(); fitNotes();
 }
 function closeNotes(instant){
   const s = $("#nsheet"); if (!s) return;
@@ -1149,6 +1189,7 @@ function closeNotes(instant){
   try{ localStorage.removeItem(LS_NOPEN); }catch(e){}
   if (instant){ s.classList.add("drag"); s.classList.remove("open","on"); void s.offsetWidth; s.classList.remove("drag"); }
   else s.classList.remove("open");
+  fitNotes();
   setTheme(THEME0);
   if (NEED_RERENDER){ NEED_RERENDER = false; setTimeout(rerender, instant ? 0 : 320); }
 }
