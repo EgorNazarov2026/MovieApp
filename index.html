@@ -395,7 +395,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data26", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data27", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -464,11 +464,34 @@ function posterHTML(f, w=200){
   const src = f["Poster"];
   const loc = localPoster[f.ID] && localPoster[f.ID].url === src ? localPoster[f.ID].data : "";
   if (loc) return `<div class="poster"><img src="${loc}" alt="" class="ok"></div>`;
-  if (isURL(src)) return `<div class="poster"><img decoding="async" ${w>300?'fetchpriority="high"':'loading="lazy"'} src="${esc(posterURL(src,w))}" data-src="${esc(src)}" data-w="${w}" alt="" onload="this.classList.add('ok')" onerror="posterRetry(this)"></div>`;
+  if (isURL(src)){ const u = posterURL(src,w), ok = POK.has(u);
+    return `<div class="poster"><img ${ok?'class="ok"':'decoding="async"'} ${w>300?'fetchpriority="high"':''} src="${esc(u)}" data-k="${esc(u)}" data-src="${esc(src)}" data-w="${w}" alt="" onload="posterOk(this)" onerror="posterRetry(this)"></div>`; }
   const h = hue(f["Title"]||f.ID);
   return `<div class="poster" style="background:linear-gradient(160deg,hsl(${h} 45% 34%),hsl(${(h+40)%360} 55% 16%))"></div>`;
 }
-function preloadPosters(){ rows("Movies").forEach(f => { if (isURL(f["Poster"]) && !localPoster[f.ID]) { const im = new Image(); im.decoding = "async"; im.src = posterURL(f["Poster"], 600); } }); }
+/* постеры не мигают: уже загруженная картинка не создаётся заново, а переносится готовой (POOL);
+   адреса загруженных помнятся (POK), такие сразу видны, без проявления */
+const POK = new Set(), POOL = new Map();
+try{ JSON.parse(sessionStorage.getItem("movieapp.pok")||"[]").forEach(k => POK.add(k)); }catch(e){}
+function posterOk(img){
+  img.classList.add("ok");
+  const k = img.dataset.k; if (!k) return;
+  if (!POOL.has(k) || !POOL.get(k).isConnected) POOL.set(k, img);
+  if (!POK.has(k)){ POK.add(k); try{ sessionStorage.setItem("movieapp.pok", JSON.stringify([...POK])); }catch(e){} }
+  if (img.decode) img.decode().catch(() => {});
+}
+function reusePosters(){
+  document.querySelectorAll("#view img[data-k]").forEach(n => {
+    const o = POOL.get(n.dataset.k);
+    if (o && o !== n && !o.isConnected && o.complete && o.naturalWidth) n.replaceWith(o);
+  });
+}
+function preloadPosters(){ rows("Movies").forEach(f => {
+  if (!isURL(f["Poster"]) || localPoster[f.ID]) return;
+  const u = posterURL(f["Poster"], 600), o = POOL.get(u); if (o) return;
+  const d = document.createElement("div"); d.innerHTML = posterHTML(f, 600);
+  const im = d.querySelector("img"); if (im) POOL.set(u, im);
+}); }
 const stageRow = id => rows("Status").find(r => fid(r)===String(id));
 const stageNames = () => headers("Status").filter(h => h !== "Movie ID" && h !== "Title");
 function stagesOf(id){ const r = stageRow(id); return r ? stageNames().map(n => ({name:n, done:truthy(r[n])})) : []; }
@@ -748,7 +771,8 @@ function setNav(hash){
   const sec = hash.startsWith("#/search") ? "#/search" : hash.startsWith("#/calendar") ? "#/calendar" : hash.startsWith("#/prompts") ? "#/prompts" : hash.startsWith("#/settings") ? "#/settings" : "#/";
   setActive(sec);
 }
-function route(){
+function route(){ routeView(); reusePosters(); }
+function routeView(){
   const h = location.hash || "#/";
   setNav(h);
   const fab = $(".fab"); if (fab) fab.remove();
@@ -1106,7 +1130,7 @@ function pageBack(force){
   const m = p.hash.match(/^#\/film\/([^/]+)/), id = m ? decodeURIComponent(m[1]) : null;
   if (force || location.hash !== p.hash || (id && !$("#fhero"))){
     if (id){ if (p.tab) filmTab[id] = p.tab; if (p.sec) resSec[id] = p.sec; }
-    if (location.hash !== p.hash) history.replaceState(null, "", p.hash);
+    if (location.hash !== p.hash) history.replaceState(history.state, "", p.hash);
     CARD = null; route();
     if (id && p.rpos) RPOS[id] = Object.assign({}, p.rpos);
   }
@@ -1198,27 +1222,42 @@ if (window.visualViewport){
   visualViewport.addEventListener("resize", fitNotes);
   visualViewport.addEventListener("scroll", fitNotes);
 }
-function openNotes(){
+/* у открытой заметки своя запись в истории браузера (тот же адрес): жест Safari «назад» от края экрана
+   закрывает заметку и возвращает на ту же страницу, а не уходит на главную. «Вперёд» открывает её снова. */
+const STANDALONE = !!(navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches));
+try{ history.scrollRestoration = "manual"; }catch(e){}
+const notesEntry = () => !!(history.state && history.state.notes);
+function pushNotes(){ if (!notesEntry()) history.pushState({notes:1}, "", location.href); }
+function openNotes(instant){
   const s = $("#nsheet"); if (!s) return;
   if (!NPAGE) snapPage();
-  s.classList.add("on"); void s.offsetWidth; s.classList.add("open");
+  pushNotes();
+  if (instant){ s.classList.add("drag", "on", "open"); void s.offsetWidth; s.classList.remove("drag"); }
+  else { s.classList.add("on"); void s.offsetWidth; s.classList.add("open"); }
   setTheme(s.classList.contains("dark") ? "#000000" : THEME0);
   rememberOpen(); fitNotes();
 }
-function closeNotes(instant){
+/* instant: без анимации; away: уход на другой адрес; pop: история уже сдвинута (жест Safari или кнопка браузера) */
+function closeNotes(instant, away, pop){
   const s = $("#nsheet"); if (!s) return;
   const t = $("#nText"); if (document.activeElement === t) t.blur();
   if (nId && NDR[nId]) noteSend(nId);
   flushPending();
   try{ localStorage.removeItem(LS_NOPEN); }catch(e){}
-  if (!instant) pageBack();
+  if (!away) pageBack();
   NPAGE = null;
+  if (!away && !pop && notesEntry()) history.back();
   if (instant){ s.classList.add("drag"); s.classList.remove("open","on"); void s.offsetWidth; s.classList.remove("drag"); }
   else s.classList.remove("open");
   fitNotes();
   setTheme(THEME0);
-  if (NEED_RERENDER){ NEED_RERENDER = false; setTimeout(rerender, instant ? 0 : 320); }
+  if (NEED_RERENDER){ NEED_RERENDER = false; if (!away) setTimeout(rerender, instant ? 0 : 320); }
 }
+addEventListener("popstate", () => {
+  if (notesEntry()){
+    if (!notesOpen() && CARD && $("#fhero")){ const f = filmById(CARD); if (f){ prepNotes(f); snapPage(); openNotes(true); } }
+  } else if (notesOpen()){ const same = !!NPAGE && location.hash === NPAGE.hash; closeNotes(true, !same, true); }
+});
 /* после перезапуска приложения (iOS выгрузил его из памяти) заметка открывается снова */
 function restoreNotes(){
   let o = null; try{ o = JSON.parse(localStorage.getItem(LS_NOPEN)||"null"); }catch(e){}
@@ -1231,6 +1270,7 @@ function restoreNotes(){
   if (!NPAGE) snapPage();
   /* картинки могут догрузиться позже: ставим место прокрутки ещё раз */
   requestAnimationFrame(() => pageBack()); setTimeout(() => { if (notesOpen()) pageBack(); }, 400);
+  pushNotes();
   const s = prepNotes(f), t = $("#nText");
   s.classList.add("drag", "on", "open"); void s.offsetWidth; s.classList.remove("drag");
   setTheme(s.classList.contains("dark") ? "#000000" : THEME0);
@@ -1309,6 +1349,7 @@ document.addEventListener("touchstart", e => {
   const s = $("#nsheet"), open = !!(s && s.classList.contains("open")), t = e.target;
   if (open){
     if (document.activeElement === $("#nText")) return;
+    if (!STANDALONE && e.touches[0].clientX < 28) return;
   } else {
     if (!$("#fhero") || !CARD) return;
     if (t.closest("#ridx, input, textarea, select, .pmenu, .sheet, .modal")) return;
@@ -1324,7 +1365,7 @@ document.addEventListener("touchmove", e => {
     if (ng.open && (Date.now() - ng.t0 > 400 || document.activeElement === $("#nText"))){ ng = null; return; }
     if (Math.abs(dx) > Math.abs(dy) * 1.5 && (ng.open ? dx > 0 : dx < 0)){
       ng.mode = "h";
-      if (!ng.open) snapPage(); else pageBack();
+      if (!ng.open){ snapPage(); pushNotes(); } else pageBack();
       const s = ng.open ? $("#nsheet") : prepNotes(filmById(CARD));
       if (!s){ ng = null; return; }
       s.classList.add("on", "drag");
@@ -1335,14 +1376,15 @@ document.addEventListener("touchmove", e => {
   const W = innerWidth, x = ng.open ? Math.max(0, dx) : Math.max(0, W + dx);
   $("#nsheet").style.transform = `translateX(${x}px)`;
 }, {passive:false});
-function endSwipe(){
+function endSwipe(e){
   if (!ng || ng.mode !== "h"){ ng = null; return; }
   const s = $("#nsheet"), W = innerWidth, v = ng.dx / Math.max(1, Date.now() - ng.t0);
   s.classList.remove("drag"); s.style.transform = "";
-  const toOpen = ng.open ? !(ng.dx > W * 0.25 || v > 0.45) : (ng.dx < -W * 0.25 || v < -0.45);
+  /* касание забрала система (жест Safari): ничего не решаем, всё остаётся как было */
+  const toOpen = e && e.type === "touchcancel" ? ng.open : ng.open ? !(ng.dx > W * 0.25 || v > 0.45) : (ng.dx < -W * 0.25 || v < -0.45);
   if (toOpen){ if (!ng.open) haptic(); openNotes(); }
   else if (ng.open) closeNotes();
-  else { NPAGE = null; setTimeout(() => { if (!s.classList.contains("open")) s.classList.remove("on"); }, 350); }
+  else { NPAGE = null; if (notesEntry()) history.back(); setTimeout(() => { if (!s.classList.contains("open")) s.classList.remove("on"); }, 350); }
   ng = null;
 }
 document.addEventListener("touchend", endSwipe);
@@ -1757,11 +1799,19 @@ document.addEventListener("blur", e => { if (e.target && e.target.matches && e.t
 $("#back").onclick = () => { if (history.length > 1) history.back(); else location.hash = "#/"; };
 $("#sync").onclick = async () => { if (DEMO || busy) return; try{ await load(true); rerender(); }catch(e){} };
 document.addEventListener("visibilitychange", () => { if (document.visibilityState==="visible" && !DEMO && API && !document.querySelector(".sheet-bg")) load(true).then(ch => { if (ch) rerender(); }).catch(()=>{}); });
-addEventListener("hashchange", () => {
-  if (notesOpen()) closeNotes(true);
+/* переход нажатием: плавное появление и страница сверху. Жест Safari «назад/вперёд» или кнопка Back:
+   без появления (Safari уже показал страницу), главная встаёт на прежнее место */
+let NAVTAP = 0; const SCR = {};
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest('a[href^="#"], .nav button[data-go]')) NAVTAP = Date.now(); }, true);
+addEventListener("hashchange", e => {
+  const oh = (e.oldURL || "").split("#")[1]; if (oh !== undefined) SCR["#" + oh] = scrollY;
+  if (notesOpen()){ NEED_RERENDER = false; closeNotes(true, true); }
   document.querySelectorAll(".sheet-bg").forEach(x => x.remove());
-  const v = $("#view"); v.classList.add("swap"); void v.offsetWidth; v.classList.remove("swap");
-  route(); scrollTo(0,0);
+  const tap = Date.now() - NAVTAP < 1000; NAVTAP = 0;
+  if (tap){ const v = $("#view"); v.classList.add("swap"); void v.offsetWidth; v.classList.remove("swap"); }
+  route();
+  const h = location.hash || "#/", home = h === "#/" || h === "#";
+  scrollTo(0, !tap && home ? (SCR["#/"] || SCR["#"] || 0) : 0);
 });
 (async () => {
   try{ await load(false); }catch(e){}
