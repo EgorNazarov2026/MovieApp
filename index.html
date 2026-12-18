@@ -156,6 +156,13 @@ svg{flex-shrink:0}
 .nav button:active svg{transform:scale(.86)}
 /* без серой вспышки при нажатии и без появления из прозрачности */
 html,*{-webkit-tap-highlight-color:transparent}
+/* свайп назад: текущий экран (.ghost) едет за пальцем, под ним снимок прежнего (.under) */
+.ghost{position:fixed;inset:0;z-index:30;overflow-y:scroll;overflow-x:hidden;background:var(--bg);scrollbar-width:none;pointer-events:none;will-change:transform;box-shadow:-6px 0 22px rgba(0,0,0,.14)}
+.ghost::-webkit-scrollbar{display:none}
+.ghost .top{background:var(--bg)}
+.ghost .gview{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+.ghost.under{z-index:24;box-shadow:none}
+.vtdim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:25}
 
 /* поля */
 input[type=text],input[type=search],input[type=url],input[type=date],input[type=number],select,textarea{
@@ -393,7 +400,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data30", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data31", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -481,7 +488,7 @@ function posterOk(img){
 function reusePosters(){
   document.querySelectorAll("#view img[data-k]").forEach(n => {
     const o = POOL.get(n.dataset.k);
-    if (o && o !== n && !o.isConnected && o.complete && o.naturalWidth) n.replaceWith(o);
+    if (o && o !== n && !o.isConnected && !o.__snap && o.complete && o.naturalWidth) n.replaceWith(o);
   });
 }
 function preloadPosters(){ rows("Movies").forEach(f => {
@@ -786,7 +793,7 @@ function routeView(){
   if (p[0]==="settings") return viewSettings();
   return viewLibrary();
 }
-function rerender(){ if (notesOpen()){ NEED_RERENDER = true; return; } const y = scrollY; route(); scrollTo(0,y); }
+function rerender(){ if (notesOpen()){ NEED_RERENDER = true; return; } if (SWB){ SWB_RR = true; return; } const y = scrollY; route(); scrollTo(0,y); }
 
 /* ============ экран: приветствие ============ */
 function viewWelcome(){
@@ -978,6 +985,7 @@ function saveRpos(id, sec){
 let rposTimer = 0;
 addEventListener("scroll", () => {
   clearTimeout(rposTimer);
+  if (SWB) return;
   rposTimer = setTimeout(() => { const m = location.hash.match(/^#\/film\/([^/]+)/); if (m) { const id = decodeURIComponent(m[1]); saveRpos(id, resSec[id]); } }, 250);
 }, {passive:true});
 /* место под меню карточки не короче экрана: меню всегда может прилипнуть к верху и не прыгает при переключениях */
@@ -1809,7 +1817,7 @@ addEventListener("hashchange", e => {
 });
 /* место на странице помнится при каждой прокрутке */
 let scrT = 0;
-addEventListener("scroll", () => { clearTimeout(scrT); scrT = setTimeout(() => { SCR[location.hash || "#/"] = Math.round(scrollY); }, 120); }, {passive:true});
+addEventListener("scroll", () => { if (SWB) return; clearTimeout(scrT); scrT = setTimeout(() => { SCR[location.hash || "#/"] = Math.round(scrollY); }, 120); }, {passive:true});
 /* если iPhone после перехода сам сбросил прокрутку наверх, место ставится ещё раз */
 function keepY(y){
   if (!y) return; const h = location.hash;
@@ -1830,13 +1838,39 @@ function nav(h, tab){
   const cur = location.hash || "#/";
   if (tab) STK.length = 0;
   if (cur === h) { if (tab) scrollTo(0, 0); return; }
-  if (!tab){ STK.push({hash: cur, y: Math.round(scrollY)}); if (STK.length > 40) STK.shift(); }
+  if (tab) STK.splice(0).forEach(dropSnap);
+  else {
+    const y = Math.round(scrollY), snap = takeSnap(y);
+    STK.push({hash: cur, y, snap});
+    STK.slice(0, -5).forEach(dropSnap);
+    if (STK.length > 40) dropSnap(STK.shift());
+  }
   history.replaceState(null, "", h);
   showPage(0);
 }
+/* снимок экрана: шапка (копия) и содержимое (настоящие элементы) в слое с той же прокруткой */
+function ghostFrom(){
+  const y = scrollY, a = document.activeElement; if (a && a.closest && a.closest("#view")) a.blur();
+  const g = document.createElement("div"); g.className = "ghost";
+  const hd = $("header.top").cloneNode(true); hd.querySelectorAll("[id]").forEach(x => x.removeAttribute("id"));
+  const m = document.createElement("main"); m.className = "wrap gview";
+  const v = $("#view"); while (v.firstChild) m.appendChild(v.firstChild);
+  g.append(hd, m); document.body.appendChild(g); g.scrollTop = y;
+  return {g, m, y};
+}
+/* снимок уходящей страницы для свайпа назад (элементы уже не нужны странице, их просто откладываем) */
+function takeSnap(y){
+  if (reduceMotion()) return null;
+  const gh = ghostFrom(); gh.g.remove();
+  gh.g.querySelectorAll("[id]").forEach(x => x.removeAttribute("id"));
+  gh.g.querySelectorAll("img").forEach(x => x.__snap = 1);
+  return gh.g;
+}
+function dropSnap(e){ if (!e || !e.snap) return; e.snap.querySelectorAll("img").forEach(x => x.__snap = 0); if (e.snap.isConnected) e.snap.remove(); e.snap = null; }
+const reduceMotion = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
 function goBack(){
   if (!STANDALONE){ if (history.length > 1) history.back(); else location.hash = "#/"; return; }
-  const p = STK.pop();
+  const p = STK.pop(); dropSnap(p);
   history.replaceState(null, "", p ? p.hash : "#/");
   showPage(p ? p.y : 0);
 }
@@ -1845,23 +1879,79 @@ document.addEventListener("click", e => {
   const a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a || a.target) return;
   e.preventDefault(); nav(a.getAttribute("href"));
 });
-/* свайп от левого края вправо: назад (без протягивания экрана за пальцем) */
-let eb = null;
+/* свайп от левого края вправо: экран едет за пальцем, под ним прежний; отпустил дальше трети или быстро, это Back,
+   иначе экран возвращается на место ровно таким, каким был */
+let eb = null, SWB = false, SWB_RR = false;
+const SW_EASE = "cubic-bezier(.32,.72,0,1)";
 document.addEventListener("touchstart", e => {
   eb = null;
-  if (!STANDALONE || e.touches.length !== 1 || notesOpen() || !STK.length) return;
+  if (!STANDALONE || SWB || e.touches.length !== 1 || notesOpen() || !STK.length) return;
   const p = e.touches[0]; if (p.clientX > 22) return;
   if (document.querySelector(".sheet-bg") || document.body.classList.contains("editing")) return;
-  eb = {x0:p.clientX, y0:p.clientY, ok:false};
+  if (e.target.closest && e.target.closest(".gwrap, input, textarea, select")) return;
+  eb = {x0:p.clientX, y0:p.clientY, t0:Date.now(), on:false, dx:0, vis:null};
 }, {passive:true});
 document.addEventListener("touchmove", e => {
   if (!eb) return;
   const p = e.touches[0], dx = p.clientX - eb.x0, dy = p.clientY - eb.y0;
-  if (Math.abs(dy) > 40 && Math.abs(dy) > dx) { eb = null; return; }
-  if (dx > 70 && dx > Math.abs(dy) * 1.5) eb.ok = true;
-}, {passive:true});
-document.addEventListener("touchend", () => { const ok = eb && eb.ok; eb = null; if (ok) goBack(); });
-document.addEventListener("touchcancel", () => { eb = null; });
+  if (!eb.on){
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+    if (!(dx > 0 && dx > Math.abs(dy) * 1.2)){ eb = null; return; }
+    eb.on = true;
+    const top = STK[STK.length - 1];
+    if (top && top.snap){
+      SWB = true;
+      document.body.style.minHeight = document.documentElement.scrollHeight + "px";
+      const gh = ghostFrom(), u = top.snap, d = document.createElement("div");
+      d.className = "vtdim"; d.style.opacity = ".08";
+      u.classList.add("under"); u.style.transform = "translateX(-30%)";
+      document.body.insertBefore(u, gh.g); document.body.insertBefore(d, gh.g);
+      u.scrollTop = top.y;
+      eb.vis = {gh, u, d};
+    }
+  }
+  e.preventDefault();
+  eb.dx = Math.max(0, dx);
+  if (eb.vis){
+    const k = Math.min(1, eb.dx / innerWidth);
+    eb.vis.gh.g.style.transform = `translateX(${eb.dx}px)`;
+    eb.vis.u.style.transform = `translateX(${-30 * (1 - k)}%)`;
+    eb.vis.d.style.opacity = String(.08 * (1 - k));
+  }
+}, {passive:false});
+function swEnd(e){
+  const g = eb; eb = null;
+  if (!g || !g.on) return;
+  const W = innerWidth, v = g.dx / Math.max(1, Date.now() - g.t0), k = Math.min(1, g.dx / W);
+  const go = e.type !== "touchcancel" && (g.dx > W * 0.33 || v > 0.5);
+  if (!g.vis){ if (go) goBack(); return; }
+  const {gh, u, d} = g.vis;
+  const ms = Math.round(380 * (go ? Math.max(.4, 1 - k) : Math.max(.4, k)));
+  const to = go ? ["translateX(100%)", "translateX(0)", "0"] : ["translateX(0)", "translateX(-30%)", ".08"];
+  const o = {duration: ms, easing: SW_EASE};
+  /* конечное положение ставится сразу: когда движение закончится, ничему не надо «возвращаться» */
+  const from = [gh.g.style.transform, u.style.transform, d.style.opacity];
+  gh.g.style.transform = to[0]; u.style.transform = to[1]; d.style.opacity = to[2];
+  const an = gh.g.animate([{transform: from[0]}, {transform: to[0]}], o);
+  u.animate([{transform: from[1]}, {transform: to[1]}], o);
+  d.animate([{opacity: from[2]}, {opacity: to[2]}], o);
+  an.finished.then(() => {
+    if (go){
+      /* за один шаг: убрать слои и нарисовать прежнюю страницу на её месте */
+      gh.g.remove(); d.remove(); u.remove(); u.classList.remove("under"); u.style.transform = "";
+      document.body.style.minHeight = ""; SWB = false;
+      goBack();
+    } else {
+      const v2 = $("#view"); while (gh.m.firstChild) v2.appendChild(gh.m.firstChild);
+      scrollTo(0, gh.y);
+      gh.g.remove(); d.remove(); u.remove(); u.classList.remove("under"); u.style.transform = "";
+      document.body.style.minHeight = ""; SWB = false;
+    }
+    if (SWB_RR){ SWB_RR = false; rerender(); }
+  });
+}
+document.addEventListener("touchend", swEnd);
+document.addEventListener("touchcancel", swEnd);
 (async () => {
   try{ await load(false); }catch(e){}
   route();
