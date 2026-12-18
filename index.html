@@ -73,6 +73,13 @@
 .eyeb path,.eyeb circle{stroke:#9a9a9a;fill:none}
 .eyeb[aria-pressed="true"] path{stroke:#2f9e55;fill:#2f9e55}
 .eyeb[aria-pressed="true"] circle{stroke:#fff;fill:#fff}
+.pc i{cursor:pointer}
+/* список премьер месяца по нажатию на кружок */
+.plw{margin-top:4px}
+.plw .pr{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:4px 2px;min-height:46px}
+.plw .pd{flex:none;width:58px;white-space:nowrap;color:var(--muted);font-size:14px}
+.plw .pt{flex:1;min-width:0;font-weight:700;font-size:15px;letter-spacing:.01em}
+.plw .eyeb svg{width:26px;height:26px}
 .cal2 .wdh{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:11.5px;font-weight:700;color:var(--muted);padding-bottom:4px}
 .cal2 .mgrid{display:grid;grid-template-columns:repeat(7,1fr);padding-bottom:4px}
 .cc{height:54px;display:flex;flex-direction:column;align-items:center;padding-top:5px;border-top:1px solid var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -97,7 +104,8 @@
 .calseg button[aria-selected="true"],.calseg2 button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .calseg2{display:flex;background:var(--surface2);border-radius:10px;padding:3px;margin:0 0 10px}
 .addlist button,.addlist label{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;font-size:16px;padding:12px 4px;color:var(--ink);cursor:pointer}
-.addlist input[type=date]{width:auto;padding:5px 8px;font-size:15px}
+.addlist input[type=date]{flex:none;width:9.5em;min-width:0;padding:5px 10px;font-size:15px;white-space:nowrap;text-align:center;-webkit-appearance:none;appearance:none}
+.addlist input[type=date]::-webkit-date-and-time-value{text-align:center;white-space:nowrap}
 .stseg{display:inline-flex;background:var(--surface2);border-radius:9px;padding:2px;margin:0 0 6px}
 .stseg button{display:flex;align-items:center;gap:6px;border:0;background:none;font:inherit;font-size:13.5px;font-weight:600;padding:5px 12px;border-radius:7px;color:var(--muted);cursor:pointer}
 .stseg button i{width:7px;height:7px;border-radius:50%;display:block}
@@ -412,7 +420,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data32", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data33", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -1560,6 +1568,7 @@ function viewCalendar(ym, day, mode){
     calUrl(); calDraw();
   });
   $("#strip").onclick = e => {
+    const k = e.target.closest(".pc [data-k]"); if (k){ const pc = k.parentNode; premList(+pc.dataset.y, +pc.dataset.m, k.dataset.k); return; }
     const c = e.target.closest("[data-d]"); if (!c) return;
     if (c.dataset.d === CAL.sel) { calAdd(); return; }
     CAL.sel = c.dataset.d; calUrl(); calDraw();
@@ -1712,23 +1721,32 @@ function premWatched(e){ return e.kind === "rel" ? truthy((stageRow(e.f.ID) || {
 function premCounts(y, m){
   const pre = isoOf(y, m, 1).slice(0, 8), today = todayISO(); let t = 0, w = 0, x = 0;
   calEvents("rel").forEach(e => { if (!e.d.startsWith(pre)) return; t++; if (premWatched(e)) w++; else if (e.d < today) x++; });
-  return `<span class="pc"><i class="g">${t}</i><i class="w">${w}</i><i class="x">${x}</i></span>`;
+  return `<span class="pc" data-y="${y}" data-m="${m}"><i class="g" data-k="g">${t}</i><i class="w" data-k="w">${w}</i><i class="x" data-k="x">${x}</i></span>`;
+}
+/* нажатие на кружок: окно со списком премьер месяца (все / посмотрел / пропущено), глаз отмечается прямо там.
+   Отмеченный фильм остаётся в списке до закрытия окна, чтобы можно было исправить случайное нажатие */
+function premList(y, m, k){
+  const pre = isoOf(y, m, 1).slice(0, 8), today = todayISO(), mon = MONTHS_EN[m-1];
+  const all = calEvents("rel").filter(e => e.d.startsWith(pre)).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : String(a.title).localeCompare(String(b.title)));
+  const list = k === "w" ? all.filter(premWatched) : k === "x" ? all.filter(e => !premWatched(e) && e.d < today) : all;
+  const head = k === "g" ? `<h3>${mon} premieres</h3>` : `<h3 style="margin-bottom:2px">${k === "w" ? "Watched" : "Missed"}</h3><p class="bsub">${list.length} of ${all.length} in ${mon}</p>`;
+  const bs = bsheet(head + (list.length ? `<div class="plw">${list.map((e, i) => `<div class="pr"><span class="pd">${+e.d.slice(8)} ${mon.slice(0,3)}</span><span class="pt">${esc(e.title)}</span><button type="button" class="eyeb" data-i="${i}" aria-label="Watched" aria-pressed="${premWatched(e)}">${EYE}</button></div>`).join("")}</div>` : `<p class="cempty">Nothing here</p>`));
+  bs.sh.classList.add("tall");
+  bs.sh.querySelectorAll(".plw .eyeb").forEach(b => b.onclick = () => toggleWatch(list[+b.dataset.i], b));
 }
 const EYE = `<svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
 const premHead = e => `<h3 class="wh" style="margin-bottom:2px"><span>${esc(e.title)}</span><button type="button" class="eyeb" data-a="watch" aria-label="Watched" aria-pressed="${premWatched(e)}">${EYE}</button></h3><p class="bsub">Premiere · ${dayTitle(e.d)}</p>`;
-function bindWatch(e, bs){
-  const b = $('[data-a="watch"]', bs.sh);
-  b.onclick = () => {
-    if (e.kind === "rel"){
-      if (!toggleStatus(e.f.ID, WATCH_ST)) return;
-    } else {
-      if (notSaved(e.row)) return;
-      const old = e.row["Watched"], v = !truthy(old); e.row["Watched"] = v;
-      calSave({action:"update", sheet:"Schedule", row:e.row._row, expect:e.row["ID"], values:{"Watched": v}}, () => { e.row["Watched"] = old; b.setAttribute("aria-pressed", premWatched(e)); });
-    }
-    b.setAttribute("aria-pressed", premWatched(e)); haptic(); calDraw();
-  };
+function toggleWatch(e, b){
+  if (e.kind === "rel"){
+    if (!toggleStatus(e.f.ID, WATCH_ST)) return;
+  } else {
+    if (notSaved(e.row)) return;
+    const old = e.row["Watched"], v = !truthy(old); e.row["Watched"] = v;
+    calSave({action:"update", sheet:"Schedule", row:e.row._row, expect:e.row["ID"], values:{"Watched": v}}, () => { e.row["Watched"] = old; b.setAttribute("aria-pressed", premWatched(e)); });
+  }
+  b.setAttribute("aria-pressed", premWatched(e)); haptic(); calDraw();
 }
+function bindWatch(e, bs){ const b = $('[data-a="watch"]', bs.sh); b.onclick = () => toggleWatch(e, b); }
 /* премьера из карточки фильма: открыть фильм, перенести дату релиза, убрать из календаря (карточка остаётся) */
 function relItem(e){
   const f = e.f;
