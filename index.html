@@ -435,6 +435,11 @@ textarea.paste,.rv .tagl input{font-size:16px}
 .two{display:flex;justify-content:space-between;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:17px;font-weight:700;cursor:pointer}
 .two>div{padding:12px 0 13px}.two>div:first-child{flex:1}
 .two i{font-style:normal;font-weight:600;color:var(--accent)}
+.hlt mark{background:#ffe45c;color:#1c1b19;border-radius:0;padding:0;cursor:pointer}
+.ridx .hlb{margin-left:auto;padding:0 2px 5px}.ridx .hlb svg{display:block}
+.hlbtn{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(62px + env(safe-area-inset-bottom,0px));z-index:35;display:flex;align-items:center;gap:7px;border:0;border-radius:999px;background:#ffe45c;color:#1c1b19;font:inherit;font-size:15px;font-weight:700;padding:11px 20px;box-shadow:0 3px 12px rgba(0,0,0,.22);cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.hlbtn.hidden{display:none}
+.hsec{font-size:13px;color:var(--muted);margin:18px 0 4px}.hsec:first-child{margin-top:0}
 .two+.fsticky{margin-top:8px;display:flow-root}
 .two .rt{width:112px;flex:none}
 .two .rt small{display:flex;align-items:center;justify-content:space-between;position:relative}
@@ -489,7 +494,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data42", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data43", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -516,6 +521,7 @@ const fid = r => String(r["Movie ID"] ?? "");
 const filmById = id => rows("Movies").find(f => String(f.ID) === String(id));
 const truthy = v => v === true || String(v).toUpperCase() === "TRUE" || v === "да" || v === 1;
 const icon = {
+  mark:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5h4L18.5 9a2.8 2.8 0 0 0-4-4L4 15.5z"/><path d="M12.5 7l4 4"/><path d="M13 19.5h7"/></svg>',
   edit:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
   plus:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   copy:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
@@ -1167,6 +1173,7 @@ function viewProject(dir, r){
    Каждый текст лежит в своём столбце вкладки CloseUp */
 const PMAIN = ["Research","Script","Description"], PSEC = ["Idea","Topics","Reviews","Movies","Extra"], PCOLS = [...PSEC, "Script", "Description"];
 const pcol = k => (filmTab[k] || "Research") === "Research" ? resSec[k] : filmTab[k];
+const HLS = "Highlights"; // страница, где собраны все выделенные куски
 let pFlush = null; // несохранённый текст открытого окна
 function savePpos(k){
   if (!$(".mseg [data-m=Script]")) return;
@@ -1182,7 +1189,7 @@ function projTabs(dir, id){
     if (filmTab[k] !== "Research"){ if (ix) ix.remove(); return; }
     if (!ix){
       ix = document.createElement("div"); ix.className = "ridx"; ix.id = "ridx"; fs.appendChild(ix);
-      ix.innerHTML = PSEC.map(x => `<button data-s="${x}">${x}</button>`).join("");
+      ix.innerHTML = PSEC.map(x => `<button data-s="${x}">${x}</button>`).join("") + `<button class="hlb" data-s="${HLS}" aria-label="Highlights">${icon.mark}</button>`;
     }
     ix.querySelectorAll("button").forEach(b => b.setAttribute("aria-selected", b.dataset.s===resSec[k]));
   };
@@ -1198,12 +1205,18 @@ function projTabs(dir, id){
   menu(); drawPtext(P, dir, id, pcol(k)); panelMin();
 }
 function drawPtext(P, dir, id, col){
-  const k = dir+"|"+id, text = String((itemRow(dir, id)||{})[col] ?? "");
+  if (col === HLS) return drawHL(P, dir, id);
+  const k = dir+"|"+id, text = String((itemRow(dir, id)||{})[col] ?? ""), hl = PSEC.includes(col);
   const again = () => { if (P.isConnected && pcol(k)===col) drawPtext(P, dir, id, col); };
   if (text.trim()){
-    P.innerHTML = `<div class="rtext text">${renderText(text)}</div>`;
+    P.innerHTML = hl ? "" : `<div class="rtext text">${renderText(text)}</div>`;
+    if (hl) P.appendChild(hlBox(text, {dir, id, col, again}));
     $(".rtext", P).onclick = e => {
       if (e.target.closest("a")) return;
+      if (hl){
+        if (HLSEL || !getSelection().isCollapsed) return; // касание только снимает выделение
+        const mk = e.target.closest("mark"); if (mk) return hlRemove(mk);
+      }
       const b = e.target.closest("[data-ln]"), y = b ? b.getBoundingClientRect().top : null;
       P.innerHTML = `<textarea class="inl rawedit"></textarea>`;
       const t = $("textarea", P); t.value = text; autoGrow(t);
@@ -1215,6 +1228,99 @@ function drawPtext(P, dir, id, col){
     bindPtext($("textarea", P), dir, id, col, again);
   }
 }
+/* ---------- жёлтый маркер ----------
+   В таблице выделенный кусок стоит между ==знаками==, у каждой строки текста свои знаки. На экране знаков нет:
+   текст рисуется без них, а жёлтое накладывается поверх. У каждого текстового узла запомнено его место в строке (_o). */
+function hlParse(line){
+  const r = [], re = /==(?=\S)(.+?)==/g; let t = "", last = 0, m;
+  while ((m = re.exec(line))){ t += line.slice(last, m.index); r.push([t.length, t.length + m[1].length]); t += m[1]; last = re.lastIndex; }
+  return {t:t + line.slice(last), r};
+}
+function hlBuild(t, r){
+  const o = [];
+  r.slice().sort((a,b) => a[0]-b[0]).forEach(x => { const l = o[o.length-1]; if (l && x[0] <= l[1]) l[1] = Math.max(l[1], x[1]); else o.push(x.slice()); });
+  let s = "", last = 0; o.forEach(([a,b]) => { s += t.slice(last, a) + "==" + t.slice(a, b) + "=="; last = b; });
+  return s + t.slice(last);
+}
+const textNodes = el => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), a = []; while (w.nextNode()) a.push(w.currentNode); return a; };
+function hlBox(text, ctx){
+  const box = document.createElement("div"), L = text.split("\n").map(hlParse); box.className = "rtext text hlt";
+  box.innerHTML = renderText(L.map(x => x.t).join("\n")); box._hl = Object.assign({text, L}, ctx||{});
+  box.querySelectorAll("[data-ln]").forEach(el => {
+    const {t, r} = L[+el.dataset.ln]; let at = t.match(/^\s*(?:#{2,4}\s*|[•◦\-\u2013]\s*|\d+[.)]\s+)?/)[0].length;
+    textNodes(el).forEach(n => {
+      const q = n.parentNode.closest(".orig") ? 1 : 0, v = n.data.slice(q, n.data.length - q), i = v ? t.indexOf(v, at) : -1; // у цитаты кавычки добавлены при показе
+      if (i < 0) return;
+      at = i + v.length; n._o = i - q; n._a = i; n._b = at;
+      for (let k = r.length - 1; k >= 0; k--){
+        const a = Math.max(r[k][0], i), b = Math.min(r[k][1], at); if (b <= a) continue;
+        const o = n._o, cut = (x, p) => { const y = x.splitText(p - o); y._o = p; return y; };
+        if (b - o < n.data.length){ const y = cut(n, b); y._a = b; y._b = n._b; n._b = b; }
+        const y = a > o ? cut(n, a) : n; y._a = a; y._b = b; if (y !== n) n._b = a;
+        const m = document.createElement("mark"); m.dataset.r = k; y.replaceWith(m); m.appendChild(y);
+        if (y === n) break;
+      }
+    });
+  });
+  return box;
+}
+function hlSave(box, change){
+  const {dir, id, col, text, L, again} = box._hl, x = itemRow(dir, id);
+  if (!x || String(x[col] ?? "") !== text) return again();
+  change(L);
+  const ed = nowStamp(), el = $("#edited");
+  qPut({sheet:dir, key:id, values:{[col]:L.map(l => hlBuild(l.t, l.r)).join("\n"), "Edited":ed}, row:x._row||0});
+  if (el) el.textContent = "Edited " + ed;
+  again();
+}
+function hlRemove(mk){ const ln = +mk.closest("[data-ln]").dataset.ln, r = +mk.dataset.r; haptic(); hlSave(mk.closest(".hlt"), L => L[ln].r.splice(r, 1)); }
+/* все выделенные куски из всех вкладок, под названием своей вкладки */
+function drawHL(P, dir, id){
+  const x = itemRow(dir, id) || {};
+  P.innerHTML = PSEC.map(c => {
+    const t = String(x[c] ?? ""), out = []; if (!t.includes("==")) return "";
+    hlBox(t).querySelectorAll("[data-ln]").forEach(el => {
+      const g = {}; let last = null;
+      el.querySelectorAll("mark").forEach(m => { const k = m.dataset.r, b = m.closest("p,li,h2,h3"); g[k] = k in g ? g[k] + (last === b ? "" : " ") + m.textContent : m.textContent; last = b; });
+      out.push(...Object.values(g));
+    });
+    return out.length ? `<div class="hsec">${c}</div>${out.map(v => `<p>${esc(v)}</p>`).join("")}` : "";
+  }).join("") || `<div class="empty">No highlights yet</div>`;
+  if (!P.querySelector(".empty")) P.innerHTML = `<div class="text">${P.innerHTML}</div>`;
+}
+/* выделил текст пальцем: внизу появляется кнопка Highlight */
+let HLSEL = null, hlTimer = 0, hlHold = false;
+const hlBtn = Object.assign(document.createElement("button"), {className:"hlbtn hidden", type:"button", innerHTML:icon.mark + "Highlight"});
+document.body.appendChild(hlBtn);
+function hlHide(){ clearTimeout(hlTimer); HLSEL = null; hlBtn.classList.add("hidden"); }
+document.addEventListener("selectionchange", () => {
+  const box = $("#panel .hlt"), s = getSelection(), out = [];
+  if (box && s.rangeCount && !s.isCollapsed){
+    const g = s.getRangeAt(0);
+    if (g.intersectsNode(box)) box.querySelectorAll("[data-ln]").forEach(el => {
+      if (!g.intersectsNode(el)) return;
+      const ln = +el.dataset.ln, t = box._hl.L[ln].t; let a = Infinity, b = -1;
+      textNodes(el).forEach(n => {
+        if (n._o == null || !g.intersectsNode(n)) return;
+        const i = Math.max(n._a, n._o + (n === g.startContainer ? g.startOffset : 0)), j = Math.min(n._b, n._o + (n === g.endContainer ? g.endOffset : n.data.length));
+        if (j > i){ a = Math.min(a, i); b = Math.max(b, j); }
+      });
+      while (a < b && /\s/.test(t[a])) a++;
+      while (b > a && /\s/.test(t[b-1])) b--;
+      if (b > a) out.push([ln, a, b]);
+    });
+  }
+  clearTimeout(hlTimer);
+  if (out.length){ HLSEL = {box, out}; hlBtn.classList.remove("hidden"); }
+  else if (!hlHold) hlTimer = setTimeout(hlHide, box ? 350 : 0); // запас, чтобы касание кнопки успело сработать
+});
+hlBtn.addEventListener("pointerdown", e => { hlHold = true; clearTimeout(hlTimer); e.preventDefault(); });
+["pointerup","pointercancel"].forEach(ev => addEventListener(ev, () => { if (hlHold){ hlHold = false; hlTimer = setTimeout(hlHide, 400); } }));
+hlBtn.onclick = () => {
+  const h = HLSEL; hlHide(); if (!h) return;
+  haptic(); getSelection().removeAllRanges();
+  if (h.box.isConnected) hlSave(h.box, L => h.out.forEach(([ln, a, b]) => L[ln].r.push([a, b])));
+};
 /* текст уходит в очередь сохранения через полсекунды после набора и сразу при выходе из окна */
 function bindPtext(t, dir, id, col, again){
   let timer = 0, dirty = false;
@@ -1910,7 +2016,7 @@ function viewSearch(q0){
       if (["Templates","Status"].includes(sheet)) return;
       s.rows.forEach(r => {
         const isDir = DIRS.includes(sheet);
-        const text = s.headers.filter(h => isDir ? !["Picture", ...SYSCOL].includes(h) : !(h==="Title" && ["Research","Review texts","Notes"].includes(sheet))).map(h=>r[h]).filter(v=>v!==""&&v!=null).join(" · ");
+        const text = s.headers.filter(h => isDir ? !["Picture", ...SYSCOL].includes(h) : !(h==="Title" && ["Research","Review texts","Notes"].includes(sheet))).map(h=>r[h]).filter(v=>v!==""&&v!=null).map(v => sheet==="CloseUp" ? String(v).replace(/==/g,"") : v).join(" · ");
         const nt = norm(text);
         if (!words.every(w=>nt.includes(w))) return;
         const id = sheet==="Movies" ? r.ID : fid(r);
