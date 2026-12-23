@@ -188,7 +188,9 @@ html,*{-webkit-tap-highlight-color:transparent}
 input[type=text],input[type=search],input[type=url],input[type=date],input[type=number],select,textarea{
   font:inherit;font-size:16px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
 textarea{min-height:120px;resize:vertical;line-height:1.5}
-input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+input:focus,select:focus,textarea:focus,button:focus{outline:none}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.frow.pend{opacity:.5}
 label.f{display:block;margin:0 0 12px}
 label.f > span{display:block;font-size:13.5px;color:var(--muted);margin-bottom:4px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:9px 16px;font-weight:700;font-size:15px;cursor:pointer;text-decoration:none;color:var(--ink);min-height:40px}
@@ -432,7 +434,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data35", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data36", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -547,6 +549,7 @@ async function load(force){
   }
   if (!API){ return; }
   setSync("load");
+  const t0 = Date.now();
   try{
     const r = await fetch(API, {method:"GET"});
     const txt = await r.text();
@@ -555,7 +558,7 @@ async function load(force){
     /* перерисовываем экран только если в таблице что-то поменялось: иначе страница не дёргается */
     const sig = strHash(txt), changed = sig !== localStorage.getItem(LS_SIG);
     try{ localStorage.setItem(LS_SIG, sig); }catch(e){}
-    DATA = clean(j.data); applyDrafts(); saveCache();
+    qPrune(t0); DATA = clean(j.data); applyDrafts(); saveCache();
     setSync("ok");
     return changed;
   }catch(e){
@@ -572,7 +575,7 @@ async function api(payload, opt={}){
   if (DEMO) return demoApi(payload);
   if (!API) throw new Error("No table link (Settings)");
   busy++; setSync("load");
-  let tm = 0;
+  let tm = 0; const t0 = Date.now();
   try{
     const key = localStorage.getItem(LS_KEY); if (key) payload.key = key;
     const body = JSON.stringify(payload), init = {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body};
@@ -581,7 +584,7 @@ async function api(payload, opt={}){
     const r = await fetch(API, init);
     const j = await r.json();
     if (!j.ok) throw new Error(j.error||"Error");
-    if (j.data){ DATA = clean(j.data); applyDrafts(); }
+    if (j.data){ qPrune(t0); DATA = clean(j.data); applyDrafts(); }
     saveCache();
     if (busy===1 && !pending.size) setSync("ok");
     return j;
@@ -625,6 +628,117 @@ async function flushPending(){
 }
 addEventListener("pagehide", () => { if (pending.size) flushPending(); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState==="hidden" && pending.size) flushPending(); });
+
+/* ============ сохранение в фоне ============
+   Окно закрывается сразу. Запись сначала ложится в память телефона (очередь Q; картинки в IndexedDB) и сразу видна на экране,
+   потом уходит в таблицу. Не получилось: остаётся в телефоне и отправляется снова сама (пауза растёт до 60 с, при появлении сети,
+   при возврате в приложение и при запуске). Перед повтором смотрим в таблицу, чтобы не было дублей. */
+const LS_Q = "movieapp.saveq";
+let Q = []; try{ Q = JSON.parse(localStorage.getItem(LS_Q)||"[]") || []; }catch(e){}
+const IMG = new Map(); // картинки, выбранные на этом телефоне: ключ записи|поле → data URL
+let qBusy = false, qAgain = false, qTimer = 0;
+function qStore(){ try{ localStorage.setItem(LS_Q, JSON.stringify(Q)); return true; }catch(e){ return false; } }
+function idb(mode, fn){
+  return new Promise(res => { try{
+    const o = indexedDB.open("movieapp", 1);
+    o.onupgradeneeded = () => o.result.createObjectStore("img");
+    o.onerror = () => res(null);
+    o.onsuccess = () => { const db = o.result, t = db.transaction("img", mode), r = fn(t.objectStore("img")); t.oncomplete = () => { db.close(); res(r && r.result || null); }; t.onerror = t.onabort = () => { db.close(); res(null); }; };
+  }catch(e){ res(null); } });
+}
+const keyOf = sheet => headers(sheet)[0] || "ID";
+const findRow = (D, sheet, key) => { const t = D && D[sheet]; if (!t) return null; const k = t.headers[0]; return t.rows.find(r => String(r[k])===String(key)) || null; };
+/* поставить в очередь: новая запись, правка или удаление */
+function qPut({sheet, key, values={}, isNew=false, del=false, row=0}){
+  const k = sheet + "|" + key;
+  let e = Q.find(x => x.k===k && !x.ok);
+  if (e){ if (del){ e.del = true; e.values = {}; e.img = []; } else Object.assign(e.values, values); e.t = Date.now() + Math.random(); }
+  else { e = {k, kind:"row", sheet, key, values:Object.assign({}, values), isNew, del, row, img:[], t:Date.now()+Math.random(), tries:0}; Q.push(e); }
+  if (!qStore()) toast("Phone storage is full. Keep the app open until saved.", 4000);
+  applyQ(); saveCache(); qSoon(0);
+  return e;
+}
+function qImage(sheet, key, field, d){
+  const id = sheet + "|" + key + "|" + field, url = "data:" + d.mime + ";base64," + d.b64;
+  IMG.set(id, url); idb("readwrite", s => s.put(url, id));
+  const e = qPut({sheet, key, row:(findRow(DATA, sheet, key)||{})._row||0});
+  if (!e.img.includes(field)) e.img.push(field); qStore();
+  if (sheet==="Movies"){ const f = filmById(key); if (f) localPoster[f.ID] = {url:f["Poster"], data:url}; }
+}
+function applyQ(){
+  if (!DATA) return;
+  Q.forEach(e => {
+    if (e.kind !== "row") return;
+    const t = DATA[e.sheet]; if (!t) return;
+    const r = findRow(DATA, e.sheet, e.key);
+    if (e.del){ if (r) t.rows = t.rows.filter(x => x !== r); }
+    else if (r) Object.assign(r, e.values);
+    else if (e.isNew) t.rows.push(Object.assign({_row:0, [t.headers[0]]:e.key}, e.values));
+  });
+}
+/* сохранённое держим в очереди, пока таблица не прочитана заново: иначе запись мигнула бы */
+function qPrune(t0){ const n = Q.length; Q = Q.filter(e => !(e.ok && e.ok < t0)); if (Q.length !== n) qStore(); }
+const qWaiting = () => Q.some(e => !e.ok);
+function qSoon(ms){ clearTimeout(qTimer); qTimer = setTimeout(qRun, ms); }
+async function rawData(){ const r = await fetch(API, {method:"GET"}), j = await r.json(); if (!j.ok) throw new Error(j.error||"Error"); return clean(j.data); }
+async function qRun(){
+  if (DEMO){ Q.forEach(e => { if (e.kind==="film") demoApi({action:"newFilm", values:e.values}); }); const f = Q.some(e => e.kind==="film"); Q = []; qStore(); Object.values(DATA||{}).forEach(s => s.rows.forEach((r,i) => r._row = i+2)); if (f) rerenderSafe(); return; }
+  if (qBusy){ qAgain = true; return; }
+  if (!DATA || !API || !qWaiting()) return;
+  qBusy = true; clearTimeout(qTimer);
+  let worst = 0;
+  for (const e of Q.filter(x => !x.ok)){
+    const t = e.t;
+    try{
+      if (e.kind==="film") await qFilm(e); else await qRow(e);
+      if (e.kind==="film") Q = Q.filter(x => x !== e);
+      else if (e.t === t && !e.img.length) e.ok = Date.now();
+      else { e.isNew = false; e.row = 0; e.tries = 0; qAgain = true; }
+      qStore(); saveCache();
+      if (e.kind==="film") rerenderSafe();
+    }catch(err){ e.tries++; e.row = 0; qStore(); worst = Math.max(worst, e.tries); }
+  }
+  qBusy = false;
+  if (worst){ setSync("err", "Saved on phone. Retrying"); qSoon(Math.min(60000, 2000 * 2 ** Math.min(worst, 5))); }
+  else if (qAgain) qSoon(50);
+  qAgain = false;
+}
+async function qRow(e){
+  for (const f of e.img.slice()){
+    const id = e.k + "|" + f, url = IMG.get(id) || await idb("readonly", s => s.get(id));
+    if (url){
+      const m = url.match(/^data:([^;]+);base64,(.*)$/);
+      const r = await api({action:"upload", name:e.k.replace("|"," ") + ".jpg", mime:m[1], data:m[2], lite:true});
+      if (IMG.get(id) === url || !IMG.has(id)){ e.img = e.img.filter(x => x !== f); idb("readwrite", s => s.delete(id)); }
+      e.values[f] = r.url;
+      const x = findRow(DATA, e.sheet, e.key); if (x) x[f] = r.url;
+      if (e.sheet==="Movies" && x) localPoster[x.ID] = {url:r.url, data:IMG.get(id)||url};
+    } else e.img = e.img.filter(x => x !== f);
+    qStore();
+  }
+  let row = e.row;
+  if (e.tries || (!row && !e.isNew)){ const x = findRow(await rawData(), e.sheet, e.key); row = x ? x._row : 0; }
+  if (e.del){ if (row) await api({action:"delete", sheet:e.sheet, row, expect:e.key}); return; }
+  if (row){ if (Object.keys(e.values).length) await api({action:"update", sheet:e.sheet, row, expect:e.key, values:e.values, lite:true}); }
+  else if (e.isNew) await api({action:"append", sheet:e.sheet, values:Object.assign({[keyOf(e.sheet)]:e.key}, e.values)});
+}
+/* новый фильм: номер даёт таблица */
+async function qFilm(e){
+  if (!e.id && e.tries){
+    const D = await rawData(), x = D["Movies"].rows.find(f => +f.ID > e.max && f["Title"]===e.values["Title"] && String(f["Original title"]||"")===String(e.values["Original title"]||""));
+    if (x){ e.id = x.ID; DATA = D; applyDrafts(); }
+  }
+  if (!e.id){ const r = await api({action:"newFilm", values:Object.assign({}, e.values)}); e.id = r.id; qStore(); }
+  if (e.prem){
+    const w = stageRow(e.id);
+    if (e.watched && w) await api({action:"update", sheet:"Status", row:w._row, expect:w["Movie ID"], values:{[WATCH_ST]:true}, lite:true});
+    const p = findRow(await rawData(), "Schedule", e.prem);
+    if (p) await api({action:"delete", sheet:"Schedule", row:p._row, expect:e.prem});
+  }
+}
+function rerenderSafe(){ if (!document.querySelector(".sheet-bg") && !document.body.classList.contains("editing")) rerender(); }
+addEventListener("online", () => qSoon(300));
+document.addEventListener("visibilitychange", () => { if (document.visibilityState==="visible") qSoon(500); });
 
 /* демо-режим: изменения только в памяти */
 function demoApi(p){
@@ -707,7 +821,7 @@ function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger, 
     if (h === "Done") return `<label class="f row" style="gap:10px"><input type="checkbox" data-h="${esc(h)}" ${truthy(v)?"checked":""} style="width:22px;height:22px"> <span style="margin:0;font-size:16px;color:var(--ink)">Done</span></label>`;
     if (h === "Date" || h === "US release") return `<label class="f"><span>${esc(L(h))}</span><input type="date" data-h="${esc(h)}" value="${esc(toISO(v))}"></label>`;
     const isImg = (h === "Poster" || h === "Picture");
-    if (isImg) return `<div class="f"><span class="${h==="Picture"?"small muted":"lab"}" style="display:block;margin-bottom:6px">${esc(h)}</span><div class="row" style="align-items:flex-end;gap:12px"><img class="thumbprev" data-thumb src="${isURL(v)?esc(v):""}" alt="" ${isURL(v)?"":h==="Picture"?'style="display:none"':'style="visibility:hidden"'}><input type="hidden" data-h="${esc(h)}" value="${esc(v)}"><div><label class="btn small">${icon.plus} Upload ${h.toLowerCase()}<input type="file" accept="image/*" data-up="${esc(h)}" hidden></label><div class="small muted" data-upst="${esc(h)}" style="margin-top:4px"></div></div></div></div>`;
+    if (isImg) return `<div class="f"><span class="${h==="Picture"?"small muted":"lab"}" style="display:block;margin-bottom:6px">${esc(h)}</span><div class="row" style="align-items:flex-end;gap:12px"><img class="thumbprev" data-thumb src="${isURL(v)?esc((row && IMG.get(sheet+"|"+row[keyOf(sheet)]+"|"+h)) || v):""}" alt="" ${isURL(v)?"":h==="Picture"?'style="display:none"':'style="visibility:hidden"'}><input type="hidden" data-h="${esc(h)}" value="${esc(v)}"><div><label class="btn small">${icon.plus} Upload ${h.toLowerCase()}<input type="file" accept="image/*" data-up="${esc(h)}" hidden></label><div class="small muted" data-upst="${esc(h)}" style="margin-top:4px"></div></div></div></div>`;
     const long = LONG.test(h) && !/Hashtags/.test(h) ? true : (String(v).length > 80);
     const input = long
       ? `<textarea data-h="${esc(h)}" id="${id}" rows="${Math.min(18, Math.max(4, String(v).split("\n").length+1))}">${esc(v)}</textarea>`
@@ -722,29 +836,26 @@ function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger, 
   const close = () => bg.remove();
   bg.addEventListener("click", e => { if (e.target===bg) close(); });
   $("[data-cancel]", bg).onclick = close;
+  const imgs = {};
   bg.querySelectorAll("[data-up]").forEach(inp => inp.addEventListener("change", async () => {
-    const f = inp.files[0]; if(!f) return;
-    const h = inp.dataset.up, st = bg.querySelector(`[data-upst="${CSS.escape(h)}"]`);
-    st.innerHTML = '<span class="spin"></span> uploading…';
-    try{
-      const data = await shrink(f);
-      const r = await api({action:"upload", name:f.name, mime:data.mime, data:data.b64});
-      bg.querySelector(`[data-h="${CSS.escape(h)}"]`).value = r.url; st.textContent = "uploaded";
-      const th = bg.querySelector("[data-thumb]"); if (th){ th.src = r.url; th.style.visibility = "visible"; th.style.display = "block"; }
-    }catch(e){ st.textContent = "error: "+e.message; }
+    const f = inp.files[0]; if (!f) return;
+    const h = inp.dataset.up, p = imgs[h] = shrink(f);
+    try{ const d = await p; const th = bg.querySelector("[data-thumb]"); if (th){ th.src = "data:"+d.mime+";base64,"+d.b64; th.style.visibility = "visible"; th.style.display = "block"; } }
+    catch(e){ if (imgs[h] === p) delete imgs[h]; toast("Could not read the picture", 3000); }
   }));
   const del = $("[data-del]", bg);
   if (del) del.onclick = async () => {
     if (!await confirmBox("Delete this entry?")) return;
-    try{ await api({action:"delete", sheet, row: row._row, expect: row[headers(sheet)[0]]}); close(); onDone && onDone(); toast("Deleted"); }
-    catch(e){ toast(e.message, 3500); }
+    qPut({sheet, key:row[keyOf(sheet)], del:true, row:row._row||0}); close(); onDone && onDone();
   };
   bg.querySelectorAll("[data-extra]").forEach(b => b.onclick = () => { close(); });
-  $("form", bg).onsubmit = async e => {
+  $("form", bg).onsubmit = e => {
     e.preventDefault();
     const values = {};
     bg.querySelectorAll("[data-h]").forEach(el => {
       const h = el.dataset.h;
+      if (el.type==="hidden") return; // картинка уходит отдельно
+      if (row && el.type==="date" && !el.value && String(row[h]||"") && !toISO(row[h])) return; // дата словами, её не трогали
       let v = el.type==="checkbox" ? el.checked : el.value;
       if (el.type==="date" && h === "US release") v = mdY(v);
       if (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v.trim()) && /ID|Order|score|Year|No\./.test(h)) v = Number(v);
@@ -752,12 +863,13 @@ function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger, 
     });
     Object.keys(preset).forEach(k => { if (!(k in values)) values[k] = preset[k]; });
     if (need && !String(values[need] ?? "").trim()){ toast(need + " is required"); return; }
-    const btn = $("button[type=submit]", bg); if (btn.disabled) return; btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Saving…';
-    try{
-      if (row) await api({action:"update", sheet, row: row._row, expect: row[headers(sheet)[0]], values});
-      else await api({action:"append", sheet, values});
-      close(); onDone && onDone(); toast("Saved");
-    }catch(err){ btn.disabled=false; btn.textContent="Save"; toast(err.message, 3500); }
+    const K = keyOf(sheet), key = row ? row[K] : values[K];
+    /* в правке отправляем только то, что изменилось */
+    if (row) Object.keys(values).forEach(h => { if (h !== "Edited" && String(values[h] ?? "") === String(row[h] ?? "")) delete values[h]; });
+    qPut({sheet, key, values, isNew:!row, row:row ? row._row||0 : 0});
+    Object.entries(imgs).forEach(([h, p]) => p.then(d => { qImage(sheet, key, h, d); rerenderSafe(); }).catch(() => {}));
+    if (row && sheet==="Movies") markEdited(key);
+    close(); onDone && onDone();
   };
   setTimeout(() => { const f = bg.querySelector("input[type=text],textarea"); if (f && !row) f.focus(); }, 50);
   return bg;
@@ -809,7 +921,7 @@ function setNav(hash){
   const sec = hash.startsWith("#/search") ? "#/search" : hash.startsWith("#/calendar") ? "#/calendar" : hash.startsWith("#/prompts") ? "#/prompts" : hash.startsWith("#/settings") ? "#/settings" : "#/";
   setActive(sec);
 }
-function route(){ routeView(); reusePosters(); }
+function route(){ noteSec(location.hash); routeView(); reusePosters(); }
 function routeView(){
   const h = location.hash || "#/";
   setNav(h);
@@ -880,18 +992,20 @@ function viewItem(dir, id){
   if (!r){ setTop("", true); $("#view").innerHTML = `<div class="empty">Not found</div>`; return; }
   setTop("", true, () => dirForm(dir, itemRow(dir, id)));
   document.title = r["Title"] + " · Movie App";
+  const pic = IMG.get(dir+"|"+r.ID+"|Picture") || (isURL(r["Picture"]) ? r["Picture"] : "");
   const body = headers(dir).filter(h => !["ID","Title","Date","Format","Topic","Edited"].includes(h) && String(r[h] ?? "").trim() !== "").map(h => {
     const v = String(r[h]);
-    if (h === "Picture" && isURL(v)) return `<img class="dimg" src="${esc(v)}" alt="">`;
+    if (h === "Picture") return "";
     return `<div class="lab" style="margin-top:16px">${esc(h)}</div>${isURL(v) && !/\s/.test(v.trim()) ? `<p style="margin:4px 0"><a href="${esc(v.trim())}" target="_blank" rel="noopener">${esc(v.trim())}</a></p>` : `<div class="rtext" style="cursor:auto;min-height:0">${renderText(v)}</div>`}`;
   }).join("");
-  $("#view").innerHTML = `<h1 class="ttl-u dh">${esc(r["Title"])}</h1><p class="dsub">${esc([dir, itemSub(r) || "No date"].join(" · "))}</p>${body}
+  $("#view").innerHTML = `<h1 class="ttl-u dh">${esc(r["Title"])}</h1><p class="dsub">${esc([dir, itemSub(r) || "No date"].join(" · "))}</p>${pic ? `<img class="dimg" src="${esc(pic)}" alt="">` : ""}${body}
   <div class="edited">${r["Edited"] ? "Edited " + esc(r["Edited"]) : ""}</div>`;
 }
 function viewLibrary(){
   setTop("Movies", false);
   const films = rows("Movies").slice().sort(byEdited);
-  $("#view").innerHTML = dirBar("Movies") + (films.length ? `<div class="flist">${films.map(f => `<a class="frow" href="#/film/${encodeURIComponent(f.ID)}">
+  const pend = Q.filter(e => e.kind==="film").map(e => `<div class="frow pend"><div class="thumb">${posterHTML(e.values, 200)}</div><div class="names"><div class="ru">${esc(e.values["Title"])}</div><div class="en">Saving…</div></div></div>`).join("");
+  $("#view").innerHTML = dirBar("Movies") + (films.length || pend ? `<div class="flist">${pend}${films.map(f => `<a class="frow" href="#/film/${encodeURIComponent(f.ID)}">
     <div class="thumb">${posterHTML(f, 200)}</div>
     <div class="names"><div class="ru">${esc(f["Title"])}</div><div class="en">${esc(f["Original title"]||"")}</div></div>${marks(f.ID)}</a>`).join("")}</div>`
     : `<div class="empty">No movies yet. Tap + to add one.</div>`);
@@ -903,7 +1017,7 @@ function addFab(label, fn){
 }
 /* дата в таблице Movies: MM/dd/yyyy; из выбора даты приходит yyyy-mm-dd */
 const mdY = iso => { const m = String(iso||"").match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[2]}/${m[3]}/${m[1]}` : iso; };
-function newFilm(preset={}, onCreated){
+function newFilm(preset={}, after){
   const hs = headers("Movies").filter(h=>!["ID","Edited","Poster"].includes(h));
   const bg = document.createElement("div"); bg.className="sheet-bg";
   bg.innerHTML = `<div class="sheet"><h3>New movie</h3><form>
@@ -915,10 +1029,8 @@ function newFilm(preset={}, onCreated){
     e.preventDefault();
     const values = {}; bg.querySelectorAll("[data-h]").forEach(i => { values[i.dataset.h] = i.type==="date" ? mdY(i.value) : /Year|score/.test(i.dataset.h) && i.value.trim() && !isNaN(i.value) ? Number(i.value) : i.value; });
     if (!values["Title"]) { toast("Title is required"); return; }
-    const btn = $("button.primary", bg); if (btn.disabled) return;
-    btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Creating…'; $("[data-c]",bg).disabled = true;
-    try{ const r = await api({action:"newFilm", values}); bg.remove(); if (onCreated) await onCreated(r.id); nav("#/film/"+r.id); toast("Movie created"); }
-    catch(err){ btn.disabled = false; btn.textContent = "Create"; $("[data-c]",bg).disabled = false; toast(err.message, 3500); }
+    Q.push(Object.assign({k:"film|"+Date.now().toString(36), kind:"film", values, max:Math.max(0, ...rows("Movies").map(f => +f.ID||0)), t:Date.now(), tries:0}, after||{}));
+    qStore(); qSoon(0); bg.remove(); rerenderSafe();
   };
 }
 
@@ -1222,7 +1334,7 @@ function pageBack(force){
 let NDR = {}; try{ NDR = JSON.parse(localStorage.getItem(LS_NDRAFT)||"{}") || {}; }catch(e){ NDR = {}; }
 const nSend = {};
 function saveDrafts(){ try{ localStorage.setItem(LS_NDRAFT, JSON.stringify(NDR)); return true; }catch(e){ return false; } }
-function applyDrafts(){ if (!DATA) return; Object.keys(NDR).forEach(id => { const r = noteRow(id); if (r) r["Text"] = NDR[id].text; }); }
+function applyDrafts(){ if (!DATA) return; applyQ(); Object.keys(NDR).forEach(id => { const r = noteRow(id); if (r) r["Text"] = NDR[id].text; }); }
 function notesOpen(){ const s = $("#nsheet"); return !!(s && s.classList.contains("open")); }
 function setTheme(c){
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = c;
@@ -1843,11 +1955,7 @@ function premItem(e){
     if (notSaved(e.row)) return;
     bs.close();
     const watched = truthy(e.row["Watched"]);
-    newFilm({"Title": e.title, "US release": e.d}, async id => {
-      try{ await api({action:"delete", sheet:"Schedule", row:e.row._row, expect:e.row["ID"]}); }catch(err){}
-      /* отметка «посмотрел» переходит в карточку */
-      if (watched){ const r = stageRow(id); if (r){ r[WATCH_ST] = true; try{ await api({action:"update", sheet:"Status", row:r._row, expect:r["Movie ID"], values:{[WATCH_ST]: true}}); }catch(err){} } }
-    });
+    newFilm({"Title": e.title, "US release": e.d}, {prem:e.row["ID"], watched}); // премьера без карточки удалится, отметка «посмотрел» перейдёт
   };
   $('[data-a="move"]', bs.sh).onchange = ev => moveRow(e.row, ev.target.value, bs.close);
   $('[data-a="del"]', bs.sh).onclick = () => removeRow(e.row, bs.close);
@@ -1909,7 +2017,26 @@ function viewSettings(){
 }
 
 /* ============ запуск ============ */
-document.querySelectorAll(".nav button[data-go]").forEach(b => b.onclick = () => { if (b.getAttribute("aria-current")==="page" && location.hash.split("/").length<=2){ scrollTo({top:0,behavior:"smooth"}); return; } nav(b.dataset.go, true); });
+/* Главная (список фильмов, рубрики, карточки) помнит страницу и место: ушёл в календарь, поиск или промпты,
+   вернулся нижней кнопкой и оказался там же. Повторное нажатие: из карточки в её список, в списке наверх. */
+const tabOf = h => { const m = String(h||"").match(/^#\/(search|calendar|prompts|settings)/); return m ? "#/"+m[1] : "#/"; };
+const isList = h => !h || h === "#" || h === "#/" || !!dirOf(h);
+let SEC = tabOf(location.hash), HOME = null, LISTH = "#/", BACKTO = null;
+function saveHome(h, y){ HOME = {h:h||"#/", y:Math.round(y), stk:STK.map(x => ({hash:x.hash, y:x.y})), rpos:RPOS, card:CARD}; }
+function noteSec(h){ const t = tabOf(h); if (t !== "#/" || isList(h)) SEC = t; if (isList(h)) LISTH = h && h !== "#" ? h : "#/"; }
+function goHome(p){
+  if (STANDALONE){ STK.splice(0).forEach(dropSnap); (p.stk||[]).forEach(x => STK.push(x)); history.replaceState(null, "", p.h); showPage(p.y); }
+  else if ((location.hash||"#/") !== p.h){ BACKTO = p; location.hash = p.h; return; }
+  afterHome(p);
+}
+function afterHome(p){ SEC = "#/"; if (p.rpos && CARD === p.card) RPOS = p.rpos; }
+document.querySelectorAll(".nav button[data-go]").forEach(b => b.onclick = () => {
+  const to = b.dataset.go, h = location.hash || "#/";
+  if (to !== "#/"){ if (b.getAttribute("aria-current")==="page" && h.split("/").length<=2) scrollTo({top:0,behavior:"smooth"}); else nav(to, true); return; }
+  if (SEC !== "#/") return goHome(HOME || {h:LISTH, y:SCR[LISTH]||0});
+  if (isList(h)) return scrollTo({top:0,behavior:"smooth"});
+  goHome({h:LISTH, y:SCR[LISTH]||0});
+});
 
 /* меню */
 const NAV = $(".nav");
@@ -1929,8 +2056,10 @@ addEventListener("hashchange", e => {
   const oh = (e.oldURL || "").split("#")[1]; if (oh !== undefined) SCR["#" + oh] = scrollY;
   if (notesOpen()){ NEED_RERENDER = false; closeNotes(true, true); }
   document.querySelectorAll(".sheet-bg").forEach(x => x.remove());
-  const tap = Date.now() - NAVTAP < 1000; NAVTAP = 0;
+  const tap = Date.now() - NAVTAP < 1000, back = BACKTO; NAVTAP = 0; BACKTO = null;
+  if (SEC === "#/" && tabOf(location.hash) !== "#/" && oh !== undefined) saveHome("#" + oh, scrollY);
   route();
+  if (back){ scrollTo(0, back.y); keepY(back.y); afterHome(back); return; }
   const h = location.hash || "#/", home = h === "#/" || h === "#", y = tap ? 0 : home ? (SCR["#/"] || SCR["#"] || 0) : dirOf(h) ? (SCR[h] || 0) : 0;
   scrollTo(0, y); keepY(y);
 });
@@ -1953,6 +2082,8 @@ function showPage(y){
   route(); scrollTo(0, y); keepY(y);
 }
 function nav(h, tab){
+  if (SEC === "#/" && tabOf(h) !== "#/" && STANDALONE) saveHome(location.hash, scrollY);
+  if (isList(location.hash)) SCR[location.hash || "#/"] = Math.round(scrollY);
   if (!STANDALONE){ location.hash = h; return; }
   const cur = location.hash || "#/";
   if (tab) STK.length = 0;
@@ -2076,6 +2207,8 @@ document.addEventListener("touchcancel", swEnd);
   route();
   restoreNotes();
   sendAllNotes(1500);
+  Q.forEach(e => (e.img||[]).forEach(f => idb("readonly", s => s.get(e.k+"|"+f)).then(u => { if (u) IMG.set(e.k+"|"+f, u); })));
+  qSoon(800);
   if (!DEMO && API && localStorage.getItem(LS_DATA)) { load(true).then(ch => { if (ch && !document.querySelector(".sheet-bg")) rerender(); }).catch(()=>{}); }
 })();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("./sw.js", {updateViaCache:"none"}).catch(()=>{});
