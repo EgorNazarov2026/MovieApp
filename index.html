@@ -410,6 +410,18 @@ textarea.paste,.rv .tagl input{font-size:16px}
 .dsub{color:var(--muted);font-size:14px;margin:0 0 6px}
 .dimg{display:block;max-width:100%;border-radius:12px;margin:14px 0}
 /* карточка CloseUp */
+.vrow{padding:12px 0}
+.vrow .names .ru{font-size:14px;overflow-wrap:anywhere}
+.vrow .names .en{padding-right:0;display:flex;align-items:center}
+.vth{width:104px;aspect-ratio:16/9;border-radius:7px;overflow:hidden;flex:none;background:var(--surface2)}
+.vth img{width:100%;height:100%;object-fit:cover;display:block}
+.vd{display:inline-flex;align-items:center}
+.vd:before{content:"";width:7px;height:7px;border-radius:50%;background:#d6323a;margin-right:6px}
+.vd.on:before{background:#2fa24a}
+@media (max-width:359px){.vrow{gap:10px}.vth{width:84px}.vrow .names .ru{font-size:12.5px}}
+.vwk{flex:none;width:46px;text-align:center}
+.vwk b{display:block;font-family:"Unbounded",system-ui,sans-serif;font-weight:700;font-size:25px;line-height:1}
+.vwk i{display:block;font-style:normal;font-size:12px;color:var(--muted);margin-top:4px}
 .cthumb{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;margin:14px 0 16px;background:var(--surface2);-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;cursor:pointer}
 .cthumb img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
 .cadd{display:flex;align-items:center;justify-content:center;height:100%;color:var(--muted);font-weight:600;font-size:16px;border:1.5px dashed var(--line);border-radius:14px}
@@ -476,7 +488,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data40", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data41", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -1045,8 +1057,18 @@ const itemRow = (dir, id) => rows(dir).find(r => String(r.ID)===String(id));
 const itemSub = r => [r["Format"], r["Topic"], dayName(r["Date"])].filter(Boolean).join(" · ");
 function viewDir(dir){
   setTop(dir, false);
+  if (headers(dir).includes("Window")) return viewWeeks(dir);
   const list = rows(dir).slice().sort((a,b) => (editedMs(b)-editedMs(a)) || String(b.ID).localeCompare(String(a.ID)));
   $("#view").innerHTML = dirBar(dir) + (list.length ? `<div class="flist">${list.map(r => `<a class="drow" href="#/d/${dir}/${encodeURIComponent(r.ID)}"><b>${esc(r["Title"])}</b><span>${esc(itemSub(r) || "No date")}</span></a>`).join("")}</div>`
+    : `<div class="empty">Nothing here yet. Tap + to add.</div>`);
+}
+/* список CloseUp: обложка, название, дата с точкой, справа номер недели; порядок по неделям, без недели в конце */
+function viewWeeks(dir){
+  setTop(dir, false);
+  const list = rows(dir).map(r => { const w = itemWeek(r), d = toISO(r["Date"]); return {r, w, d, k:(w ? w.start : "9999") + (d || "9999")}; })
+    .sort((a,b) => a.k < b.k ? -1 : a.k > b.k ? 1 : (+a.r["Num"]||1e9) - (+b.r["Num"]||1e9));
+  $("#view").innerHTML = dirBar(dir) + (list.length ? `<div class="flist">${list.map(({r,w,d}) => `<a class="frow vrow" href="#/d/${dir}/${encodeURIComponent(r.ID)}"><div class="vth">${thumbHTML(dir, r, 400, "")}</div>
+    <div class="names"><div class="ru">${esc(r["Title"])}</div><div class="en">${d ? `<span class="vd${truthy(r["Posted"]) ? " on" : ""}">${shortDay(d)}</span>` : "No date"}</div></div>${w ? `<div class="vwk"><b>${w.n}</b><i>week</i></div>` : ""}</a>`).join("")}</div>`
     : `<div class="empty">Nothing here yet. Tap + to add.</div>`);
 }
 /* новая запись или правка: шаблонное окно */
@@ -1108,11 +1130,11 @@ function dayPick(iso, week, done){
   draw();
 }
 /* ============ карточка CloseUp ============ */
-function thumbHTML(dir, r){
+function thumbHTML(dir, r, w=1000, none=`<div class="cadd">+ Thumbnail</div>`){
   const loc = IMG.get(dir+"|"+r.ID+"|Thumbnail"), src = r["Thumbnail"];
   if (loc) return `<img src="${esc(loc)}" alt="">`;
-  if (isURL(src)){ const u = posterURL(src, 1000); return `<img src="${esc(u)}" data-k="${esc(u)}" data-src="${esc(src)}" data-w="1000" alt="" onload="posterOk(this)" onerror="posterRetry(this)">`; }
-  return `<div class="cadd">+ Thumbnail</div>`;
+  if (isURL(src)){ const u = posterURL(src, w); return `<img src="${esc(u)}" data-k="${esc(u)}" data-src="${esc(src)}" data-w="${w}" alt="" onload="posterOk(this)" onerror="posterRetry(this)">`; }
+  return none;
 }
 function viewProject(dir, r){
   const id = r.ID, get = () => itemRow(dir, id);
