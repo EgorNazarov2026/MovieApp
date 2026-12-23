@@ -114,6 +114,7 @@
 /* выезжающее снизу окно, закрывается смахиванием вниз */
 .sheet-bg.bs{background:rgba(0,0,0,0);transition:background .28s ease}
 .sheet-bg.bs.in{background:rgba(0,0,0,.45)}
+.sheet-bg.out{pointer-events:none}
 .sheet-bg.bs .sheet{transform:translateY(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1);padding-top:8px}
 .sheet-bg.bs.in .sheet{transform:none}
 .sheet .hdl{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
@@ -453,7 +454,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data38", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data39", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -768,7 +769,7 @@ async function qFilm(e){
     if (p) await api({action:"delete", sheet:"Schedule", row:p._row, expect:e.prem});
   }
 }
-function rerenderSafe(){ if (!document.querySelector(".sheet-bg") && !document.body.classList.contains("editing")) rerender(); }
+function rerenderSafe(){ if (!document.querySelector(".sheet-bg:not(.out)") && !document.body.classList.contains("editing")) rerender(); }
 addEventListener("online", () => qSoon(300));
 document.addEventListener("visibilitychange", () => { if (document.visibilityState==="visible") qSoon(500); });
 
@@ -846,7 +847,6 @@ function renderText(text){
 function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger, noDelete, need}){
   const hs = headers(sheet).filter(h => !hide.includes(h));
   const vals = Object.assign({}, preset, row||{});
-  const bg = document.createElement("div"); bg.className="sheet-bg";
   const fields = hs.map(h => {
     const v = vals[h] ?? "";
     const id = "f_"+Math.random().toString(36).slice(2);
@@ -861,12 +861,9 @@ function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger, 
     const up = isImg ? `<div class="row" style="margin-top:6px"><label class="btn small">${icon.plus} Upload image<input type="file" accept="image/*" data-up="${esc(h)}" hidden></label><span class="small muted" data-upst="${esc(h)}"></span></div>` : "";
     return `<label class="f"><span>${esc(L(h))}</span>${input}${up}</label>`;
   }).join("");
-  bg.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><form>${fields}
+  const bs = bsheet(`<h3>${esc(title)}</h3><form>${fields}
     <div class="actions"><div class="row">${row && !noDelete ? `<button type="button" class="btn danger" data-del>Delete</button>`:""}${extraDanger||""}</div>
-    <div class="row"><button type="button" class="btn" data-cancel>Cancel</button><button type="submit" class="btn primary">Save</button></div></div></form></div>`;
-  document.body.appendChild(bg);
-  const close = () => bg.remove();
-  bg.addEventListener("click", e => { if (e.target===bg) close(); });
+    <div class="row"><button type="button" class="btn" data-cancel>Cancel</button><button type="submit" class="btn primary">Save</button></div></div></form>`), bg = bs.bg, close = bs.close;
   $("[data-cancel]", bg).onclick = close;
   const imgs = {};
   bg.querySelectorAll("[data-up]").forEach(inp => inp.addEventListener("change", async () => {
@@ -903,7 +900,7 @@ function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger, 
     if (row && sheet==="Movies") markEdited(key);
     close(); onDone && onDone();
   };
-  setTimeout(() => { const f = bg.querySelector("input[type=text],textarea"); if (f && !row) f.focus(); }, 50);
+  setTimeout(() => { const f = bg.querySelector("input[type=text],textarea"); if (f && !row) f.focus({preventScroll:true}); }, 50);
   return bg;
 }
 function confirmBox(msg){
@@ -1069,7 +1066,6 @@ function viewProject(dir, r){
   <div class="chd">${r["Num"] ? `<span>${esc(r["Num"])}</span>` : ""}<h1>${esc(String(r["Title"]).toUpperCase())}</h1></div>
   <div class="cline" id="cweek">${weekLine(itemWeek(r))}</div>
   <div class="cline" id="cdate"><span>Scheduled</span><span id="cdv">${dateLine(iso)}</span><input type="date" aria-label="Scheduled" value="${iso}"></div>
-  ${isURL(r["Folder"]) ? `<a class="cline" href="${esc(r["Folder"])}" target="_blank" rel="noopener"><span>Folder</span><i>Open</i></a>` : ""}
   ${String(r["Text"]||"").trim() ? `<div class="rtext" style="cursor:auto;min-height:0;margin-top:14px">${renderText(r["Text"])}</div>` : ""}
   <div class="edited">${r["Edited"] ? "Edited " + esc(r["Edited"]) : ""}</div>`;
   $("#cweek").onclick = () => dirForm(dir, itemRow(dir, id));
@@ -1166,18 +1162,16 @@ function addFab(label, fn){
 const mdY = iso => { const m = String(iso||"").match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[2]}/${m[3]}/${m[1]}` : iso; };
 function newFilm(preset={}, after){
   const hs = headers("Movies").filter(h=>!["ID","Edited","Poster"].includes(h));
-  const bg = document.createElement("div"); bg.className="sheet-bg";
-  bg.innerHTML = `<div class="sheet"><h3>New movie</h3><form>
+  const bs = bsheet(`<h3>New movie</h3><form>
     ${hs.map(h=>`<label class="f"><span>${esc(L(h))}</span>${h==="US release" ? `<input type="date" data-h="${esc(h)}" value="${esc(toISO(preset["US release"]||""))}">` : `<input type="text" data-h="${esc(h)}" value="${esc(preset[h] ?? (h==="Year" ? (toISO(preset["US release"]||"").slice(0,4) || new Date().getFullYear()) : ""))}">`}</label>`).join("")}
-    <div class="actions"><span></span><div class="row"><button type="button" class="btn" data-c>Cancel</button><button class="btn primary">Create</button></div></div></form></div>`;
-  document.body.appendChild(bg);
-  $("[data-c]",bg).onclick = () => bg.remove();
+    <div class="actions"><span></span><div class="row"><button type="button" class="btn" data-c>Cancel</button><button class="btn primary">Create</button></div></div></form>`), bg = bs.bg;
+  $("[data-c]",bg).onclick = () => bs.close();
   $("form",bg).onsubmit = async e => {
     e.preventDefault();
     const values = {}; bg.querySelectorAll("[data-h]").forEach(i => { values[i.dataset.h] = i.type==="date" ? mdY(i.value) : /Year|score/.test(i.dataset.h) && i.value.trim() && !isNaN(i.value) ? Number(i.value) : i.value; });
     if (!values["Title"]) { toast("Title is required"); return; }
     Q.push(Object.assign({k:"film|"+Date.now().toString(36), kind:"film", values, max:Math.max(0, ...rows("Movies").map(f => +f.ID||0)), t:Date.now(), tries:0}, after||{}));
-    qStore(); qSoon(0); bg.remove(); rerenderSafe();
+    qStore(); qSoon(0); bs.close(); rerenderSafe();
   };
 }
 
@@ -1791,7 +1785,7 @@ function bsheet(inner){
   document.body.appendChild(bg);
   const sh = $(".sheet", bg); let closed = false;
   requestAnimationFrame(() => requestAnimationFrame(() => bg.classList.add("in")));
-  const close = () => { if (closed) return; closed = true; sh.style.transition = ""; sh.style.transform = ""; bg.classList.remove("in"); setTimeout(() => { bg.remove(); bs.onClose && bs.onClose(); }, 300); };
+  const close = () => { if (closed) return; closed = true; bg.classList.add("out"); if (bg.contains(document.activeElement)) document.activeElement.blur(); sh.style.transition = ""; sh.style.transform = ""; bg.classList.remove("in"); setTimeout(() => { bg.remove(); bs.onClose && bs.onClose(); }, 300); };
   bg.addEventListener("click", e => { if (e.target === bg) close(); });
   let g = null;
   sh.addEventListener("touchstart", e => {
@@ -2194,7 +2188,7 @@ document.addEventListener("focusin", e => { if (e.target.closest("#view") && e.t
 document.addEventListener("blur", e => { if (e.target && e.target.matches && e.target.matches("textarea, input")) setTimeout(() => { if (!document.activeElement || !document.activeElement.matches("#view textarea, #view input")) document.body.classList.remove("editing"); }, 60); }, true);
 $("#back").onclick = () => goBack();
 $("#sync").onclick = async () => { if (DEMO || busy) return; try{ await load(true); rerender(); }catch(e){} };
-document.addEventListener("visibilitychange", () => { if (document.visibilityState==="visible" && !DEMO && API && !document.querySelector(".sheet-bg")) load(true).then(ch => { if (ch) rerender(); }).catch(()=>{}); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState==="visible" && !DEMO && API && !document.querySelector(".sheet-bg:not(.out)")) load(true).then(ch => { if (ch) rerender(); }).catch(()=>{}); });
 /* переход нажатием: плавное появление и страница сверху. Жест Safari «назад/вперёд» или кнопка Back:
    без появления (Safari уже показал страницу), главная встаёт на прежнее место */
 let NAVTAP = 0; const SCR = {};
@@ -2284,7 +2278,7 @@ document.addEventListener("touchstart", e => {
   eb = null;
   if (!STANDALONE || SWB || e.touches.length !== 1 || notesOpen() || !STK.length) return;
   const p = e.touches[0]; if (p.clientX > 22) return;
-  if (document.querySelector(".sheet-bg") || document.body.classList.contains("editing")) return;
+  if (document.querySelector(".sheet-bg:not(.out)") || document.body.classList.contains("editing")) return;
   if (e.target.closest && e.target.closest(".gwrap, input, textarea, select")) return;
   eb = {x0:p.clientX, y0:p.clientY, t0:Date.now(), on:false, dx:0, vis:null};
 }, {passive:true});
@@ -2356,7 +2350,7 @@ document.addEventListener("touchcancel", swEnd);
   sendAllNotes(1500);
   Q.forEach(e => (e.img||[]).forEach(f => idb("readonly", s => s.get(e.k+"|"+f)).then(u => { if (u) IMG.set(e.k+"|"+f, u); })));
   qSoon(800);
-  if (!DEMO && API && localStorage.getItem(LS_DATA)) { load(true).then(ch => { if (ch && !document.querySelector(".sheet-bg")) rerender(); }).catch(()=>{}); }
+  if (!DEMO && API && localStorage.getItem(LS_DATA)) { load(true).then(ch => { if (ch && !document.querySelector(".sheet-bg:not(.out)")) rerender(); }).catch(()=>{}); }
 })();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("./sw.js", {updateViaCache:"none"}).catch(()=>{});
 </script>
