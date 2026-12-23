@@ -437,7 +437,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 .two i{font-style:normal;font-weight:600;color:var(--accent)}
 .hlt mark{background:#ffe45c;color:#1c1b19;border-radius:0;padding:0;cursor:pointer}
 .ridx .hlb{margin-left:auto;padding:0 2px 5px}.ridx .hlb svg{display:block}
-.hlbtn{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(62px + env(safe-area-inset-bottom,0px));z-index:35;display:flex;align-items:center;gap:7px;border:0;border-radius:999px;background:#ffe45c;color:#1c1b19;font:inherit;font-size:15px;font-weight:700;padding:11px 20px;box-shadow:0 3px 12px rgba(0,0,0,.22);cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.hlbtn{position:fixed;left:0;top:0;white-space:nowrap;z-index:35;display:flex;align-items:center;gap:7px;border:0;border-radius:999px;background:#ffe45c;color:#1c1b19;font:inherit;font-size:15px;font-weight:700;padding:11px 20px;box-shadow:0 3px 12px rgba(0,0,0,.22);cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 .hlbtn.hidden{display:none}
 .hsec{font-size:13px;color:var(--muted);margin:18px 0 4px}.hsec:first-child{margin-top:0}
 .two+.fsticky{margin-top:8px;display:flow-root}
@@ -494,7 +494,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data44", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data45", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -639,7 +639,7 @@ async function readCache(){
   const c = await wait(idb("readonly", s => s.get("cache")), 2500);
   if (c && c.v === LS_DATA){ try{ const data = JSON.parse(c.json); dropOldCopies(); return {data, sig:c.sig}; }catch(e){} }
   /* первый запуск после переноса: берём прежнюю копию из localStorage */
-  for (const k of [LS_DATA, "movieapp.data43"]){
+  for (const k of [LS_DATA, "movieapp.data44", "movieapp.data43"]){
     try{ const t = localStorage.getItem(k); if (t){ const data = JSON.parse(t); saveCacheSoon(); return {data, sig:localStorage.getItem(k + ".sig")}; } }catch(e){}
   }
   return null;
@@ -1316,10 +1316,23 @@ function drawHL(P, dir, id){
   }).join("") || `<div class="empty">No highlights yet</div>`;
   if (!P.querySelector(".empty")) P.innerHTML = `<div class="text">${P.innerHTML}</div>`;
 }
-/* выделил текст пальцем: внизу появляется кнопка Highlight */
+/* выделил текст пальцем: над ним (и над меню iPhone с Copy) появляется кнопка Highlight */
 let HLSEL = null, hlTimer = 0, hlHold = false;
 const hlBtn = Object.assign(document.createElement("button"), {className:"hlbtn hidden", type:"button", innerHTML:icon.mark + "Highlight"});
 document.body.appendChild(hlBtn);
+/* место кнопки: над выделением с запасом под меню iPhone (HLMENU); наверху нет места, тогда под выделением; не ниже нижнего меню */
+const HLMENU = 62;
+function hlPlace(){
+  const s = getSelection(); if (!HLSEL || !s.rangeCount || s.isCollapsed) return;
+  const r = s.getRangeAt(0).getBoundingClientRect(), w = hlBtn.offsetWidth, h = hlBtn.offsetHeight, fs = $(".fsticky"), nav = $(".nav");
+  const head = Math.max($(".top").getBoundingClientRect().bottom, fs && fs.getBoundingClientRect().top < 120 ? fs.getBoundingClientRect().bottom : 0), foot = nav && nav.offsetHeight ? nav.getBoundingClientRect().top : innerHeight;
+  let y = r.top - HLMENU - h;
+  if (y < head + 6) y = r.bottom + (r.top < 110 ? HLMENU + 18 : 18); // выделение у самого верха: меню iPhone тоже уходит вниз
+  y = Math.max(head + 6, Math.min(y, foot - h - 10));
+  const x = Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width/2 - w/2));
+  hlBtn.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
+}
+addEventListener("scroll", () => { if (HLSEL) hlPlace(); }, {passive:true});
 function hlHide(){ clearTimeout(hlTimer); HLSEL = null; hlBtn.classList.add("hidden"); }
 document.addEventListener("selectionchange", () => {
   const box = $("#panel .hlt"), s = getSelection(), out = [];
@@ -1339,7 +1352,7 @@ document.addEventListener("selectionchange", () => {
     });
   }
   clearTimeout(hlTimer);
-  if (out.length){ HLSEL = {box, out}; hlBtn.classList.remove("hidden"); }
+  if (out.length){ HLSEL = {box, out}; hlBtn.classList.remove("hidden"); hlPlace(); }
   else if (!hlHold) hlTimer = setTimeout(hlHide, box ? 350 : 0); // запас, чтобы касание кнопки успело сработать
 });
 hlBtn.addEventListener("pointerdown", e => { hlHold = true; clearTimeout(hlTimer); e.preventDefault(); });
