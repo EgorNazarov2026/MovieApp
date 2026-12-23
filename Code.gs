@@ -56,7 +56,9 @@ function run_(req, res, touched) {
     case 'delete':     touch_(touched, req.sheet, req.row, null); deleteRow_(req.sheet, req.row, req.expect); break;
     case 'newFilm':    res.id = newFilm_(req.values); touched[res.id] = true; break;
     case 'deleteFilm': deleteFilm_(req.id); break;
-    case 'upload':     res.url = upload_(req.name, req.mime, req.data); break;
+    case 'upload':     if (req.thumb) { var up = addThumb_(req); res.url = up.url; res.file = up.file; } else res.url = upload_(req.name, req.mime, req.data); break;
+    case 'thumbs':     res.thumbs = listThumbs_(req.sheet, req.id); break;
+    case 'setThumb':   res.url = setThumb_(req.sheet, req.id, req.file); break;
     case 'folders':    wantFolder_(req.sheet, req.id); break;
     case 'migrateResearch': res.migrated = migrateResearch_(); break;
     default: throw new Error('Unknown action: ' + req.action);
@@ -189,30 +191,96 @@ function child_(parent, name) {
   return it.hasNext() ? it.next() : parent.createFolder(name);
 }
 
-/* создаёт папку проекта и пишет ссылку в столбец Folder; если папка уже есть, приводит её название к названию проекта */
-function projectFolder_(sheet, id) {
-  var sh = sheet_(sheet), hs = headers_(sh), cId = hs.indexOf('ID'), cT = hs.indexOf('Title'), cF = hs.indexOf('Folder');
-  if (cF === -1 || sh.getLastRow() < 2) return '';
+function projectRow_(sheet, id) {
+  if (PROJECT_DIRS.indexOf(sheet) === -1) throw new Error('No folders for "' + sheet + '"');
+  var sh = sheet_(sheet), hs = headers_(sh), c = function (n) { return hs.indexOf(n); };
+  if (sh.getLastRow() < 2) return null;
   var vals = sh.getRange(2, 1, sh.getLastRow() - 1, hs.length).getValues();
-  for (var i = 0; i < vals.length; i++) {
-    if (String(vals[i][cId]) !== String(id)) continue;
-    var title = String(vals[i][cT]).trim().toUpperCase();
-    if (!title) return '';
-    var link = String(vals[i][cF]), m = link.match(/folders\/([\w-]+)/);
-    if (m) {
-      var old = DriveApp.getFolderById(m[1]), num = (old.getName().match(/^\d+/) || [''])[0], want = (num ? num + ' ' : '') + title;
-      if (old.getName() !== want) old.setName(want);
-      return link;
-    }
-    var dir = child_(DriveApp.getFolderById(IMG_FOLDER_ID).getParents().next(), sheet), max = 0, it = dir.getFolders();
-    while (it.hasNext()) { var n = parseInt(it.next().getName(), 10); if (n > max) max = n; }
-    var f = dir.createFolder((max + 1) + ' ' + title);
-    link = f.getUrl();
-    sh.getRange(i + 2, cF + 1).setValue(link);
-    SUBFOLDERS.forEach(function (x) { f.createFolder(x); });
+  for (var i = 0; i < vals.length; i++) if (String(vals[i][c('ID')]) === String(id)) {
+    var row = vals[i], n = i + 2;
+    return {
+      all: vals, c: c,
+      get: function (h) { return c(h) === -1 ? '' : String(row[c(h)]); },
+      set: function (h, v) { if (c(h) !== -1) { sh.getRange(n, c(h) + 1).setValue(v); row[c(h)] = v; } }
+    };
+  }
+  return null;
+}
+
+/* порядковый номер и папка проекта. Номер ставится один раз и не меняется; ссылка на папку в столбце Folder.
+   Если папка уже есть, её название приводится к названию проекта. */
+function projectFolder_(sheet, id) {
+  var r = projectRow_(sheet, id);
+  if (!r) return '';
+  var title = r.get('Title').trim().toUpperCase();
+  if (!title) return '';
+  var link = r.get('Folder'), m = link.match(/folders\/([\w-]+)/), num = r.get('Num');
+  if (m) {
+    var old = DriveApp.getFolderById(m[1]);
+    if (!num) { num = (old.getName().match(/^\d+/) || [''])[0]; if (num) r.set('Num', num); }
+    var want = (num ? num + ' ' : '') + title;
+    if (old.getName() !== want) old.setName(want);
     return link;
   }
-  return '';
+  var dir = child_(DriveApp.getFolderById(IMG_FOLDER_ID).getParents().next(), sheet);
+  if (!num) {
+    var max = 0, it = dir.getFolders();
+    while (it.hasNext()) { var n = parseInt(it.next().getName(), 10); if (n > max) max = n; }
+    if (r.c('Num') !== -1) r.all.forEach(function (x) { var k = parseInt(x[r.c('Num')], 10); if (k > max) max = k; });
+    num = max + 1;
+    r.set('Num', String(num));
+  }
+  var f = dir.createFolder(num + ' ' + title);
+  link = f.getUrl();
+  r.set('Folder', link);
+  SUBFOLDERS.forEach(function (x) { f.createFolder(x); });
+  return link;
+}
+
+/* ---------- обложки проекта: папка «1 ThumbNail» ----------
+   Файлы проекта остаются закрытыми. Выбранная обложка копируется в «Movie App IMG», оттуда её показывает приложение. */
+function thumbFolder_(sheet, id) {
+  var link = projectFolder_(sheet, id), m = String(link).match(/folders\/([\w-]+)/);
+  if (!m) throw new Error('No project folder');
+  return child_(DriveApp.getFolderById(m[1]), SUBFOLDERS[0]);
+}
+
+function listThumbs_(sheet, id) {
+  var it = thumbFolder_(sheet, id).getFiles(), out = [];
+  while (it.hasNext() && out.length < 60) {
+    var f = it.next();
+    if (!/^image\//.test(f.getMimeType())) continue;
+    var b = null;
+    try { b = f.getSize() <= 400000 ? f.getBlob() : f.getThumbnail(); } catch (e) {}
+    out.push({ file: f.getId(), name: f.getName(), t: f.getDateCreated().getTime(), data: b ? 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes()) : '' });
+  }
+  return out.sort(function (a, b) { return a.t - b.t; });
+}
+
+function setThumb_(sheet, id, fileId) {
+  var folder = thumbFolder_(sheet, id), r = projectRow_(sheet, id), f = DriveApp.getFileById(fileId), ps = f.getParents(), ok = false;
+  while (ps.hasNext()) if (ps.next().getId() === folder.getId()) ok = true;
+  if (!ok) throw new Error('The picture is not in the project folder');
+  var old = r.get('Thumbnail');
+  if (r.get('Thumb file') === fileId && old) return old;
+  var img = DriveApp.getFolderById(IMG_FOLDER_ID), mark = 'thumb ' + sheet + ' ' + id + ' ';
+  var c = f.makeCopy(mark + f.getName(), img), url = 'https://drive.google.com/thumbnail?id=' + c.getId() + '&sz=w1600';
+  r.set('Thumbnail', url);
+  r.set('Thumb file', fileId);
+  /* прежняя копия больше не нужна; сам файл в папке проекта остаётся */
+  var m = old.match(/[?&]id=([\w-]+)/);
+  if (m) try { var o = DriveApp.getFileById(m[1]); if (o.getName().indexOf(mark) === 0) o.setTrashed(true); } catch (e) {}
+  return url;
+}
+
+function addThumb_(req) {
+  var cache = CacheService.getScriptCache(), key = 'up:' + req.cid, done = req.cid && cache.get(key);
+  if (!done) {
+    var blob = Utilities.newBlob(Utilities.base64Decode(req.data), req.mime || 'image/jpeg', req.name || 'thumbnail.jpg');
+    done = thumbFolder_(req.sheet, req.id).createFile(blob).getId();
+    if (req.cid) cache.put(key, done, 21600);
+  }
+  return { file: done, url: setThumb_(req.sheet, req.id, done) };
 }
 
 /* ---------- время последнего изменения фильма ---------- */

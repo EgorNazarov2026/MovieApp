@@ -408,6 +408,25 @@ textarea.paste,.rv .tagl input{font-size:16px}
 .dh{font-size:21px;line-height:1.25;margin:18px 0 4px}
 .dsub{color:var(--muted);font-size:14px;margin:0 0 6px}
 .dimg{display:block;max-width:100%;border-radius:12px;margin:14px 0}
+/* карточка CloseUp */
+.cthumb{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;margin:14px 0 16px;background:var(--surface2);-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;cursor:pointer}
+.cthumb img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.cadd{display:flex;align-items:center;justify-content:center;height:100%;color:var(--muted);font-weight:600;font-size:16px;border:1.5px dashed var(--line);border-radius:14px}
+.chd{display:flex;gap:12px;align-items:baseline;margin-bottom:18px}
+.chd span,.chd h1{font-family:"Unbounded",system-ui,sans-serif;font-weight:700;font-size:21px;line-height:1.2;margin:0}
+.chd span{color:var(--muted)}
+.cline{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;border-top:1px solid var(--line);font-size:17px;color:inherit;text-decoration:none}
+.cline:last-of-type{border-bottom:1px solid var(--line)}
+.cline b{font-weight:700}.cline i{font-style:normal;font-weight:600;color:var(--accent)}
+.cline input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;margin:0}
+.cline input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%}
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px 14px;padding:6px 5px 10px}
+.tgrid button{border:0;background:none;padding:0;font:inherit;text-align:left;color:inherit;min-width:0;cursor:pointer}
+.tgrid .t{display:block;aspect-ratio:16/9;border-radius:9px;overflow:hidden;background:var(--surface2)}
+.tgrid img{width:100%;height:100%;object-fit:cover;display:block}
+.tgrid em{display:block;font-style:normal;font-size:13px;color:var(--muted);margin-top:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tgrid .on .t{box-shadow:0 0 0 2px var(--bg),0 0 0 5px var(--ink)}
+.tgrid .on em{color:var(--ink);font-weight:700}
 </style>
 </head>
 <body>
@@ -434,7 +453,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data37", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data38", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -662,7 +681,9 @@ function qImage(sheet, key, field, d){
   const id = sheet + "|" + key + "|" + field, url = "data:" + d.mime + ";base64," + d.b64;
   IMG.set(id, url); idb("readwrite", s => s.put(url, id));
   const e = qPut({sheet, key, row:(findRow(DATA, sheet, key)||{})._row||0});
-  if (!e.img.includes(field)) e.img.push(field); qStore();
+  if (!e.img.includes(field)) e.img.push(field);
+  if (field==="Thumbnail"){ e.pick = ""; e.cid = Date.now().toString(36) + Math.random().toString(36).slice(2,6); e.name = d.name; }
+  qStore();
   if (sheet==="Movies"){ const f = filmById(key); if (f) localPoster[f.ID] = {url:f["Poster"], data:url}; }
 }
 function applyQ(){
@@ -672,7 +693,7 @@ function applyQ(){
     const t = DATA[e.sheet]; if (!t) return;
     const r = findRow(DATA, e.sheet, e.key);
     if (e.del){ if (r) t.rows = t.rows.filter(x => x !== r); }
-    else if (r) Object.assign(r, e.values);
+    else if (r){ Object.assign(r, e.values); if (e.pick) r["Thumb file"] = e.pick; }
     else if (e.isNew) t.rows.push(Object.assign({_row:0, [t.headers[0]]:e.key}, e.values));
   });
 }
@@ -692,7 +713,7 @@ async function qRun(){
     try{
       if (e.kind==="film") await qFilm(e); else await qRow(e);
       if (e.kind==="film") Q = Q.filter(x => x !== e);
-      else if (e.t === t && !e.img.length) e.ok = Date.now();
+      else if (e.t === t && !e.img.length && !e.pick) e.ok = Date.now();
       else { e.isNew = false; e.row = 0; e.tries = 0; qAgain = true; }
       qStore(); saveCache();
       if (e.kind==="film") rerenderSafe();
@@ -704,7 +725,7 @@ async function qRun(){
   qAgain = false;
 }
 async function qRow(e){
-  for (const f of e.img.slice()){
+  for (const f of e.img.filter(x => x !== "Thumbnail")){
     const id = e.k + "|" + f, url = IMG.get(id) || await idb("readonly", s => s.get(id));
     if (url){
       const m = url.match(/^data:([^;]+);base64,(.*)$/);
@@ -721,6 +742,17 @@ async function qRow(e){
   if (e.del){ if (row) await api({action:"delete", sheet:e.sheet, row, expect:e.key}); return; }
   if (row){ if (Object.keys(e.values).length) await api({action:"update", sheet:e.sheet, row, expect:e.key, values:e.values, lite:true}); }
   else if (e.isNew) await api({action:"append", sheet:e.sheet, values:Object.assign({[keyOf(e.sheet)]:e.key}, e.values)});
+  /* обложка: только после того, как сама запись уже в таблице */
+  const id = e.k + "|Thumbnail", set = r => { e.values["Thumbnail"] = r.url; const x = findRow(DATA, e.sheet, e.key); if (x){ x["Thumbnail"] = r.url; if (r.file) x["Thumb file"] = r.file; } };
+  if (e.img.includes("Thumbnail")){
+    const cid = e.cid, url = IMG.get(id) || await idb("readonly", s => s.get(id)), m = url && url.match(/^data:([^;]+);base64,(.*)$/);
+    if (m){
+      const r = await api({action:"upload", thumb:true, sheet:e.sheet, id:e.key, cid, name:e.name||"thumbnail.jpg", mime:m[1], data:m[2], lite:true});
+      if (e.cid === cid && !e.pick){ e.img = e.img.filter(x => x !== "Thumbnail"); idb("readwrite", s => s.delete(id)); set(r); }
+    } else e.img = e.img.filter(x => x !== "Thumbnail");
+    qStore();
+  }
+  if (e.pick){ const p = e.pick, r = await api({action:"setThumb", sheet:e.sheet, id:e.key, file:p, lite:true}); if (e.pick === p){ e.pick = ""; set({url:r.url, file:p}); } qStore(); }
 }
 /* новый фильм: номер даёт таблица */
 async function qFilm(e){
@@ -970,7 +1002,25 @@ function goDir(h){
   if (STANDALONE) STK.splice(0).forEach(dropSnap);
   showPage(y);
 }
-const dayName = v => { const d = toISO(v); return d ? `${+d.slice(8)} ${MONTHS_EN[+d.slice(5,7)-1]}${+d.slice(0,4)===new Date().getFullYear() ? "" : " " + d.slice(0,4)}` : ""; };
+const dayName = v => { const d = toISO(v); return d ? `${+d.slice(8)} ${MON3[+d.slice(5,7)-1]}${+d.slice(0,4)===new Date().getFullYear() ? "" : " " + d.slice(0,4)}` : ""; };
+const MON3 = MONTHS_EN.map(m => m.slice(0,3)), DAY3 = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+/* недели как в таблице «2027 Calendar»: с воскресенья по субботу, первая та, в которой 1 января */
+const utc = iso => new Date(iso + "T12:00:00Z"), plusDays = (d, n) => new Date(d.getTime() + n*864e5);
+function weekOf(iso){
+  const d = utc(iso), a = plusDays(d, -d.getUTCDay()), b = plusDays(a, 6);
+  const j = new Date(Date.UTC(b.getUTCFullYear(), 0, 1, 12)), a1 = plusDays(j, -j.getUTCDay());
+  const f = x => MON3[x.getUTCMonth()] + " " + x.getUTCDate(), y = x => " " + x.getUTCFullYear();
+  return {start:a.toISOString().slice(0,10), n:Math.round((a - a1) / 6048e5) + 1,
+    span:a.getUTCMonth()===b.getUTCMonth() ? f(a) + " - " + b.getUTCDate() : f(a) + " - " + f(b), full:f(a) + y(a) + " - " + f(b) + y(b)};
+}
+/* неделя записи: по дате выхода, а если её нет, по выбранному окну (столбец Window) */
+function itemWeek(r){
+  const d = toISO(r["Date"]); if (d) return weekOf(d);
+  const m = String(r["Window"]||"").match(/^([A-Z][a-z]{2}) (\d{1,2}) (\d{4})/), k = m ? MON3.indexOf(m[1]) : -1;
+  return k < 0 ? null : weekOf(isoOf(+m[3], k+1, +m[2]));
+}
+const weekVals = w => ({"Week": w ? w.n + " week" : "", "Window": w ? w.full : ""});
+const SYSCOL = ["ID","Edited","Folder","Num","Week","Window","Thumbnail","Thumb file"];
 const itemRow = (dir, id) => rows(dir).find(r => String(r.ID)===String(id));
 const itemSub = r => [r["Format"], r["Topic"], dayName(r["Date"])].filter(Boolean).join(" · ");
 function viewDir(dir){
@@ -984,16 +1034,113 @@ function dirForm(dir, row){
   if (!headers(dir).length){ toast("No connection. Try again."); return; }
   const preset = row ? {} : {"ID": Date.now().toString(36)};
   Object.defineProperty(preset, "Edited", {enumerable:true, get:nowStamp});
-  sheetForm({title:(row ? "" : "New ") + dir, sheet:dir, row, preset, hide:["ID","Edited","Folder"], need:"Title",
+  const bg = sheetForm({title:(row ? "" : "New ") + dir, sheet:dir, row, preset, hide:SYSCOL, need:"Title",
     onDone: () => { if (row && !itemRow(dir, row.ID)) goBack(); else rerender(); }});
+  if (headers(dir).includes("Window")) weekField(bg, row);
+}
+/* поле недели в окне CloseUp: дата сама ставит неделю; можно выбрать только неделю */
+function weekField(bg, row){
+  const di = $('[data-h="Date"]', bg), lab = di.closest("label"); lab.querySelector("span").textContent = "Scheduled";
+  const cur = row ? itemWeek(row) : null, from = weekOf(todayISO()).start, base = cur && cur.start < from ? cur.start : from;
+  let o = `<option value=""></option>`;
+  for (let i = 0; i < 80; i++){ const w = weekOf(plusDays(utc(base), i*7).toISOString().slice(0,10)); o += `<option value="${w.full}" data-s="${w.start}">${w.n} week, ${w.span}</option>`; }
+  lab.insertAdjacentHTML("afterend", `<label class="f"><span>Week</span><select data-h="Window">${o}</select></label><input type="text" data-h="Week" style="display:none">`);
+  const sel = $('[data-h="Window"]', bg), wk = $('[data-h="Week"]', bg);
+  const put = w => { if (w && ![...sel.options].some(x => x.value===w.full)) sel.add(new Option(`${w.n} week, ${w.span}`, w.full)); sel.value = w ? w.full : ""; wk.value = w ? w.n + " week" : ""; };
+  put(cur);
+  di.addEventListener("change", () => { if (di.value) put(weekOf(di.value)); });
+  sel.addEventListener("change", () => {
+    const m = sel.selectedOptions[0], w = m && m.value ? itemWeek({"Window":m.value}) : null; wk.value = w ? w.n + " week" : "";
+    if (di.value && (!w || weekOf(di.value).start !== w.start)) di.value = "";
+  });
+}
+/* ============ карточка CloseUp ============ */
+const dateLine = iso => iso ? `<b>${DAY3[utc(iso).getUTCDay()]}, ${+iso.slice(8)} ${MON3[+iso.slice(5,7)-1]}</b>` : "<i>Set date</i>";
+const weekLine = w => w ? `<span>${w.n} week</span><b>${w.span}</b>` : "<span>Week</span><i>Set week</i>";
+function thumbHTML(dir, r){
+  const loc = IMG.get(dir+"|"+r.ID+"|Thumbnail"), src = r["Thumbnail"];
+  if (loc) return `<img src="${esc(loc)}" alt="">`;
+  if (isURL(src)){ const u = posterURL(src, 1000); return `<img src="${esc(u)}" data-k="${esc(u)}" data-src="${esc(src)}" data-w="1000" alt="" onload="posterOk(this)" onerror="posterRetry(this)">`; }
+  return `<div class="cadd">+ Thumbnail</div>`;
+}
+function viewProject(dir, r){
+  const id = r.ID, iso = toISO(r["Date"]);
+  $("#view").innerHTML = `<div class="cthumb" id="cthumb">${thumbHTML(dir, r)}</div>
+  <div class="chd">${r["Num"] ? `<span>${esc(r["Num"])}</span>` : ""}<h1>${esc(String(r["Title"]).toUpperCase())}</h1></div>
+  <div class="cline" id="cweek">${weekLine(itemWeek(r))}</div>
+  <div class="cline" id="cdate"><span>Scheduled</span><span id="cdv">${dateLine(iso)}</span><input type="date" aria-label="Scheduled" value="${iso}"></div>
+  ${isURL(r["Folder"]) ? `<a class="cline" href="${esc(r["Folder"])}" target="_blank" rel="noopener"><span>Folder</span><i>Open</i></a>` : ""}
+  ${String(r["Text"]||"").trim() ? `<div class="rtext" style="cursor:auto;min-height:0;margin-top:14px">${renderText(r["Text"])}</div>` : ""}
+  <div class="edited">${r["Edited"] ? "Edited " + esc(r["Edited"]) : ""}</div>`;
+  $("#cweek").onclick = () => dirForm(dir, itemRow(dir, id));
+  $("#cdate input").onchange = e => {
+    const v = e.target.value, w = v ? weekOf(v) : itemWeek(itemRow(dir, id));
+    qPut({sheet:dir, key:id, values:Object.assign({"Date":v, "Edited":nowStamp()}, weekVals(w)), row:itemRow(dir, id)._row||0});
+    $("#cdv").innerHTML = dateLine(v); $("#cweek").innerHTML = weekLine(w);
+  };
+  const el = $("#cthumb"), items = [["Edit", () => dirForm(dir, itemRow(dir, id))], ["Change thumb", () => changeThumb(dir, id)], ["Add thumbnail", () => addThumb(dir, id)]];
+  longMenu(el, items, () => { const x = itemRow(dir, id); if (!isURL(x["Thumbnail"]) && !IMG.get(dir+"|"+id+"|Thumbnail")) addThumb(dir, id); });
+}
+/* меню по долгому нажатию; короткое нажатие: onTap */
+function longMenu(el, items, onTap){
+  let timer = 0, long = false, x0 = 0, y0 = 0;
+  const open = () => {
+    long = true; haptic();
+    document.querySelectorAll(".pmenu").forEach(m => m.remove());
+    const r = el.getBoundingClientRect(), m = document.createElement("div"); m.className = "pmenu";
+    m.style.left = (r.left + scrollX) + "px"; m.style.top = (r.bottom + scrollY + 6) + "px";
+    m.innerHTML = items.map((x, i) => `<button data-i="${i}">${x[0]}</button>`).join("");
+    document.body.appendChild(m);
+    const off = () => { m.remove(); document.removeEventListener("pointerdown", close, true); removeEventListener("hashchange", off); };
+    const close = ev => { if (!m.contains(ev.target)) off(); };
+    setTimeout(() => document.addEventListener("pointerdown", close, true), 0); addEventListener("hashchange", off);
+    m.onclick = ev => { const b = ev.target.closest("[data-i]"); if (!b) return; off(); items[+b.dataset.i][1](); };
+  };
+  el.addEventListener("pointerdown", e => { long = false; x0 = e.clientX; y0 = e.clientY; clearTimeout(timer); timer = setTimeout(open, 480); });
+  el.addEventListener("pointermove", e => { if (Math.hypot(e.clientX-x0, e.clientY-y0) > 10) clearTimeout(timer); });
+  ["pointerup","pointerleave","pointercancel"].forEach(ev => el.addEventListener(ev, () => clearTimeout(timer)));
+  el.addEventListener("contextmenu", e => e.preventDefault());
+  el.addEventListener("click", () => { if (!long && onTap) onTap(); });
+}
+const drawThumb = (dir, id) => { const el = $("#cthumb"), r = itemRow(dir, id); if (el && r && location.hash === "#/d/"+dir+"/"+encodeURIComponent(id)) el.innerHTML = thumbHTML(dir, r); };
+function addThumb(dir, id){
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    try{ const d = await shrink(f); d.name = f.name.replace(/\.[^.]*$/, "") + ".jpg"; qImage(dir, id, "Thumbnail", d); delete THUMBS[id]; drawThumb(dir, id); }
+    catch(e){ toast("Could not read the picture", 3000); }
+  };
+  inp.click();
+}
+const THUMBS = {};
+async function changeThumb(dir, id){
+  const bs = bsheet(`<h3>Change thumb</h3><div id="tg"><div class="empty"><span class="spin"></span></div></div>`), box = $("#tg", bs.sh);
+  const draw = list => {
+    const cur = String((itemRow(dir, id)||{})["Thumb file"]||"");
+    box.innerHTML = list.length ? `<div class="tgrid">${list.map((x, i) => `<button type="button" data-i="${i}" class="${x.file===cur?"on":""}"><span class="t">${x.data ? `<img src="${esc(x.data)}" alt="">` : ""}</span><em>${esc(x.name.replace(/\.[^.]*$/, ""))}</em></button>`).join("")}</div>` : `<div class="empty">No thumbnails in the folder yet</div>`;
+    box.onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; const x = list[+b.dataset.i]; bs.close(); if (x.file !== cur) pickThumb(dir, id, x); };
+  };
+  if (THUMBS[id]) draw(THUMBS[id]);
+  if (DEMO){ draw(THUMBS[id]||[]); return; }
+  try{ const r = await api({action:"thumbs", sheet:dir, id, lite:true}); THUMBS[id] = r.thumbs || []; if (bs.bg.isConnected) draw(THUMBS[id]); }
+  catch(e){ if (!THUMBS[id]) box.innerHTML = `<div class="empty">No connection. Try again.</div>`; }
+}
+function pickThumb(dir, id, x){
+  const k = dir+"|"+id+"|Thumbnail";
+  if (x.data) IMG.set(k, x.data); else IMG.delete(k);
+  idb("readwrite", s => s.delete(k));
+  const e = qPut({sheet:dir, key:id, row:(itemRow(dir, id)||{})._row||0});
+  e.pick = x.file; e.img = e.img.filter(f => f !== "Thumbnail"); qStore(); applyQ(); drawThumb(dir, id);
 }
 function viewItem(dir, id){
   const r = itemRow(dir, id);
   if (!r){ setTop("", true); $("#view").innerHTML = `<div class="empty">Not found</div>`; return; }
-  setTop("", true, () => dirForm(dir, itemRow(dir, id)));
+  const proj = headers(dir).includes("Thumbnail");
+  setTop("", true, proj ? null : () => dirForm(dir, itemRow(dir, id)));
+  if (proj){ document.title = r["Title"] + " · Movie App"; return viewProject(dir, r); }
   document.title = r["Title"] + " · Movie App";
   const pic = IMG.get(dir+"|"+r.ID+"|Picture") || (isURL(r["Picture"]) ? r["Picture"] : "");
-  const body = headers(dir).filter(h => !["ID","Title","Date","Format","Topic","Edited","Folder"].includes(h) && String(r[h] ?? "").trim() !== "").map(h => {
+  const body = headers(dir).filter(h => !["Title","Date","Format","Topic", ...SYSCOL].includes(h) && String(r[h] ?? "").trim() !== "").map(h => {
     const v = String(r[h]);
     if (h === "Picture") return "";
     return `<div class="lab" style="margin-top:16px">${esc(h)}</div>${isURL(v) && !/\s/.test(v.trim()) ? `<p style="margin:4px 0"><a href="${esc(v.trim())}" target="_blank" rel="noopener">${esc(v.trim())}</a></p>` : `<div class="rtext" style="cursor:auto;min-height:0">${renderText(v)}</div>`}`;
@@ -1612,7 +1759,7 @@ function viewSearch(q0){
       if (["Templates","Status"].includes(sheet)) return;
       s.rows.forEach(r => {
         const isDir = DIRS.includes(sheet);
-        const text = s.headers.filter(h => isDir ? !["ID","Edited","Folder","Picture"].includes(h) : !(h==="Title" && ["Research","Review texts","Notes"].includes(sheet))).map(h=>r[h]).filter(v=>v!==""&&v!=null).join(" · ");
+        const text = s.headers.filter(h => isDir ? !["Picture", ...SYSCOL].includes(h) : !(h==="Title" && ["Research","Review texts","Notes"].includes(sheet))).map(h=>r[h]).filter(v=>v!==""&&v!=null).join(" · ");
         const nt = norm(text);
         if (!words.every(w=>nt.includes(w))) return;
         const id = sheet==="Movies" ? r.ID : fid(r);
