@@ -434,7 +434,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data36", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data37", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -984,7 +984,7 @@ function dirForm(dir, row){
   if (!headers(dir).length){ toast("No connection. Try again."); return; }
   const preset = row ? {} : {"ID": Date.now().toString(36)};
   Object.defineProperty(preset, "Edited", {enumerable:true, get:nowStamp});
-  sheetForm({title:(row ? "" : "New ") + dir, sheet:dir, row, preset, hide:["ID","Edited"], need:"Title",
+  sheetForm({title:(row ? "" : "New ") + dir, sheet:dir, row, preset, hide:["ID","Edited","Folder"], need:"Title",
     onDone: () => { if (row && !itemRow(dir, row.ID)) goBack(); else rerender(); }});
 }
 function viewItem(dir, id){
@@ -993,12 +993,12 @@ function viewItem(dir, id){
   setTop("", true, () => dirForm(dir, itemRow(dir, id)));
   document.title = r["Title"] + " · Movie App";
   const pic = IMG.get(dir+"|"+r.ID+"|Picture") || (isURL(r["Picture"]) ? r["Picture"] : "");
-  const body = headers(dir).filter(h => !["ID","Title","Date","Format","Topic","Edited"].includes(h) && String(r[h] ?? "").trim() !== "").map(h => {
+  const body = headers(dir).filter(h => !["ID","Title","Date","Format","Topic","Edited","Folder"].includes(h) && String(r[h] ?? "").trim() !== "").map(h => {
     const v = String(r[h]);
     if (h === "Picture") return "";
     return `<div class="lab" style="margin-top:16px">${esc(h)}</div>${isURL(v) && !/\s/.test(v.trim()) ? `<p style="margin:4px 0"><a href="${esc(v.trim())}" target="_blank" rel="noopener">${esc(v.trim())}</a></p>` : `<div class="rtext" style="cursor:auto;min-height:0">${renderText(v)}</div>`}`;
   }).join("");
-  $("#view").innerHTML = `<h1 class="ttl-u dh">${esc(r["Title"])}</h1><p class="dsub">${esc([dir, itemSub(r) || "No date"].join(" · "))}</p>${pic ? `<img class="dimg" src="${esc(pic)}" alt="">` : ""}${body}
+  $("#view").innerHTML = `<h1 class="ttl-u dh">${esc(r["Title"])}</h1><p class="dsub">${esc([dir, itemSub(r) || "No date"].join(" · "))}</p>${pic ? `<img class="dimg" src="${esc(pic)}" alt="">` : ""}${isURL(r["Folder"]) ? `<a class="btn small" style="margin:8px 0 2px" href="${esc(r["Folder"])}" target="_blank" rel="noopener">Open folder</a>` : ""}${body}
   <div class="edited">${r["Edited"] ? "Edited " + esc(r["Edited"]) : ""}</div>`;
 }
 function viewLibrary(){
@@ -1612,7 +1612,7 @@ function viewSearch(q0){
       if (["Templates","Status"].includes(sheet)) return;
       s.rows.forEach(r => {
         const isDir = DIRS.includes(sheet);
-        const text = s.headers.filter(h => isDir ? !["ID","Edited"].includes(h) : !(h==="Title" && ["Research","Review texts","Notes"].includes(sheet))).map(h=>r[h]).filter(v=>v!==""&&v!=null).join(" · ");
+        const text = s.headers.filter(h => isDir ? !["ID","Edited","Folder","Picture"].includes(h) : !(h==="Title" && ["Research","Review texts","Notes"].includes(sheet))).map(h=>r[h]).filter(v=>v!==""&&v!=null).join(" · ");
         const nt = norm(text);
         if (!words.every(w=>nt.includes(w))) return;
         const id = sheet==="Movies" ? r.ID : fid(r);

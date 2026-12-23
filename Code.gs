@@ -10,6 +10,10 @@ var STATUS_SHEET = 'Status';
 var CAL_NAME = 'Movie App';                 // календарь Google, куда уходят публикации
 var APP_URL = 'https://egornazarov2026.github.io/MovieApp/#/film/';
 var NEED_SYNC = false;
+/* рубрики, у которых на каждый проект заводится папка на Google Drive: Movie App / CloseUp / 1 НАЗВАНИЕ / ... */
+var PROJECT_DIRS = ['CloseUp'];
+var SUBFOLDERS = [['1 ThumbNail', ['RU', 'EN']], ['2 images'], ['3 video'], ['4 text'], ['5 sound'], ['6 other']];
+var NEED_FOLDERS = {};
 
 /* ---------- вход ---------- */
 
@@ -32,6 +36,7 @@ function doPost(e) {
     }
     stamp_(touched);
     SpreadsheetApp.flush();
+    Object.keys(NEED_FOLDERS).forEach(function (k) { try { res.folder = projectFolder_(NEED_FOLDERS[k].sheet, NEED_FOLDERS[k].id); } catch (e) { res.folderError = String(e && e.message || e); } });
     if (NEED_SYNC) { try { res.cal = syncCalendar_(); } catch (e) { res.calError = String(e && e.message || e); } }
     res.ok = true;
     if (!req.lite) res.data = readAll_();
@@ -46,12 +51,13 @@ function doPost(e) {
 function run_(req, res, touched) {
   if (['Schedule', 'Status', 'Movies'].indexOf(req.sheet) !== -1 || req.action === 'newFilm' || req.action === 'deleteFilm') NEED_SYNC = true;
   switch (req.action) {
-    case 'update':     touch_(touched, req.sheet, req.row, req.values); updateRow_(req.sheet, req.row, req.expect, req.values); break;
-    case 'append':     touch_(touched, req.sheet, null, req.values); appendRow_(req.sheet, req.values); break;
+    case 'update':     touch_(touched, req.sheet, req.row, req.values); updateRow_(req.sheet, req.row, req.expect, req.values); if (req.values && req.values['Title'] !== undefined) wantFolder_(req.sheet, req.expect); break;
+    case 'append':     touch_(touched, req.sheet, null, req.values); appendRow_(req.sheet, req.values); wantFolder_(req.sheet, req.values && req.values['ID']); break;
     case 'delete':     touch_(touched, req.sheet, req.row, null); deleteRow_(req.sheet, req.row, req.expect); break;
     case 'newFilm':    res.id = newFilm_(req.values); touched[res.id] = true; break;
     case 'deleteFilm': deleteFilm_(req.id); break;
     case 'upload':     res.url = upload_(req.name, req.mime, req.data); break;
+    case 'folders':    wantFolder_(req.sheet, req.id); break;
     case 'migrateResearch': res.migrated = migrateResearch_(); break;
     default: throw new Error('Unknown action: ' + req.action);
   }
@@ -170,6 +176,43 @@ function upload_(name, mime, base64) {
   // папка уже открыта по ссылке, файлы наследуют доступ; отдельная настройка может быть запрещена Google
   try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
   return 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w1600';
+}
+
+/* ---------- папки проектов ---------- */
+
+function wantFolder_(sheet, id) {
+  if (PROJECT_DIRS.indexOf(sheet) !== -1 && id) NEED_FOLDERS[sheet + '|' + id] = { sheet: sheet, id: id };
+}
+
+function child_(parent, name) {
+  var it = parent.getFoldersByName(name);
+  return it.hasNext() ? it.next() : parent.createFolder(name);
+}
+
+/* создаёт папку проекта и пишет ссылку в столбец Folder; если папка уже есть, приводит её название к названию проекта */
+function projectFolder_(sheet, id) {
+  var sh = sheet_(sheet), hs = headers_(sh), cId = hs.indexOf('ID'), cT = hs.indexOf('Title'), cF = hs.indexOf('Folder');
+  if (cF === -1 || sh.getLastRow() < 2) return '';
+  var vals = sh.getRange(2, 1, sh.getLastRow() - 1, hs.length).getValues();
+  for (var i = 0; i < vals.length; i++) {
+    if (String(vals[i][cId]) !== String(id)) continue;
+    var title = String(vals[i][cT]).trim().toUpperCase();
+    if (!title) return '';
+    var link = String(vals[i][cF]), m = link.match(/folders\/([\w-]+)/);
+    if (m) {
+      var old = DriveApp.getFolderById(m[1]), num = (old.getName().match(/^\d+/) || [''])[0], want = (num ? num + ' ' : '') + title;
+      if (old.getName() !== want) old.setName(want);
+      return link;
+    }
+    var dir = child_(DriveApp.getFolderById(IMG_FOLDER_ID).getParents().next(), sheet), max = 0, it = dir.getFolders();
+    while (it.hasNext()) { var n = parseInt(it.next().getName(), 10); if (n > max) max = n; }
+    var f = dir.createFolder((max + 1) + ' ' + title);
+    link = f.getUrl();
+    sh.getRange(i + 2, cF + 1).setValue(link);
+    SUBFOLDERS.forEach(function (x) { var s = f.createFolder(x[0]); (x[1] || []).forEach(function (y) { s.createFolder(y); }); });
+    return link;
+  }
+  return '';
 }
 
 /* ---------- время последнего изменения фильма ---------- */
