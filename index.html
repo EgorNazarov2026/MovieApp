@@ -435,6 +435,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 .two{display:flex;justify-content:space-between;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:17px;font-weight:700;cursor:pointer}
 .two>div{padding:12px 0 13px}.two>div:first-child{flex:1}
 .two i{font-style:normal;font-weight:600;color:var(--accent)}
+.two+.fsticky{margin-top:8px;display:flow-root}
 .two .rt{width:112px;flex:none}
 .two .rt small{display:flex;align-items:center;justify-content:space-between;position:relative}
 .two .rt small:after{content:"";position:absolute;inset:-13px -18px -3px -14px}
@@ -488,7 +489,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data41", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data42", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -992,7 +993,7 @@ function routeView(){
   const fab = $(".fab"); if (fab) fab.remove();
   if (!DATA && !h.startsWith("#/settings")) return viewWelcome();
   const p = h.slice(2).split("/").map(decodeURIComponent);
-  const cardId = (p[0]==="film" || p[0]==="status") && p[1] ? p[1] : null;
+  const cardId = (p[0]==="film" || p[0]==="status") && p[1] ? p[1] : p[0]==="d" && p[2] ? p[1]+"|"+p[2] : null;
   if (cardId !== CARD) { RPOS = {}; CARD = cardId; }
   if (p[0]==="film" && p[1]) return viewFilm(p[1], p[2]);
   if (p[0]==="status" && p[1]) return viewStatus(p[1]);
@@ -1076,7 +1077,7 @@ function dirForm(dir, row){
   if (!headers(dir).length){ toast("No connection. Try again."); return; }
   const preset = row ? {} : {"ID": Date.now().toString(36)};
   Object.defineProperty(preset, "Edited", {enumerable:true, get:nowStamp});
-  const bg = sheetForm({title:(row ? "" : "New ") + dir, sheet:dir, row, preset, hide:SYSCOL, need:"Title",
+  const bg = sheetForm({title:(row ? "" : "New ") + dir, sheet:dir, row, preset, hide:headers(dir).includes("Window") ? [...SYSCOL, ...PCOLS] : SYSCOL, need:"Title",
     onDone: () => { if (row && !itemRow(dir, row.ID)) goBack(); else rerender(); }});
   if (headers(dir).includes("Window")) weekField(bg, row);
 }
@@ -1142,7 +1143,9 @@ function viewProject(dir, r){
   <div class="chd">${r["Num"] ? `<span>${esc(r["Num"])}</span>` : ""}<h1>${esc(String(r["Title"]).toUpperCase())}</h1></div>
   ${String(r["Occasion"]||"").trim() ? `<div class="occ"><small>Occasion</small><div class="rtext">${renderText(r["Occasion"])}</div></div>` : ""}
   <div class="two" id="two"></div>
-  <div class="edited">${r["Edited"] ? "Edited " + esc(r["Edited"]) : ""}</div>`;
+  <div class="fsticky"><div class="mseg" role="tablist">${PMAIN.map(m => `<button data-m="${m}">${m}</button>`).join("")}</div></div>
+  <section class="panel" id="panel"></section>
+  <div class="edited" id="edited">${r["Edited"] ? "Edited " + esc(r["Edited"]) : "&nbsp;"}</div>`;
   const save = v => { const x = get(); if (x) qPut({sheet:dir, key:id, values:Object.assign(v, {"Edited":nowStamp()}), row:x._row||0}); };
   const line = () => {
     const x = get(), w = itemWeek(x), on = truthy(x["Posted"]);
@@ -1158,7 +1161,75 @@ function viewProject(dir, r){
   };
   const el = $("#cthumb"), items = [["Edit", () => dirForm(dir, itemRow(dir, id))], ["Change thumb", () => changeThumb(dir, id)], ["Add thumbnail", () => addThumb(dir, id)]];
   longMenu(el, items, () => { const x = itemRow(dir, id); if (!isURL(x["Thumbnail"]) && !IMG.get(dir+"|"+id+"|Thumbnail")) addThumb(dir, id); });
+  projTabs(dir, id);
 }
+/* переключатели Research / Script / Description и разделы Research в карточке CloseUp: ведут себя как в карточке фильма.
+   Каждый текст лежит в своём столбце вкладки CloseUp */
+const PMAIN = ["Research","Script","Description"], PSEC = ["Idea","Topics","Reviews","Movies","Extra"], PCOLS = [...PSEC, "Script", "Description"];
+const pcol = k => (filmTab[k] || "Research") === "Research" ? resSec[k] : filmTab[k];
+let pFlush = null; // несохранённый текст открытого окна
+function savePpos(k){
+  if (!$(".mseg [data-m=Script]")) return;
+  const st = stuckY(); if (scrollY >= st - 1) (RPOS[k] = RPOS[k] || {})[pcol(k)] = Math.round(scrollY - st);
+}
+function projTabs(dir, id){
+  const k = dir+"|"+id, P = $("#panel"), fs = $(".fsticky"), r = itemRow(dir, id), has = c => String(r[c] ?? "").trim();
+  if (!filmTab[k]) filmTab[k] = "Research";
+  if (!resSec[k]) resSec[k] = PSEC.find(has) || PSEC[0];
+  const menu = () => {
+    fs.querySelectorAll("[data-m]").forEach(b => b.setAttribute("aria-selected", b.dataset.m===filmTab[k]));
+    let ix = $("#ridx");
+    if (filmTab[k] !== "Research"){ if (ix) ix.remove(); return; }
+    if (!ix){
+      ix = document.createElement("div"); ix.className = "ridx"; ix.id = "ridx"; fs.appendChild(ix);
+      ix.innerHTML = PSEC.map(x => `<button data-s="${x}">${x}</button>`).join("");
+    }
+    ix.querySelectorAll("button").forEach(b => b.setAttribute("aria-selected", b.dataset.s===resSec[k]));
+  };
+  fs.onclick = e => {
+    const b = e.target.closest("[data-m],[data-s]"); if (!b) return;
+    clearTimeout(rposTimer);
+    if (b.getAttribute("aria-selected")==="true"){ const off = (RPOS[k]||{})[pcol(k)] || 0; if (scrollY < stuckY() && off) scrollTo(0, stuckY() + off); return; }
+    if (pFlush) pFlush();
+    savePpos(k);
+    if (b.dataset.m) filmTab[k] = b.dataset.m; else resSec[k] = b.dataset.s;
+    keepScroll(() => { menu(); drawPtext(P, dir, id, pcol(k)); }, (RPOS[k]||{})[pcol(k)] || 0);
+  };
+  menu(); drawPtext(P, dir, id, pcol(k)); panelMin();
+}
+function drawPtext(P, dir, id, col){
+  const k = dir+"|"+id, text = String((itemRow(dir, id)||{})[col] ?? "");
+  const again = () => { if (P.isConnected && pcol(k)===col) drawPtext(P, dir, id, col); };
+  if (text.trim()){
+    P.innerHTML = `<div class="rtext text">${renderText(text)}</div>`;
+    $(".rtext", P).onclick = e => {
+      if (e.target.closest("a")) return;
+      const b = e.target.closest("[data-ln]"), y = b ? b.getBoundingClientRect().top : null;
+      P.innerHTML = `<textarea class="inl rawedit"></textarea>`;
+      const t = $("textarea", P); t.value = text; autoGrow(t);
+      caretAt(t, b ? +b.dataset.ln : null, y);
+      bindPtext(t, dir, id, col, again);
+    };
+  } else {
+    P.innerHTML = `<textarea class="paste" placeholder="Paste text here"></textarea>`;
+    bindPtext($("textarea", P), dir, id, col, again);
+  }
+}
+/* текст уходит в очередь сохранения через полсекунды после набора и сразу при выходе из окна */
+function bindPtext(t, dir, id, col, again){
+  let timer = 0, dirty = false;
+  const flush = () => {
+    clearTimeout(timer); if (!dirty) return; dirty = false;
+    const x = itemRow(dir, id); if (!x) return;
+    const ed = nowStamp(), el = $("#edited");
+    qPut({sheet:dir, key:id, values:{[col]:t.value, "Edited":ed}, row:x._row||0});
+    if (el && t.isConnected) el.textContent = "Edited " + ed;
+  };
+  t.oninput = () => { if (t.classList.contains("inl")) autoGrow(t); dirty = true; pFlush = flush; clearTimeout(timer); timer = setTimeout(flush, 500); };
+  t.onblur = () => { flush(); again(); };
+}
+addEventListener("pagehide", () => { if (pFlush) pFlush(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState==="hidden" && pFlush) pFlush(); });
 /* меню по долгому нажатию; короткое нажатие: onTap */
 function longMenu(el, items, onTap){
   let timer = 0, long = false, x0 = 0, y0 = 0;
@@ -1400,7 +1471,7 @@ let rposTimer = 0;
 addEventListener("scroll", () => {
   clearTimeout(rposTimer);
   if (SWB) return;
-  rposTimer = setTimeout(() => { const m = location.hash.match(/^#\/film\/([^/]+)/); if (m) { const id = decodeURIComponent(m[1]); saveRpos(id, resSec[id]); } }, 250);
+  rposTimer = setTimeout(() => { const m = location.hash.match(/^#\/film\/([^/]+)/); if (m) { const id = decodeURIComponent(m[1]); saveRpos(id, resSec[id]); } else if (CARD && CARD.includes("|")) savePpos(CARD); }, 250);
 }, {passive:true});
 /* место под меню карточки не короче экрана: меню всегда может прилипнуть к верху и не прыгает при переключениях */
 function panelMin(){
@@ -1454,11 +1525,8 @@ function drawSection(P, f, sec){
     t.onblur = () => saveSection(f, sec, t.value).then(() => { if (resSec[f.ID]===sec && document.body.contains(P)) drawSection(P, f, sec); });
   }
 }
-function editSection(P, f, sec, line, y){
-  const row = researchRow(f.ID, sec);
-  P.innerHTML = `<textarea class="inl rawedit"></textarea>`;
-  const t = $("textarea", P); t.value = row ? String(row["Text"]||"") : "";
-  autoGrow(t);
+/* курсор в нажатый абзац, абзац остаётся на том же месте экрана */
+function caretAt(t, line, y){
   let pos = 0;
   if (line != null){ const ls = t.value.split("\n"); for (let k = 0; k < line && k < ls.length; k++) pos += ls[k].length + 1; }
   try { t.focus({preventScroll:true}); } catch(e){ t.focus(); }
@@ -1474,6 +1542,13 @@ function editSection(P, f, sec, line, y){
     const target = t.getBoundingClientRect().top + Math.max(0, off);
     scrollBy(0, target - y);
   }
+}
+function editSection(P, f, sec, line, y){
+  const row = researchRow(f.ID, sec);
+  P.innerHTML = `<textarea class="inl rawedit"></textarea>`;
+  const t = $("textarea", P); t.value = row ? String(row["Text"]||"") : "";
+  autoGrow(t);
+  caretAt(t, line, y);
   t.oninput = () => { autoGrow(t); if (row) { row["Text"] = t.value; markEdited(f.ID); queueUpdate("Research", row._row, row["Movie ID"], {"Text": t.value}, 1500); } };
   t.onblur = () => { flushPending(); if (resSec[f.ID]===sec && document.body.contains(P)) drawSection(P, f, sec); };
 }
