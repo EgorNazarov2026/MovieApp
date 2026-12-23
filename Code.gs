@@ -12,7 +12,7 @@ var APP_URL = 'https://egornazarov2026.github.io/MovieApp/#/film/';
 var NEED_SYNC = false;
 /* рубрики, у которых на каждый проект заводится папка на Google Drive: Movie App / CloseUp / 1 НАЗВАНИЕ / ... */
 var PROJECT_DIRS = ['CloseUp'];
-var SUBFOLDERS = [['1 ThumbNail', ['RU', 'EN']], ['2 images'], ['3 video'], ['4 text'], ['5 sound'], ['6 other']];
+var SUBFOLDERS = ['1 ThumbNail', '2 images', '3 video', '4 text', '5 sound', '6 other'];
 var NEED_FOLDERS = {};
 
 /* ---------- вход ---------- */
@@ -209,7 +209,7 @@ function projectFolder_(sheet, id) {
     var f = dir.createFolder((max + 1) + ' ' + title);
     link = f.getUrl();
     sh.getRange(i + 2, cF + 1).setValue(link);
-    SUBFOLDERS.forEach(function (x) { var s = f.createFolder(x[0]); (x[1] || []).forEach(function (y) { s.createFolder(y); }); });
+    SUBFOLDERS.forEach(function (x) { f.createFolder(x); });
     return link;
   }
   return '';
