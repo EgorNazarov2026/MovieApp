@@ -494,7 +494,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data43", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data44", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -604,9 +604,8 @@ async function load(force){
     setSync("", ""); return false;
   }
   if (!force){
-    const cached = localStorage.getItem(LS_DATA);
-    if (cached){ try{ DATA = JSON.parse(cached); }catch(e){} }
-    if (DATA){ applyDrafts(); return; }
+    const c = await readCache();
+    if (c){ DATA = c.data; SIG = c.sig || ""; FROMCACHE = true; applyDrafts(); return; }
   }
   if (!API){ return; }
   setSync("load");
@@ -617,8 +616,7 @@ async function load(force){
     const j = JSON.parse(txt);
     if (!j.ok) throw new Error(j.error||"Error");
     /* перерисовываем экран только если в таблице что-то поменялось: иначе страница не дёргается */
-    const sig = strHash(txt), changed = sig !== localStorage.getItem(LS_SIG);
-    try{ localStorage.setItem(LS_SIG, sig); }catch(e){}
+    const sig = strHash(txt), changed = sig !== SIG; SIG = sig;
     qPrune(t0); DATA = clean(j.data); applyDrafts(); saveCache();
     setSync("ok");
     return changed;
@@ -629,9 +627,39 @@ async function load(force){
   }
 }
 function strHash(t){ let h = 2166136261; for (let i = 0; i < t.length; i++){ h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + "." + t.length; }
-function saveCache(){
-  try{ localStorage.setItem(LS_DATA, JSON.stringify(DATA)); localStorage.setItem(LS_TIME, new Date().toISOString()); }catch(e){}
+/* Копия таблицы в телефоне: одна запись "cache" в IndexedDB (места намного больше, чем 5 МБ в localStorage), каждая новая заменяет прежнюю.
+   v = LS_DATA: подняли номер версии, старая копия не читается. SIG: отпечаток последнего ответа таблицы, лежит в той же записи.
+   localStorage для копии только запасной вариант, если IndexedDB не работает. */
+let SIG = "", FROMCACHE = false, cBusy = false, cAgain = false, cTimer = 0;
+const wait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
+function dropOldCopies(keep){
+  try{ Object.keys(localStorage).filter(k => /^movieapp\.data\d+/.test(k) && k !== keep).forEach(k => localStorage.removeItem(k)); }catch(e){}
 }
+async function readCache(){
+  const c = await wait(idb("readonly", s => s.get("cache")), 2500);
+  if (c && c.v === LS_DATA){ try{ const data = JSON.parse(c.json); dropOldCopies(); return {data, sig:c.sig}; }catch(e){} }
+  /* первый запуск после переноса: берём прежнюю копию из localStorage */
+  for (const k of [LS_DATA, "movieapp.data43"]){
+    try{ const t = localStorage.getItem(k); if (t){ const data = JSON.parse(t); saveCacheSoon(); return {data, sig:localStorage.getItem(k + ".sig")}; } }catch(e){}
+  }
+  return null;
+}
+function saveCache(){ try{ localStorage.setItem(LS_TIME, new Date().toISOString()); }catch(e){} saveCacheSoon(); }
+function saveCacheSoon(){ if (DEMO) return; clearTimeout(cTimer); cTimer = setTimeout(writeCache, 150); }
+async function writeCache(){
+  clearTimeout(cTimer); cTimer = 0;
+  if (cBusy){ cAgain = true; return; }
+  if (!DATA) return;
+  cBusy = true;
+  const json = JSON.stringify(DATA), sig = SIG;
+  const ok = await wait(idb("readwrite", s => s.put({v:LS_DATA, json, sig}, "cache")), 8000);
+  if (ok) dropOldCopies();
+  else { dropOldCopies(LS_DATA); try{ localStorage.setItem(LS_DATA, json); }catch(e){ dropOldCopies(); } }
+  cBusy = false;
+  if (cAgain){ cAgain = false; saveCacheSoon(); }
+}
+addEventListener("pagehide", () => { if (cTimer) writeCache(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState==="hidden" && cTimer) writeCache(); });
 async function api(payload, opt={}){
   if (DEMO) return demoApi(payload);
   if (!API) throw new Error("No table link (Settings)");
@@ -2613,7 +2641,7 @@ document.addEventListener("touchcancel", swEnd);
   sendAllNotes(1500);
   Q.forEach(e => (e.img||[]).forEach(f => idb("readonly", s => s.get(e.k+"|"+f)).then(u => { if (u) IMG.set(e.k+"|"+f, u); })));
   qSoon(800);
-  if (!DEMO && API && localStorage.getItem(LS_DATA)) { load(true).then(ch => { if (ch && !document.querySelector(".sheet-bg:not(.out)")) rerender(); }).catch(()=>{}); }
+  if (!DEMO && API && FROMCACHE) { load(true).then(ch => { if (ch && !document.querySelector(".sheet-bg:not(.out)")) rerender(); }).catch(()=>{}); }
 })();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("./sw.js", {updateViaCache:"none"}).catch(()=>{});
 </script>
