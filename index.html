@@ -394,6 +394,18 @@ textarea.paste,.rv .tagl input{font-size:16px}
 .strow2{display:flex;align-items:center;gap:7px;flex-wrap:nowrap;margin-top:8px;white-space:nowrap}
 .strow2 .stc{font-size:12.5px;gap:3px}.strow2 .stc svg{width:15px;height:15px}
 .strow2 .more{margin-left:auto;font-size:12.5px}
+/* шесть рубрик на главной */
+.dirs{position:sticky;top:calc(57px + env(safe-area-inset-top,0px));z-index:15;background:var(--bg);display:flex;justify-content:space-between;margin:0 -18px;padding:0 18px;border-bottom:1px solid var(--line);white-space:nowrap}
+.dirs button{border:0;background:none;font:inherit;font-size:14px;font-weight:600;letter-spacing:-.1px;color:var(--muted);padding:12px 0 10px;border-bottom:3px solid transparent;cursor:pointer}
+.dirs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink)}
+@media (max-width:360px){.dirs button{font-size:12.5px;letter-spacing:-.2px}}
+.drow{display:block;padding:16px 0;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}
+.drow:last-child{border-bottom:0}
+.drow b{display:block;font-size:18px;font-weight:700;line-height:1.25}
+.drow span{display:block;font-size:14px;color:var(--muted);margin-top:4px}
+.dh{font-size:21px;line-height:1.25;margin:18px 0 4px}
+.dsub{color:var(--muted);font-size:14px;margin:0 0 6px}
+.dimg{display:block;max-width:100%;border-radius:12px;margin:14px 0}
 </style>
 </head>
 <body>
@@ -420,7 +432,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data34", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data35", LS_TIME = "movieapp.time", LS_SIG = LS_DATA + ".sig";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -428,7 +440,7 @@ const L = h => LABEL[h] || h;
 const MONTHS = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
 const MONTHS_EN = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const MONTHS_N = MONTHS_EN;
-const LONG = /^(Text|Connection|Character|Timecodes|Reviews of other movies|Plan and script|Also|Draft|Oscar chances|Original|Translation|Prompt text|Where mentioned)$/;
+const LONG = /^(Text|Connection|Character|Timecodes|Reviews of other movies|Plan and script|Also|Draft|Oscar chances|Original|Translation|Prompt text|Where mentioned|Fact|Question|Options|Movies)$/;
 
 const params = new URLSearchParams(location.search);
 const DEMO = params.has("demo");
@@ -685,7 +697,7 @@ function renderText(text){
 }
 
 /* ============ лист редактирования ============ */
-function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger, noDelete}){
+function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger, noDelete, need}){
   const hs = headers(sheet).filter(h => !hide.includes(h));
   const vals = Object.assign({}, preset, row||{});
   const bg = document.createElement("div"); bg.className="sheet-bg";
@@ -694,8 +706,8 @@ function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger, 
     const id = "f_"+Math.random().toString(36).slice(2);
     if (h === "Done") return `<label class="f row" style="gap:10px"><input type="checkbox" data-h="${esc(h)}" ${truthy(v)?"checked":""} style="width:22px;height:22px"> <span style="margin:0;font-size:16px;color:var(--ink)">Done</span></label>`;
     if (h === "Date" || h === "US release") return `<label class="f"><span>${esc(L(h))}</span><input type="date" data-h="${esc(h)}" value="${esc(toISO(v))}"></label>`;
-    const isImg = (h === "Poster");
-    if (isImg) return `<div class="f"><span class="lab" style="display:block;margin-bottom:6px">Poster</span><div class="row" style="align-items:flex-end;gap:12px"><img class="thumbprev" data-thumb src="${isURL(v)?esc(v):""}" alt="" ${isURL(v)?"":'style="visibility:hidden"'}><input type="hidden" data-h="${esc(h)}" value="${esc(v)}"><div><label class="btn small">${icon.plus} Upload poster<input type="file" accept="image/*" data-up="${esc(h)}" hidden></label><div class="small muted" data-upst="${esc(h)}" style="margin-top:4px"></div></div></div></div>`;
+    const isImg = (h === "Poster" || h === "Picture");
+    if (isImg) return `<div class="f"><span class="${h==="Picture"?"small muted":"lab"}" style="display:block;margin-bottom:6px">${esc(h)}</span><div class="row" style="align-items:flex-end;gap:12px"><img class="thumbprev" data-thumb src="${isURL(v)?esc(v):""}" alt="" ${isURL(v)?"":h==="Picture"?'style="display:none"':'style="visibility:hidden"'}><input type="hidden" data-h="${esc(h)}" value="${esc(v)}"><div><label class="btn small">${icon.plus} Upload ${h.toLowerCase()}<input type="file" accept="image/*" data-up="${esc(h)}" hidden></label><div class="small muted" data-upst="${esc(h)}" style="margin-top:4px"></div></div></div></div>`;
     const long = LONG.test(h) && !/Hashtags/.test(h) ? true : (String(v).length > 80);
     const input = long
       ? `<textarea data-h="${esc(h)}" id="${id}" rows="${Math.min(18, Math.max(4, String(v).split("\n").length+1))}">${esc(v)}</textarea>`
@@ -718,7 +730,7 @@ function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger, 
       const data = await shrink(f);
       const r = await api({action:"upload", name:f.name, mime:data.mime, data:data.b64});
       bg.querySelector(`[data-h="${CSS.escape(h)}"]`).value = r.url; st.textContent = "uploaded";
-      const th = bg.querySelector("[data-thumb]"); if (th){ th.src = r.url; th.style.visibility = "visible"; }
+      const th = bg.querySelector("[data-thumb]"); if (th){ th.src = r.url; th.style.visibility = "visible"; th.style.display = "block"; }
     }catch(e){ st.textContent = "error: "+e.message; }
   }));
   const del = $("[data-del]", bg);
@@ -739,6 +751,7 @@ function sheetForm({title, sheet, row, preset={}, hide=[], onDone, extraDanger, 
       values[h] = v;
     });
     Object.keys(preset).forEach(k => { if (!(k in values)) values[k] = preset[k]; });
+    if (need && !String(values[need] ?? "").trim()){ toast(need + " is required"); return; }
     const btn = $("button[type=submit]", bg); if (btn.disabled) return; btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Saving…';
     try{
       if (row) await api({action:"update", sheet, row: row._row, expect: row[headers(sheet)[0]], values});
@@ -785,11 +798,11 @@ function setTop(title, back, onEdit){
   $("#title").textContent = title; $("#title").onclick = null; $("#title").style.cursor = "";
   const te = $("#topEdit"); te.classList.toggle("hidden", !onEdit); te.onclick = onEdit || null;
   $("#back").classList.toggle("hidden", !back);
-  const home = !location.hash || location.hash === "#/" || location.hash === "#";
+  const home = !location.hash || location.hash === "#/" || location.hash === "#", dir = dirOf(location.hash);
   const prompts = (location.hash||"").startsWith("#/prompts");
   const cal = (location.hash||"").startsWith("#/calendar");
-  $("#addFilm").classList.toggle("hidden", !(home || prompts || cal) || back);
-  $("#addFilm").setAttribute("aria-label", prompts ? "New prompt" : cal ? "Add to calendar" : "New movie");
+  $("#addFilm").classList.toggle("hidden", !(home || prompts || cal || dir) || back);
+  $("#addFilm").setAttribute("aria-label", prompts ? "New prompt" : cal ? "Add to calendar" : dir ? "New " + dir : "New movie");
   document.title = (title || "Movie") + " · Movie App";
 }
 function setNav(hash){
@@ -807,6 +820,7 @@ function routeView(){
   if (cardId !== CARD) { RPOS = {}; CARD = cardId; }
   if (p[0]==="film" && p[1]) return viewFilm(p[1], p[2]);
   if (p[0]==="status" && p[1]) return viewStatus(p[1]);
+  if (p[0]==="d" && DIRS.includes(p[1])) return p[2] ? viewItem(p[1], p[2]) : viewDir(p[1]);
   if (p[0]==="search") return viewSearch(p[1]||"");
   if (p[0]==="calendar") return viewCalendar(p[1], p[2], p[3]);
   if (p[0]==="prompts") return viewPrompts();
@@ -829,13 +843,58 @@ function marks(id){
   const r = stageRow(id) || {};
   return `<div class="marks">${CHECKS.map(t => `<i class="mk ${truthy(r[t])?"on":""}" title="${t}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg></i>`).join("")}</div>`;
 }
+/* ============ рубрики: Movies и ещё пять ============
+   У каждой рубрики своя вкладка в таблице с тем же именем. Поля окна и страницы берутся из заголовков вкладки:
+   добавил столбец в таблицу, он сам появится в приложении. */
+const DIRS = ["CloseUp","Game","DUK","ShortList","TechMe"];
+const dirOf = h => { const m = String(h||"").match(/^#\/d\/([^/]+)$/); return m && DIRS.includes(m[1]) ? m[1] : ""; };
+const dirBar = cur => `<div class="dirs" role="tablist">${["Movies", ...DIRS].map(d => `<button role="tab" data-dir="${d}" aria-selected="${d===cur}">${d}</button>`).join("")}</div>`;
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".dirs [data-dir]"); if (b && b.getAttribute("aria-selected")!=="true") goDir(b.dataset.dir==="Movies" ? "#/" : "#/d/" + b.dataset.dir); });
+/* между рубриками переходим без записи в историю, у каждой своё место прокрутки */
+function goDir(h){
+  SCR[location.hash || "#/"] = Math.round(scrollY);
+  const y = SCR[h] || 0;
+  history.replaceState(null, "", h);
+  if (STANDALONE) STK.splice(0).forEach(dropSnap);
+  showPage(y);
+}
+const dayName = v => { const d = toISO(v); return d ? `${+d.slice(8)} ${MONTHS_EN[+d.slice(5,7)-1]}${+d.slice(0,4)===new Date().getFullYear() ? "" : " " + d.slice(0,4)}` : ""; };
+const itemRow = (dir, id) => rows(dir).find(r => String(r.ID)===String(id));
+const itemSub = r => [r["Format"], r["Topic"], dayName(r["Date"])].filter(Boolean).join(" · ");
+function viewDir(dir){
+  setTop(dir, false);
+  const list = rows(dir).slice().sort((a,b) => (editedMs(b)-editedMs(a)) || String(b.ID).localeCompare(String(a.ID)));
+  $("#view").innerHTML = dirBar(dir) + (list.length ? `<div class="flist">${list.map(r => `<a class="drow" href="#/d/${dir}/${encodeURIComponent(r.ID)}"><b>${esc(r["Title"])}</b><span>${esc(itemSub(r) || "No date")}</span></a>`).join("")}</div>`
+    : `<div class="empty">Nothing here yet. Tap + to add.</div>`);
+}
+/* новая запись или правка: шаблонное окно */
+function dirForm(dir, row){
+  if (!headers(dir).length){ toast("No connection. Try again."); return; }
+  const preset = row ? {} : {"ID": Date.now().toString(36)};
+  Object.defineProperty(preset, "Edited", {enumerable:true, get:nowStamp});
+  sheetForm({title:(row ? "" : "New ") + dir, sheet:dir, row, preset, hide:["ID","Edited"], need:"Title",
+    onDone: () => { if (row && !itemRow(dir, row.ID)) goBack(); else rerender(); }});
+}
+function viewItem(dir, id){
+  const r = itemRow(dir, id);
+  if (!r){ setTop("", true); $("#view").innerHTML = `<div class="empty">Not found</div>`; return; }
+  setTop("", true, () => dirForm(dir, itemRow(dir, id)));
+  document.title = r["Title"] + " · Movie App";
+  const body = headers(dir).filter(h => !["ID","Title","Date","Format","Topic","Edited"].includes(h) && String(r[h] ?? "").trim() !== "").map(h => {
+    const v = String(r[h]);
+    if (h === "Picture" && isURL(v)) return `<img class="dimg" src="${esc(v)}" alt="">`;
+    return `<div class="lab" style="margin-top:16px">${esc(h)}</div>${isURL(v) && !/\s/.test(v.trim()) ? `<p style="margin:4px 0"><a href="${esc(v.trim())}" target="_blank" rel="noopener">${esc(v.trim())}</a></p>` : `<div class="rtext" style="cursor:auto;min-height:0">${renderText(v)}</div>`}`;
+  }).join("");
+  $("#view").innerHTML = `<h1 class="ttl-u dh">${esc(r["Title"])}</h1><p class="dsub">${esc([dir, itemSub(r) || "No date"].join(" · "))}</p>${body}
+  <div class="edited">${r["Edited"] ? "Edited " + esc(r["Edited"]) : ""}</div>`;
+}
 function viewLibrary(){
   setTop("Movies", false);
   const films = rows("Movies").slice().sort(byEdited);
-  $("#view").innerHTML = films.length ? `<div class="flist">${films.map(f => `<a class="frow" href="#/film/${encodeURIComponent(f.ID)}">
+  $("#view").innerHTML = dirBar("Movies") + (films.length ? `<div class="flist">${films.map(f => `<a class="frow" href="#/film/${encodeURIComponent(f.ID)}">
     <div class="thumb">${posterHTML(f, 200)}</div>
     <div class="names"><div class="ru">${esc(f["Title"])}</div><div class="en">${esc(f["Original title"]||"")}</div></div>${marks(f.ID)}</a>`).join("")}</div>`
-    : `<div class="empty">No movies yet. Tap + to add one.</div>`;
+    : `<div class="empty">No movies yet. Tap + to add one.</div>`);
   setTimeout(preloadPosters, 300);
 }
 function addFab(label, fn){
@@ -1440,7 +1499,8 @@ function viewSearch(q0){
     Object.entries(DATA).forEach(([sheet, s]) => {
       if (["Templates","Status"].includes(sheet)) return;
       s.rows.forEach(r => {
-        const text = s.headers.map(h=>r[h]).filter(v=>v!==""&&v!=null).join(" · ");
+        const isDir = DIRS.includes(sheet);
+        const text = s.headers.filter(h => isDir ? !["ID","Edited"].includes(h) : !(h==="Title" && ["Research","Review texts","Notes"].includes(sheet))).map(h=>r[h]).filter(v=>v!==""&&v!=null).join(" · ");
         const nt = norm(text);
         if (!words.every(w=>nt.includes(w))) return;
         const id = sheet==="Movies" ? r.ID : fid(r);
@@ -1449,10 +1509,11 @@ function viewSearch(q0){
         let href = "#/";
         if (sheet==="Movies") href = "#/film/"+encodeURIComponent(id);
         else if (sheet==="Research") { href = "#/film/"+encodeURIComponent(id)+"/research"; hitSec[href+"|"+r["Section"]] = 1; }
+        else if (isDir) href = "#/d/" + sheet + "/" + encodeURIComponent(r.ID);
         else if (sheet==="Prompts") href = "#/prompts";
         else if (id) href = "#/film/"+encodeURIComponent(id)+"/"+encodeURIComponent(SHEET_TAB[sheet]||"kub");
         const f = id ? filmById(id) : null;
-        hits.push({sheet, href, sec: sheet==="Research" ? r["Section"] : "", title: (f?f["Title"]:"")+(sheet==="Research"?" · "+((RES.find(x=>x[0]===r["Section"])||[0,r["Section"]])[1]): sheet==="Movies"?"":" · "+(SHEET_EN[sheet]||sheet)), snip});
+        hits.push({sheet, href, sec: sheet==="Research" ? r["Section"] : "", title: isDir ? r["Title"] : (f?f["Title"]:"")+(sheet==="Research"?" · "+((RES.find(x=>x[0]===r["Section"])||[0,r["Section"]])[1]): sheet==="Movies"?"":" · "+(SHEET_EN[sheet]||sheet)), snip});
       });
     });
     const hl = s => { let h = esc(s); words.forEach(w => { if(!w) return; h = h.replace(new RegExp("("+w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/е/g,"[её]")+")","gi"),"<mark>$1</mark>"); }); return h; };
@@ -1853,7 +1914,7 @@ document.querySelectorAll(".nav button[data-go]").forEach(b => b.onclick = () =>
 /* меню */
 const NAV = $(".nav");
 function setActive(sec){ NAV.querySelectorAll("button[data-go]").forEach(b => b.setAttribute("aria-current", b.dataset.go===sec ? "page" : "false")); }
-$("#addFilm").onclick = () => { if (!DATA) { nav("#/settings", true); return; } const h = location.hash||""; if (h.startsWith("#/prompts")) newPrompt(); else if (h.startsWith("#/calendar")) calAdd(); else newFilm(); };
+$("#addFilm").onclick = () => { if (!DATA) { nav("#/settings", true); return; } const h = location.hash||""; if (h.startsWith("#/prompts")) newPrompt(); else if (h.startsWith("#/calendar")) calAdd(); else if (dirOf(h)) dirForm(dirOf(h)); else newFilm(); };
 document.addEventListener("touchstart", () => {}, {passive:true});
 document.addEventListener("focusin", e => { if (e.target.closest("#view") && e.target.matches("textarea, input[type=text], input:not([type])")) document.body.classList.add("editing"); });
 document.addEventListener("blur", e => { if (e.target && e.target.matches && e.target.matches("textarea, input")) setTimeout(() => { if (!document.activeElement || !document.activeElement.matches("#view textarea, #view input")) document.body.classList.remove("editing"); }, 60); }, true);
@@ -1870,7 +1931,7 @@ addEventListener("hashchange", e => {
   document.querySelectorAll(".sheet-bg").forEach(x => x.remove());
   const tap = Date.now() - NAVTAP < 1000; NAVTAP = 0;
   route();
-  const h = location.hash || "#/", home = h === "#/" || h === "#", y = !tap && home ? (SCR["#/"] || SCR["#"] || 0) : 0;
+  const h = location.hash || "#/", home = h === "#/" || h === "#", y = tap ? 0 : home ? (SCR["#/"] || SCR["#"] || 0) : dirOf(h) ? (SCR[h] || 0) : 0;
   scrollTo(0, y); keepY(y);
 });
 /* место на странице помнится при каждой прокрутке */
