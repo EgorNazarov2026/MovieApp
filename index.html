@@ -371,6 +371,7 @@ textarea.paste{width:100%;min-height:220px;margin-top:14px;font-size:15px}
 .rv .tagl input{border:0;border-bottom:1px dashed var(--line);border-radius:0;background:transparent;padding:2px 0;width:auto;min-width:120px;font-size:14px;color:var(--ink)}
 .rpl{display:flex;align-items:center;gap:7px;margin:10px 0 0 auto;padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--accent);font:inherit;font-weight:700;font-size:15px;cursor:pointer}
 .rpl svg{width:18px;height:18px}
+.rv.scr textarea{min-height:260px}
 .edited{font-size:12px;color:var(--muted);opacity:.8;text-align:center;margin:22px 0 6px}
 .slist .srow{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .slist .srow:last-child{border-bottom:0}
@@ -498,7 +499,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data46", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data47", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -1305,13 +1306,14 @@ function viewProject(dir, r){
 }
 /* переключатели Research / Script / Description и разделы Research в карточке CloseUp: ведут себя как в карточке фильма.
    Каждый текст лежит в своём столбце вкладки CloseUp */
-const PMAIN = ["Research","Script","Description"], PSEC = ["Idea","Topics","Reviews","Movies","Extra"], PCOLS = [...PSEC, "Script", "Description"];
-const pcol = k => (filmTab[k] || "Research") === "Research" ? resSec[k] : filmTab[k];
+const PMAIN = ["Research","Script","Description"], PSEC = ["Idea","Topics","Reviews","Movies","Extra"], PCOLS = [...PSEC, "Script", "Script EN", "Description"];
+const pcol = k => (filmTab[k] || "Research") === "Research" ? resSec[k] : filmTab[k] === "Script" && scrVer[k] === "EN" ? "Script EN" : filmTab[k];
+const scrVer = {}; // язык сценария: Script (RU) или Script EN
 const HLS = "Highlights"; // страница, где собраны все выделенные куски
 let pFlush = null; // несохранённый текст открытого окна
 function savePpos(k){
   if (!$(".mseg [data-m=Script]")) return;
-  const st = stuckY(); if (scrollY >= st - 1) (RPOS[k] = RPOS[k] || {})[pcol(k)] = Math.round(scrollY - st);
+  keepPos(k, pcol(k));
 }
 function projTabs(dir, id){
   const k = dir+"|"+id, P = $("#panel"), fs = $(".fsticky"), r = itemRow(dir, id), has = c => String(r[c] ?? "").trim();
@@ -1330,16 +1332,40 @@ function projTabs(dir, id){
   fs.onclick = e => {
     const b = e.target.closest("[data-m],[data-s]"); if (!b) return;
     clearTimeout(rposTimer);
-    if (b.getAttribute("aria-selected")==="true"){ const off = (RPOS[k]||{})[pcol(k)] || 0; if (scrollY < stuckY() && off) scrollTo(0, stuckY() + off); return; }
+    if (b.getAttribute("aria-selected")==="true"){ const off = (RPOS[k]||{})["^"+pcol(k)] || 0; if (scrollY < stuckY() && off) scrollTo(0, stuckY() + off); return; }
     if (pFlush) pFlush();
     savePpos(k);
     if (b.dataset.m) filmTab[k] = b.dataset.m; else resSec[k] = b.dataset.s;
-    keepScroll(() => { menu(); drawPtext(P, dir, id, pcol(k)); }, (RPOS[k]||{})[pcol(k)] || 0);
+    keepScroll(() => { menu(); drawPtext(P, dir, id, pcol(k)); }, (RPOS[k]||{})[pcol(k)]);
   };
   menu(); drawPtext(P, dir, id, pcol(k)); panelMin();
 }
+/* Script: устроен как Review фильма (RU / EN, копировать, Replace), у каждого языка свой столбец */
+function drawScript(P, dir, id, col){
+  const k = dir+"|"+id, en = col === "Script EN";
+  P.innerHTML = `<div class="rvbar"><div class="lseg"><button data-v="RU" aria-pressed="${!en}">${FLAG_RU}RU</button><button data-v="EN" aria-pressed="${en}">${FLAG_US}EN</button></div>
+    <button class="cbtn" id="copySc" aria-label="Copy">${icon.copy}</button></div>
+  <div class="rv scr"><textarea class="inl" rows="1" aria-label="Script"></textarea></div>
+  <button class="rpl" id="replSc">${icon.paste} Replace</button>`;
+  const t = $("textarea", P); t.value = String((itemRow(dir, id)||{})[col] ?? ""); autoGrow(t);
+  bindPtext(t, dir, id, col, () => {}); linkView(t);
+  P.querySelectorAll("[data-v]").forEach(b => b.onclick = () => {
+    if (b.getAttribute("aria-pressed")==="true") return;
+    clearTimeout(rposTimer); if (pFlush) pFlush(); savePpos(k); scrVer[k] = b.dataset.v;
+    keepScroll(() => drawPtext(P, dir, id, pcol(k)), (RPOS[k]||{})[pcol(k)]);
+  });
+  $("#copySc").onclick = () => { if (!t.value.trim()) return toast("Script is empty"); copyText(linkPlain(t.value)); };
+  $("#replSc").onclick = async () => {
+    let x = "";
+    try{ x = await navigator.clipboard.readText(); }catch(e){ toast("Can't read clipboard"); return; }
+    if (!String(x).trim()){ toast("Clipboard is empty"); return; }
+    if (!t.isConnected) return;
+    t.value = x; t.dispatchEvent(new Event("input")); t._lv(); if (pFlush) pFlush(); toast("Replaced");
+  };
+}
 function drawPtext(P, dir, id, col){
   if (col === HLS) return drawHL(P, dir, id);
+  if (col === "Script" || col === "Script EN") return drawScript(P, dir, id, col);
   const k = dir+"|"+id, text = String((itemRow(dir, id)||{})[col] ?? ""), hl = PSEC.includes(col);
   const again = () => { if (P.isConnected && pcol(k)===col) drawPtext(P, dir, id, col); };
   if (text.trim()){
@@ -1662,13 +1688,13 @@ function viewFilm(id, tab){
   $("#strow").onclick = e => { const b = e.target.closest("[data-st]"); if (!b) return; if (toggleStatus(id, b.dataset.st)) b.classList.toggle("on"); };
   document.querySelectorAll(".mseg [data-m]").forEach(b => b.onclick = () => {
     if (b.getAttribute("aria-selected")==="true") return;
-    clearTimeout(rposTimer); if (b.dataset.m==="review") saveRpos(f.ID, resSec[f.ID]);
+    clearTimeout(rposTimer); saveRpos(f.ID);
     flushPending(); filmTab[id] = b.dataset.m; history.replaceState(null,"","#/film/"+encodeURIComponent(id)+"/"+b.dataset.m);
     document.querySelectorAll(".mseg [data-m]").forEach(x => x.setAttribute("aria-selected", x===b));
     const old = $("#ridx"); if (old) old.remove();
     if (b.dataset.m==="research"){ const ix = document.createElement("div"); ix.className = "ridx"; ix.id = "ridx"; $(".fsticky").appendChild(ix); }
     const P = $("#panel");
-    keepScroll(() => { if (b.dataset.m==="review") panelReview(P, f); else panelResearch(P, f); }, b.dataset.m==="research" ? ((RPOS[f.ID]||{})[resSec[f.ID]] || 0) : 0);
+    keepScroll(() => { if (b.dataset.m==="review") panelReview(P, f); else panelResearch(P, f); }, (RPOS[f.ID]||{})[fkey(f.ID)]);
   });
   const P = $("#panel");
   if (main==="review") panelReview(P, f); else panelResearch(P, f);
@@ -1717,20 +1743,22 @@ function stuckY(){
   const stTop = parseFloat(getComputedStyle(fs).top) || 57;
   return Math.max(0, Math.round(P.getBoundingClientRect().top - parseFloat(getComputedStyle(P).marginTop || 0) + scrollY - fs.offsetHeight - stTop));
 }
-/* место чтения в каждом разделе Research: помнится, пока открыта карточка фильма; вышел из карточки, всё сначала */
+/* место на каждой вкладке, разделе и языке: помнится, пока открыта карточка; вышел из карточки, всё сначала.
+   Число считается от места, где меню прилипает к верху: меньше нуля, если видна шапка карточки.
+   Ключ с ^: последнее место чтения при прилипшем меню (туда ведёт нажатие на уже открытый раздел) */
 let RPOS = {}, CARD = null;
 try{ localStorage.removeItem("movieapp.rpos"); }catch(e){}
-function saveRpos(id, sec){
-  if (!id || !sec || !$("#ridx")) return;
-  const st = stuckY(); if (scrollY < st - 1) return;
-  const off = Math.round(scrollY - st);
-  (RPOS[id] = RPOS[id] || {})[sec] = off;
+function keepPos(k, sec){
+  const off = Math.round(Math.max(0, scrollY) - stuckY()), o = RPOS[k] = RPOS[k] || {};
+  o[sec] = off; if (off >= -1) o["^"+sec] = Math.max(0, off);
 }
+const fkey = id => filmTab[id]==="review" ? "review|" + (kubVer[id] || "Русский") : resSec[id];
+function saveRpos(id){ if (id && $("#fhero") && $("#panel") && fkey(id)) keepPos(id, fkey(id)); }
 let rposTimer = 0;
 addEventListener("scroll", () => {
   clearTimeout(rposTimer);
   if (SWB) return;
-  rposTimer = setTimeout(() => { const m = location.hash.match(/^#\/film\/([^/]+)/); if (m) { const id = decodeURIComponent(m[1]); saveRpos(id, resSec[id]); } else if (CARD && CARD.includes("|")) savePpos(CARD); }, 250);
+  rposTimer = setTimeout(() => { const m = location.hash.match(/^#\/film\/([^/]+)/); if (m) { const id = decodeURIComponent(m[1]); saveRpos(id); } else if (CARD && CARD.includes("|")) savePpos(CARD); }, 250);
 }, {passive:true});
 /* место под меню карточки не короче экрана: меню всегда может прилипнуть к верху и не прыгает при переключениях */
 function panelMin(){
@@ -1741,13 +1769,14 @@ function panelMin(){
   P.style.minHeight = Math.max(0, Math.ceil(innerHeight - top - fs.offsetHeight - edH - pad)) + "px";
 }
 addEventListener("resize", () => panelMin());
-/* переключение раздела или вкладки: страница сдвигается один раз, сразу туда, где читал (иначе на iPhone мигает закреплённое меню) */
+/* off: место, где эту вкладку оставили; вкладка открыта впервые (off нет): меню остаётся там, где было.
+   Переключение раздела или вкладки: страница сдвигается один раз, сразу туда, где читал (иначе на iPhone мигает закреплённое меню) */
 function keepScroll(fn, off){
   const P = $("#panel"), y = scrollY;
   const stuckAt = stuckY();
   if (P) P.style.minHeight = P.offsetHeight + "px";
   fn();
-  const t = off ? stuckAt + off : Math.min(y, Math.max(0, stuckAt));
+  const t = off != null ? Math.max(0, stuckY() + off) : Math.min(y, Math.max(0, stuckAt));
   if (Math.abs(scrollY - t) > 1) scrollTo(0, t);
   if (P) requestAnimationFrame(panelMin);
 }
@@ -1764,10 +1793,10 @@ function panelResearch(P, f){
     const b = e.target.closest("[data-s]"); if (!b) return;
     const cur = resSec[f.ID], to = b.dataset.s;
     clearTimeout(rposTimer);
-    if (to === cur) { const off = (RPOS[f.ID]||{})[to] || 0; if (scrollY < stuckY() && off) scrollTo(0, stuckY() + off); return; }
-    flushPending(); saveRpos(f.ID, cur);
+    if (to === cur) { const off = (RPOS[f.ID]||{})["^"+to] || 0; if (scrollY < stuckY() && off) scrollTo(0, stuckY() + off); return; }
+    flushPending(); saveRpos(f.ID);
     resSec[f.ID] = to; ix.querySelectorAll("button").forEach(x => x.setAttribute("aria-selected", x===b));
-    keepScroll(() => drawSection(P, f, to), (RPOS[f.ID]||{})[to] || 0);
+    keepScroll(() => drawSection(P, f, to), (RPOS[f.ID]||{})[to]);
   };
   const a = ix.querySelector('[aria-selected="true"]'); if (a) a.scrollIntoView({inline:"center", block:"nearest"});
   drawSection(P, f, sec);
@@ -1837,7 +1866,7 @@ function panelReview(P, f){
   <button class="rpl" id="replRv">${icon.paste} Replace</button>`;
   $('textarea[data-k="Text"]', P).value = r && String(r["Text"]||"").trim() ? v("Text") : reviewSkel(en, f);
   P.querySelectorAll("textarea.inl").forEach(autoGrow);
-  P.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { flushPending(); kubVer[f.ID] = b.dataset.v; panelReview(P, f); });
+  P.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { if (b.dataset.v === cur) return; clearTimeout(rposTimer); flushPending(); saveRpos(f.ID); kubVer[f.ID] = b.dataset.v; keepScroll(() => panelReview(P, f), (RPOS[f.ID]||{})[fkey(f.ID)]); });
   $("#copyRv").onclick = () => {
     const x = rows("Review texts").find(y => fid(y)===String(f.ID) && y["Version"]===cur) || {};
     copyText(`${linkPlain(reviewBody(x))}\n________________\n${tagLine(x, en)}`);
