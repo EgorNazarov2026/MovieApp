@@ -375,7 +375,8 @@ textarea.paste{width:100%;min-height:220px;margin-top:14px;font-size:15px}
 .rv .tagl input{border:0;border-bottom:1px dashed var(--line);border-radius:0;background:transparent;padding:2px 0;width:auto;min-width:120px;font-size:14px;color:var(--ink)}
 .rpl{display:flex;align-items:center;gap:7px;margin:10px 0 0 auto;padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--accent);font:inherit;font-weight:700;font-size:15px;cursor:pointer}
 .rpl svg{width:18px;height:18px}
-/* Script лежит прямо на сером фоне, как Research; белое окошко .rv остаётся только у Review фильмов */
+/* Script и Review лежат прямо на сером фоне, как Research */
+.rv.flat{background:none;border:0;border-radius:0;padding:4px 0 0}
 .rv.scr{min-height:286px;background:none;border:0;border-radius:0;padding:4px 0 0}.rv.scr textarea{min-height:260px}
 .fsticky .rvbar{margin:0;padding:0 0 8px}.fsticky:has(.rvbar)+.panel{padding-top:4px}
 .scr .rtext>:first-child{margin-top:0}.scr .rtext>:last-child{margin-bottom:0}.scr hr{border:0;border-top:1px solid var(--line);margin:20px 0}
@@ -536,7 +537,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data60", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data61", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -1898,9 +1899,9 @@ function edQuote(el, raw){
   });
   return out && S.length && got[S[S.length-1].k === "p" ? S.length-1 : S.length-1 + "r"] ? out + end : out;
 }
-/* простой текст: каждая строка своим блоком, пустые тоже; значков нет, видно ровно то, что в таблице */
+/* простой текст: каждая строка своим блоком, пустые тоже; **жирный** показан жирным, остальное видно ровно так, как в таблице */
 function plainHTML(x){
-  return x.split("\n").map((l, i) => { let h = "", at = 0; linkToks(l).forEach((k, n) => { h += esc(l.slice(at, k.s)) + linkA(k.href, esc(l.slice(k.ls, k.le)), n); at = k.e; }); return `<div data-ln="${i}">${h + esc(l.slice(at)) || "<br>"}</div>`; }).join("");
+  return x.split("\n").map((l, i) => { let h = "", at = 0; linkToks(l).forEach((k, n) => { h += esc(l.slice(at, k.s)) + linkA(k.href, esc(l.slice(k.ls, k.le)), n); at = k.e; }); return `<div data-ln="${i}">${(h + esc(l.slice(at))).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>") || "<br>"}</div>`; }).join("");
 }
 function edPlain(box, O, snap){
   const used = new Set(), out = []; let run = null;
@@ -2400,7 +2401,7 @@ function viewFilm(id, tab){
     clearTimeout(rposTimer); saveRpos(f.ID);
     edStop(); flushPending(); filmTab[id] = b.dataset.m; history.replaceState(null,"","#/film/"+encodeURIComponent(id)+"/"+b.dataset.m);
     document.querySelectorAll(".mseg [data-m]").forEach(x => x.setAttribute("aria-selected", x===b));
-    const old = $("#ridx"); if (old) old.remove();
+    ["#ridx", "#scbar"].forEach(q => { const old = $(q); if (old) old.remove(); });
     if (b.dataset.m==="research"){ const ix = document.createElement("div"); ix.className = "ridx"; ix.id = "ridx"; $(".fsticky").appendChild(ix); }
     const P = $("#panel");
     keepScroll(() => { if (b.dataset.m==="review") panelReview(P, f); else panelResearch(P, f); }, (RPOS[f.ID]||{})[fkey(f.ID)]);
@@ -2565,9 +2566,11 @@ function panelReview(P, f){
   const en = cur === "Английский";
   const r = rows("Review texts").find(x => fid(x)===String(f.ID) && x["Version"]===cur);
   const v = k => r ? String(r[k] ?? "") : "";
-  P.innerHTML = `<div class="rvbar"><div class="lseg">${vers.map(x=>`<button data-v="${esc(x)}" aria-pressed="${x===cur}">${x==="Русский"?FLAG_RU+"RU":FLAG_US+"EN"}</button>`).join("")}</div>
-    <button class="cbtn" id="copyRv" aria-label="Copy">${icon.copy}</button></div>
-  <div class="rv">
+  /* RU / EN и копировать закреплены наверху, текст на сером фоне, как в Script */
+  let bar = $("#scbar"); if (!bar){ bar = document.createElement("div"); bar.className = "rvbar"; bar.id = "scbar"; $(".fsticky").appendChild(bar); }
+  bar.innerHTML = `<div class="lseg">${vers.map(x=>`<button data-v="${esc(x)}" aria-pressed="${x===cur}">${x==="Русский"?FLAG_RU+"RU":FLAG_US+"EN"}</button>`).join("")}</div>
+    <button class="cbtn" id="copyRv" aria-label="Copy">${icon.copy}</button>`;
+  P.innerHTML = `<div class="rv flat">
     <div class="rtext pl" id="rvText"></div>
     <div class="tagl"><span>${en?"#MovieReview":"#ОбзорФильма"}</span><input data-k="Movie hashtag" value="${esc(v("Movie hashtag"))}" placeholder="#hashtag" autocapitalize="off" autocorrect="off" spellcheck="false"><span>${en?"#ReelRussian":"#ОскарОбзор"}</span></div>
   </div>
@@ -2575,7 +2578,7 @@ function panelReview(P, f){
   /* текст правится прямо там, где показан, как в Script */
   const box = $("#rvText", P), rowNow = () => rows("Review texts").find(x => fid(x)===String(f.ID) && x["Version"]===cur), now = {};
   const show = () => { const x = now["Text"] ?? String((rowNow()||{})["Text"] ?? ""), t = x.trim() ? x : reviewSkel(en, f); box.innerHTML = plainHTML(t); box._hl = {text:t, plain:true, again:() => { if (box.isConnected) show(); }, put:v => save("Text", v)}; };
-  P.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { if (b.dataset.v === cur) return; clearTimeout(rposTimer); edStop(); flushPending(); saveRpos(f.ID); kubVer[f.ID] = b.dataset.v; keepScroll(() => panelReview(P, f), (RPOS[f.ID]||{})[fkey(f.ID)]); });
+  bar.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { if (b.dataset.v === cur) return; clearTimeout(rposTimer); edStop(); flushPending(); saveRpos(f.ID); kubVer[f.ID] = b.dataset.v; keepScroll(() => panelReview(P, f), (RPOS[f.ID]||{})[fkey(f.ID)]); });
   $("#copyRv").onclick = () => {
     if (pFlush) pFlush();
     const x = rows("Review texts").find(y => fid(y)===String(f.ID) && y["Version"]===cur) || {};
