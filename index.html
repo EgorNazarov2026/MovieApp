@@ -360,6 +360,7 @@ textarea.inl{display:block;width:100%;border:0;background:transparent;padding:0;
 textarea.inl:focus{outline:none;box-shadow:none}
 .rtext[contenteditable=true]{outline:none;-webkit-user-select:text;user-select:text;caret-color:var(--accent)}.rtext[contenteditable=true] mark{cursor:text}
 textarea.rawedit{font-size:17px;line-height:1.55;min-height:300px;padding:0;margin:0}
+textarea.inl.bare{min-height:260px;margin-top:4px}
 textarea.paste{width:100%;min-height:220px;margin-top:14px;font-size:15px}
 .rvbar{display:flex;align-items:center;gap:8px;margin:6px 0 10px}
 .lseg{display:inline-flex;background:var(--surface2);border-radius:9px;padding:3px}
@@ -373,7 +374,8 @@ textarea.paste{width:100%;min-height:220px;margin-top:14px;font-size:15px}
 .rv .tagl input{border:0;border-bottom:1px dashed var(--line);border-radius:0;background:transparent;padding:2px 0;width:auto;min-width:120px;font-size:14px;color:var(--ink)}
 .rpl{display:flex;align-items:center;gap:7px;margin:10px 0 0 auto;padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--accent);font:inherit;font-weight:700;font-size:15px;cursor:pointer}
 .rpl svg{width:18px;height:18px}
-.rv.scr{min-height:286px}.rv.scr textarea{min-height:260px}
+/* Script лежит прямо на сером фоне, как Research; белое окошко .rv остаётся только у Review фильмов */
+.rv.scr{min-height:286px;background:none;border:0;border-radius:0;padding:4px 0 0}.rv.scr textarea{min-height:260px}
 .fsticky .rvbar{margin:0;padding:0 0 8px}.fsticky:has(.rvbar)+.panel{padding-top:4px}
 .scr .rtext>:first-child{margin-top:0}.scr .rtext>:last-child{margin-bottom:0}.scr hr{border:0;border-top:1px solid var(--line);margin:20px 0}
 .edited{font-size:12px;color:var(--muted);opacity:.8;text-align:center;margin:22px 0 6px}
@@ -522,7 +524,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data51", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data52", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -1387,7 +1389,7 @@ function drawScript(P, dir, id, col, list){
   const show = () => {
     const x = text();
     if (x.trim()){ box.innerHTML = ""; box.appendChild(hlBox(x, {dir, id, col, again:() => { if (box.isConnected && !field()) show(); }}, true)); return; }
-    box.innerHTML = `<textarea class="inl" rows="1" aria-label="Script"></textarea>`; bind(field());
+    box.innerHTML = `<textarea class="inl" rows="1" placeholder="Paste text here" aria-label="Script"></textarea>`; bind(field());
   };
   /* набор закончен: оформление возвращается, строка под меню остаётся на том же месте экрана */
   const bind = t => bindPtext(t, dir, id, col, () => setTimeout(() => {
@@ -1450,7 +1452,7 @@ function drawPtext(P, dir, id, col){
       bindPtext(t, dir, id, col, again);
     };
   } else {
-    P.innerHTML = `<textarea class="paste" placeholder="Paste text here"></textarea>`;
+    P.innerHTML = `<textarea class="${col === "Description" ? "inl bare" : "paste"}" rows="1" placeholder="Paste text here"></textarea>`;
     bindPtext($("textarea", P), dir, id, col, again);
   }
 }
