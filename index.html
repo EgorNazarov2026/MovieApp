@@ -501,7 +501,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data48", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data49", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -2049,6 +2049,29 @@ if (window.visualViewport){
   visualViewport.addEventListener("resize", fitNotes);
   visualViewport.addEventListener("scroll", fitNotes);
 }
+/* правка текста на странице (Script, Research, Description, Review): клавиатура iPhone ложится поверх страницы.
+   Открылась клавиатура, поставлен курсор или идёт набор: строка с курсором поднимается над клавиатурой с запасом в три строки.
+   Курсор и так виден: страница не двигается. На прокрутку пальцем не отвечает. */
+const editField = () => { const t = document.activeElement; return t && t.tagName === "TEXTAREA" && t.closest("#panel") && !notesOpen() ? t : null; };
+let liftTimer = 0, liftCheck = 0;
+function liftCaret(smooth){
+  const vv = window.visualViewport, t = editField(), V = $("#view"); if (!vv || !V) return;
+  const kb = Math.round(innerHeight - vv.height);
+  if (!t || kb < 120 || vv.scale > 1.05){ if (V.style.paddingBottom) V.style.paddingBottom = ""; return; }
+  if (t.selectionStart !== t.selectionEnd) return; // выделяют текст: не мешаем
+  V.style.paddingBottom = kb + "px"; // чтобы и последние строки могли подняться
+  const c = caretY(t), r = t.getBoundingClientRect();
+  const y = Math.min(r.bottom, r.top + c.top + c.h - t.scrollTop), d = Math.round(y + c.h * 3 - (vv.offsetTop + vv.height));
+  if (d <= 0) return;
+  scrollBy({top:d, behavior: smooth ? "smooth" : "instant"});
+  if (smooth){ clearTimeout(liftCheck); liftCheck = setTimeout(() => liftCaret(), 400); } // iPhone мог прервать плавный сдвиг
+}
+const liftSoon = (ms, smooth) => { clearTimeout(liftTimer); liftTimer = setTimeout(() => liftCaret(smooth), ms); };
+if (window.visualViewport) visualViewport.addEventListener("resize", () => liftSoon(60, true));
+document.addEventListener("selectionchange", () => { if (editField()) liftSoon(80, true); });
+document.addEventListener("input", e => { if (e.target === editField()) liftSoon(0); });
+document.addEventListener("focusout", () => liftSoon(250));
+addEventListener("touchstart", () => { clearTimeout(liftCheck); clearTimeout(liftTimer); }, {passive:true});
 /* у открытой заметки своя запись в истории браузера (тот же адрес): жест Safari «назад» от края экрана
    закрывает заметку и возвращает на ту же страницу, а не уходит на главную. «Вперёд» открывает её снова. */
 const STANDALONE = !!(navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches));
