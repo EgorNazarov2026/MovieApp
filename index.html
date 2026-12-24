@@ -378,6 +378,7 @@ textarea.paste{width:100%;min-height:220px;margin-top:14px;font-size:15px}
 /* Script и Review лежат прямо на сером фоне, как Research */
 .rv.flat{background:none;border:0;border-radius:0;padding:4px 0 0}
 .rv.scr{min-height:286px;background:none;border:0;border-radius:0;padding:4px 0 0}.rv.scr textarea{min-height:260px}
+.mseg.four button{flex:1 1 auto}
 .fsticky .rvbar{margin:0;padding:0 0 8px}.fsticky:has(.rvbar)+.panel{padding-top:4px}
 .scr .rtext>:first-child{margin-top:0}.scr .rtext>:last-child{margin-bottom:0}.scr hr{border:0;border-top:1px solid var(--line);margin:20px 0}
 .edited{font-size:12px;color:var(--muted);opacity:.8;text-align:center;margin:22px 0 6px}
@@ -537,7 +538,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data62", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data63", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -790,6 +791,7 @@ function qPut({sheet, key, values={}, isNew=false, del=false, row=0}){
   else { e = {k, kind:"row", sheet, key, values:Object.assign({}, values), isNew, del, row, img:[], t:Date.now()+Math.random(), tries:0}; Q.push(e); }
   if (!qStore()) toast("Phone storage is full. Keep the app open until saved.", 4000);
   applyQ(); saveCache(); qSoon(0);
+  if (sheet === "Movies" && "Edited" in values) markEdited(key); // порядок в списке фильмов
   return e;
 }
 function qImage(sheet, key, field, d){
@@ -874,6 +876,7 @@ async function qRow(e){
    Скрипт умеет это только через главную обложку, поэтому одним запросом: обложка на миг в другом виде записи (иначе скрипт удалит её копию),
    новая картинка, обложка обратно. Сорвалось посередине: обложка всё равно показывается, повтор вернёт её запись */
 async function qVerPic(e, slot){
+  if (e.sheet === "Movies") return qFilmPic(e, slot);
   const z = e.v[slot], [col, p] = slot.split("|"), id = e.k + "|" + slot, x = findRow(await rawData(), e.sheet, e.key), drop = () => { if (e.v[slot] === z) delete e.v[slot]; qStore(); };
   if (!x) return drop();
   const now = String(x["Thumbnail"]||""), park = now.replace(/^https:\/\/drive\.google\.com\/thumbnail\?id=([\w-]+).*$/, "https://lh3.googleusercontent.com/d/$1=w1600");
@@ -891,6 +894,17 @@ async function qVerPic(e, slot){
   if (e.v[slot] !== z) return; // пока отправляли, выбрали другую
   const cur = findRow(DATA, e.sheet, e.key), d = descParse((cur||x)[col]); d[p] = r.url + " " + (r.file || z.pick);
   e.values[col] = descBuild(d); if (cur) cur[col] = e.values[col]; e.t = Date.now() + Math.random();
+  idb("readwrite", s => s.delete(id)); drop();
+}
+/* картинка Description у фильма: папки проекта у фильмов нет, файл лежит прямо в «Movie App IMG» */
+async function qFilmPic(e, slot){
+  const z = e.v[slot], [col, p] = slot.split("|"), id = e.k + "|" + slot, drop = () => { if (e.v[slot] === z) delete e.v[slot]; qStore(); };
+  const url = IMG.get(id) || await idb("readonly", s => s.get(id)), m = url && url.match(/^data:([^;]+);base64,(.*)$/); if (!m) return drop();
+  if (!z.url){ const r = await api({action:"upload", name:z.name || "image.jpg", mime:m[1], data:m[2], lite:true}); if (!r.url) throw new Error("No picture link"); z.url = r.url; qStore(); }
+  if (e.v[slot] !== z) return; // пока отправляли, выбрали другую
+  const cur = findRow(DATA, e.sheet, e.key) || findRow(await rawData(), e.sheet, e.key); if (!cur) return drop();
+  const d = descParse(cur[col]); d[p] = z.url + " " + driveId(z.url);
+  e.values[col] = cur[col] = descBuild(d); e.t = Date.now() + Math.random();
   idb("readwrite", s => s.delete(id)); drop();
 }
 /* новый фильм: номер даёт таблица */
@@ -1225,7 +1239,7 @@ function viewWelcome(){
 
 /* ============ экран: библиотека ============ */
 const CHECKS = ["Справка о фильме","Английский текст кубик","Разместил кубики"];
-const CHECK_LABELS = ["Справка","TEXT","Кубики"];
+const CHECK_LABELS = ["Research","Text","Box"]; // подписи в карточке; названия столбцов в таблице прежние
 function marks(id){
   const r = stageRow(id) || {};
   return `<div class="marks">${CHECKS.map(t => `<i class="mk ${truthy(r[t])?"on":""}" title="${t}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg></i>`).join("")}</div>`;
@@ -1670,11 +1684,18 @@ function descChaps(dir, id, en){
     if (e[2] !== "c") return; const m = String(e[3] || "").match(/^([\d:]*)\|([\s\S]*)$/); out.push(`${(m && m[1]) || "00:00"} - ${(m ? m[2] : linkPlain(l.t.slice(e[0], e[1]))).trim()}`); }));
   return out.join("\n");
 }
+/* хэштеги обзора: свой хэштег фильма со страницы Box, а пока его нет, из названия */
+function filmTags(id, en){
+  const f = filmById(id) || {}, r = rows("Review texts").find(x => fid(x) === String(id) && x["Version"] === (en ? "Английский" : "Русский")) || {};
+  if (String(r["Movie hashtag"] || "").trim()) return tagLine(r, en);
+  const cam = String((en ? f["Original title"] : f["Title"]) || f["Title"] || "").split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(z => z[0].toUpperCase() + z.slice(1).toLowerCase()).join("");
+  return tagLine({"Movie hashtag":cam}, en);
+}
 /* заготовка блока b: Description, Promo, Shorts */
 function descDraft(dir, id, en, b){
   const x = itemRow(dir, id) || {}, w = DW[en ? "EN" : "RU"], link = String(x[en ? "YouTube EN" : "YouTube"] || "").trim();
   const nm = en ? descParse(x["Description EN"]).V1 || "" : String(x["Title"] || ""), cam = nm.split(/[:|]/)[0].split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(z => z[0].toUpperCase() + z.slice(1)).join("");
-  const h = [w.me, cam && "#" + cam, "#CloseUp"].filter(Boolean).join(" ");
+  const h = dir === "Movies" ? filmTags(id, en) : [w.me, cam && "#" + cam, "#CloseUp"].filter(Boolean).join(" ");
   if (b === "Shorts") return `${w.t} - ${w.d}\n\n${h}`;
   if (b === "Promo") return `${w.t} - ${w.d}\n\n${isURL(link) ? link : w.ln}\n\n${DLINE}\n${h}`;
   return `${w.d}\n\n${w.ch}\n${DCH}\n\n${w.rec}\n${[w.v, w.v, w.v, w.v].join("\n")}\n\n${w.soc ? w.soc + "\n\n" : ""}${DLINE}\n${h}`;
@@ -1708,6 +1729,11 @@ function descImg(dir, id, slot){
 const drawDescPic = (dir, id) => document.querySelectorAll(".ds .cthumb").forEach(el => { if (el.dataset.id !== String(id)) return; el.innerHTML = descImg(dir, id, el.dataset.slot); el.classList.toggle("no", !el.querySelector("img")); });
 /* новая картинка версии (data: загружена с телефона, file: выбрана из «1 ThumbNail») уходит через очередь */
 function descPic(dir, id, slot, x){
+  if (dir === "Movies" && x.url){ // уже загружена к этому фильму: просто ставим её сюда
+    const [col, p] = slot.split("|"), r = itemRow(dir, id), d = descParse(r[col]); d[p] = x.url + " " + x.file;
+    Q.forEach(e => { if (e.k === dir+"|"+id && e.v) delete e.v[slot]; }); IMG.delete(dir+"|"+id+"|"+slot); idb("readwrite", s => s.delete(dir+"|"+id+"|"+slot));
+    qPut({sheet:dir, key:id, values:{[col]:descBuild(d), "Edited":nowStamp()}, row:r._row||0}); return drawDescPic(dir, id);
+  }
   const k = dir+"|"+id+"|"+slot; if (x.data) IMG.set(k, x.data); else IMG.delete(k);
   idb("readwrite", s => x.file ? s.delete(k) : s.put(x.data, k));
   const e = qPut({sheet:dir, key:id, row:(itemRow(dir, id)||{})._row||0});
@@ -1776,7 +1802,7 @@ function drawDesc(P, dir, id, col){
   const pic = box.querySelector(".cthumb.yt");
   box.querySelectorAll(".cthumb:not(.yt)").forEach(el => longMenu(el, [["Change image", () => changeThumb(dir, id, el.dataset.slot)], ["Add image", () => addThumb(dir, id, el.dataset.slot)]], "menu"));
   box.onclick = e => { const b = e.target.closest("[data-cp]"); if (!b) return; if (pFlush) pFlush(); const f = b.dataset.cp, x = f === "TEXT" ? descClean(text(col), w) : val(col, f).trim(); x ? copyText(x) : toast("Nothing to copy"); };
-  if (pic) longMenu(pic, [["Edit", () => dirForm(dir, itemRow(dir, id))], ["Change thumb", () => changeThumb(dir, id, slot())], ["Add thumbnail", () => addThumb(dir, id, slot())]], "menu");
+  if (pic) longMenu(pic, [["Edit", () => dir === "Movies" ? editFilm(filmById(id)) : dirForm(dir, itemRow(dir, id))], ["Change thumb", () => changeThumb(dir, id, slot())], ["Add thumbnail", () => addThumb(dir, id, slot())]], "menu");
   /* версия: на том же месте меняется название, остальное не трогается */
   box.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => {
     if (pFlush) pFlush(); descV[k + sfx] = +b.dataset.ver; haptic();
@@ -2264,9 +2290,14 @@ async function changeThumb(dir, id, slot){
   const bs = bsheet(`<h3>${slot && !/^Desc/.test(slot) ? "Change image" : "Change thumb"}</h3><div id="tg"><div class="empty"><span class="spin"></span></div></div>`), box = $("#tg", bs.sh);
   const draw = list => {
     const z = slot && ((Q.find(e => !e.ok && e.v && e.k === dir+"|"+id && e.v[slot])||{v:{}}).v[slot]), own = slot ? (z ? z.pick : descOwn(dir, id, slot)[1]) || "" : null, cur = own || (z || (slot && !/^Desc/.test(slot)) ? "" : String((itemRow(dir, id)||{})["Thumb file"]||""));
-    box.innerHTML = list.length ? `<div class="tgrid">${list.map((x, i) => `<button type="button" data-i="${i}" class="${x.file===cur?"on":""}"><span class="t">${x.data ? `<img src="${esc(x.data)}" alt="">` : ""}</span><em>${esc(x.name.replace(/\.[^.]*$/, ""))}</em></button>`).join("")}</div>` : `<div class="empty">${slot && !/^Desc/.test(slot) ? "No images" : "No thumbnails"} in the folder yet</div>`;
+    box.innerHTML = list.length ? `<div class="tgrid">${list.map((x, i) => `<button type="button" data-i="${i}" class="${x.file===cur?"on":""}"><span class="t">${x.data ? `<img src="${esc(x.data)}" alt="">` : ""}</span><em>${esc(x.name.replace(/\.[^.]*$/, ""))}</em></button>`).join("")}</div>` : `<div class="empty">${slot && !/^Desc/.test(slot) ? "No images" : "No thumbnails"} ${dir === "Movies" ? "added yet" : "in the folder yet"}</div>`;
     box.onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; const x = list[+b.dataset.i]; bs.close(); if (slot){ if (x.file !== own) descPic(dir, id, slot, x); } else if (x.file !== cur) pickThumb(dir, id, x); };
   };
+  if (dir === "Movies"){ // у фильма нет папки проекта: показываем картинки, уже добавленные к нему
+    const r = itemRow(dir, id) || {}, L = [];
+    ["Description","Description EN","Promo","Promo EN","Shorts","Shorts EN"].forEach(c => { const d = descParse(r[c]), en = / EN$/.test(c); for (let i = 1; i <= 5; i++){ const [u, f] = (d["P" + i] || "").trim().split(/\s+/); if (isURL(u) && !L.some(x => x.url === u)) L.push({url:u, file:f || driveId(u), data:posterURL(u, 400), name:/^Desc/.test(c) ? `V${i}${en ? " EN" : " RU"}` : c.replace(" EN", "") + (en ? " EN" : " RU")}); } });
+    return draw(L);
+  }
   if (THUMBS[id]) draw(THUMBS[id]);
   if (DEMO){ draw(THUMBS[id]||[]); return; }
   try{ const r = await api({action:"thumbs", sheet:dir, id, lite:true}); THUMBS[id] = r.thumbs || []; if (bs.bg.isConnected) draw(THUMBS[id]); }
@@ -2312,7 +2343,7 @@ function addFab(label, fn){
 /* дата в таблице Movies: MM/dd/yyyy; из выбора даты приходит yyyy-mm-dd */
 const mdY = iso => { const m = String(iso||"").match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[2]}/${m[3]}/${m[1]}` : iso; };
 function newFilm(preset={}, after){
-  const hs = headers("Movies").filter(h=>!["ID","Edited","Poster"].includes(h));
+  const hs = headers("Movies").filter(h=>!["ID","Edited","Poster", ...PCOLS].includes(h));
   const bs = bsheet(`<h3>New movie</h3><form>
     ${hs.map(h=>`<label class="f"><span>${esc(L(h))}</span>${h==="US release" ? `<input type="date" data-h="${esc(h)}" value="${esc(toISO(preset["US release"]||""))}">` : `<input type="text" data-h="${esc(h)}" value="${esc(preset[h] ?? (h==="Year" ? (toISO(preset["US release"]||"").slice(0,4) || new Date().getFullYear()) : ""))}">`}</label>`).join("")}
     <div class="actions"><span></span><div class="row"><button type="button" class="btn" data-c>Cancel</button><button class="btn primary">Create</button></div></div></form>`), bg = bs.bg;
@@ -2354,7 +2385,7 @@ function tagLine(r, en){
   return [en ? "#MovieReview" : "#ОбзорФильма", m, en ? "#ReelRussian" : "#ОскарОбзор"].filter(Boolean).join(" ");
 }
 function editFilm(f){
-  const bg = sheetForm({title:"Movie", sheet:"Movies", row:f, hide:["ID","Edited"], onDone:rerender, noDelete:true,
+  const bg = sheetForm({title:"Movie", sheet:"Movies", row:f, hide:["ID","Edited", ...PCOLS], onDone:rerender, noDelete:true,
     extraDanger:`<button type="button" class="btn danger" id="delFilm">Delete the whole movie</button>`});
   const d = bg.querySelector("#delFilm");
   d.onclick = async () => {
@@ -2376,12 +2407,23 @@ function toggleStatus(id, name){
   queueUpdate("Status", r._row, r["Movie ID"], {[name]: r[name]});
   return true;
 }
+/* вкладки карточки фильма. Script и Description те же, что в CloseUp (drawScript, drawDesc), тексты в столбцах листа Movies.
+   Box = прежний Review, в адресе и в памяти он по-прежнему review */
+const FTABS = [["research","Research"], ["Script","Script"], ["Description","Description"], ["review","Box"]];
+const fpk = id => "Movies|" + id, isPt = id => filmTab[id]==="Script" || filmTab[id]==="Description";
+function filmPanel(P, f){
+  const id = String(f.ID), m = filmTab[id];
+  if (m === "review") return panelReview(P, f);
+  if (!isPt(id)) return panelResearch(P, f);
+  filmTab[fpk(id)] = m; drawPtext(P, "Movies", id, pcol(fpk(id)));
+}
+function filmPos(id){ if (!isPt(id)) return (RPOS[id]||{})[fkey(id)]; filmTab[fpk(id)] = filmTab[id]; return (RPOS[fpk(id)]||{})[pcol(fpk(id))]; }
 function viewFilm(id, tab){
   const f = filmById(id);
   if (!f){ setTop("", true); $("#view").innerHTML = `<div class="empty">Movie not found</div>`; return; }
   setTop("", true);
   document.title = f["Title"] + " · Movie App";
-  const main = tab==="review" ? "review" : (tab==="research" ? "research" : (filmTab[id] || "research"));
+  const main = FTABS.some(x => x[0]===tab) ? tab : (filmTab[id] || "research");
   filmTab[id] = main;
   const q = encodeURIComponent(f["Original title"]||f["Title"]);
   const chips = [
@@ -2394,24 +2436,24 @@ function viewFilm(id, tab){
     <div style="min-width:0"><h1 class="ttl-u">${esc(f["Title"])}</h1><p class="orig">${esc(f["Original title"]||"")}</p>
     <div class="rchips">${chips.map(([l,v,u])=>`<a class="rchip" href="${esc(u)}" target="_blank" rel="noopener"><i>${l}</i>${esc(shortVal(v))}</a>`).join("")}</div>
     ${toISO(f["US release"]) ? `<a class="reldate" href="#/calendar/${toISO(f["US release"]).slice(0,7)}/${+toISO(f["US release"]).slice(8)}/r">${+toISO(f["US release"]).slice(8)} ${MONTHS_EN[+toISO(f["US release"]).slice(5,7)-1]}</a>` : (f["US release"] ? `<div class="rel">${esc(f["US release"])}</div>` : "")}<div class="strow2" id="strow">${statusRowHTML(id)}</div></div></div>
-  <div class="fsticky"><div class="mseg" role="tablist"><button data-m="research" aria-selected="${main==="research"}">Research</button><button data-m="review" aria-selected="${main==="review"}">Review</button></div>
+  <div class="fsticky"><div class="mseg four" role="tablist">${FTABS.map(([m, n]) => `<button data-m="${m}" aria-selected="${main===m}">${n}</button>`).join("")}</div>
   ${main==="research" ? `<div class="ridx" id="ridx"></div>` : ""}</div>
   <section class="panel" id="panel"></section>
   <div class="edited" id="edited" data-id="${esc(f.ID)}">${f["Edited"] ? "Edited "+esc(f["Edited"]) : ""}</div>`;
   posterMenu(f);
   $("#strow").onclick = e => { const b = e.target.closest("[data-st]"); if (!b) return; if (toggleStatus(id, b.dataset.st)) b.classList.toggle("on"); };
   document.querySelectorAll(".mseg [data-m]").forEach(b => b.onclick = () => {
-    if (b.getAttribute("aria-selected")==="true") return;
+    if (b.getAttribute("aria-selected")==="true"){ if (isPt(id)){ const off = (RPOS[fpk(id)]||{})["^"+pcol(fpk(id))] || 0; if (scrollY < stuckY() && off) scrollTo(0, stuckY() + off); } return; }
     clearTimeout(rposTimer); saveRpos(f.ID);
     edStop(); flushPending(); filmTab[id] = b.dataset.m; history.replaceState(null,"","#/film/"+encodeURIComponent(id)+"/"+b.dataset.m);
     document.querySelectorAll(".mseg [data-m]").forEach(x => x.setAttribute("aria-selected", x===b));
     ["#ridx", "#scbar"].forEach(q => { const old = $(q); if (old) old.remove(); });
     if (b.dataset.m==="research"){ const ix = document.createElement("div"); ix.className = "ridx"; ix.id = "ridx"; $(".fsticky").appendChild(ix); }
     const P = $("#panel");
-    keepScroll(() => { if (b.dataset.m==="review") panelReview(P, f); else panelResearch(P, f); }, (RPOS[f.ID]||{})[fkey(f.ID)]);
+    keepScroll(() => filmPanel(P, f), filmPos(id));
   });
   const P = $("#panel");
-  if (main==="review") panelReview(P, f); else panelResearch(P, f);
+  filmPanel(P, f);
   panelMin();
 }
 function posterMenu(f){
@@ -2467,7 +2509,7 @@ function keepPos(k, sec){
   o[sec] = off; if (off >= -1) o["^"+sec] = Math.max(0, off);
 }
 const fkey = id => filmTab[id]==="review" ? "review|" + (kubVer[id] || "Русский") : resSec[id];
-function saveRpos(id){ if (id && $("#fhero") && $("#panel") && fkey(id)) keepPos(id, fkey(id)); }
+function saveRpos(id){ if (id && isPt(id)) return savePpos(fpk(id)); if (id && $("#fhero") && $("#panel") && fkey(id)) keepPos(id, fkey(id)); }
 let rposTimer = 0;
 addEventListener("scroll", () => {
   clearTimeout(rposTimer);
@@ -2621,16 +2663,17 @@ let nId = null, NEED_RERENDER = false, nWarned = false;
 let NPAGE = null;
 function snapPage(){
   const id = CARD;
-  NPAGE = {hash: location.hash || "#/", y: Math.round(scrollY), tab: id ? filmTab[id] : null, sec: id ? resSec[id] : null, rpos: id && RPOS[id] ? Object.assign({}, RPOS[id]) : null};
+  NPAGE = {hash: location.hash || "#/", y: Math.round(scrollY), tab: id ? filmTab[id] : null, sec: id ? resSec[id] : null, rpos: id && RPOS[id] ? Object.assign({}, RPOS[id]) : null,
+    pt: id ? {rpos:Object.assign({}, RPOS[fpk(id)]), sv:scrVer[fpk(id)], sh:scrHL[fpk(id)], dv:descVer[fpk(id)]} : null};
 }
 function pageBack(force){
   const p = NPAGE; if (!p) return;
   const m = p.hash.match(/^#\/film\/([^/]+)/), id = m ? decodeURIComponent(m[1]) : null;
   if (force || location.hash !== p.hash || (id && !$("#fhero"))){
-    if (id){ if (p.tab) filmTab[id] = p.tab; if (p.sec) resSec[id] = p.sec; }
+    if (id){ if (p.tab) filmTab[id] = p.tab; if (p.sec) resSec[id] = p.sec; if (p.pt){ const k = fpk(id); scrVer[k] = p.pt.sv; scrHL[k] = p.pt.sh; descVer[k] = p.pt.dv; } }
     if (location.hash !== p.hash) history.replaceState(history.state, "", p.hash);
     CARD = null; route();
-    if (id && p.rpos) RPOS[id] = Object.assign({}, p.rpos);
+    if (id && p.rpos) RPOS[id] = Object.assign({}, p.rpos); if (id && p.pt) RPOS[fpk(id)] = Object.assign({}, p.pt.rpos);
   }
   if (Math.abs(scrollY - p.y) > 1) scrollTo(0, p.y);
 }
@@ -2932,7 +2975,7 @@ function viewStatus(id){
 }
 function fmtDate(v){ const d = toISO(v); if(!d) return v; const [y,m,dd] = d.split("-"); return `${MONTHS_EN[+m-1]} ${+dd}, ${y}`; }
 
-const SHEET_EN = {"Movies":"Movie","Review texts":"Review","Research":"Research","Prompts":"Prompts"};
+const SHEET_EN = {"Movies":"Movie","Review texts":"Box","Research":"Research","Prompts":"Prompts"};
 const SHEET_TAB = {"Review texts":"review"};
 const hitSec = {};
 function viewSearch(q0){
@@ -2947,8 +2990,13 @@ function viewSearch(q0){
     Object.entries(DATA).forEach(([sheet, s]) => {
       if (["Templates","Status"].includes(sheet)) return;
       s.rows.forEach(r => {
+        if (sheet==="Movies") [["Script",["Script"]], ["Description",["Description","Promo","Shorts"]]].forEach(([m, C]) => { // тексты карточки фильма
+          const text = C.flatMap(c => [r[c], r[c + " EN"]]).filter(Boolean).map(v => linkPlain(hlPlain(v).replace(/==/g,"").replace(/^## \w+$/gm,"").replace(/https?:\/\/drive\.google\S+ \S+/g,""))).join(" · "), nt = norm(text);
+          if (!words.every(w => nt.includes(w))) return; const pos = nt.indexOf(words[0]);
+          hits.push({sheet:m, sec:"", href:"#/film/"+encodeURIComponent(r.ID)+"/"+m, title:r["Title"]+" · "+m, snip:(pos>60?"…":"") + text.slice(Math.max(0,pos-60), pos+160) + (text.length>pos+160?"…":"")});
+        });
         const isDir = DIRS.includes(sheet);
-        const text = s.headers.filter(h => isDir ? !["Picture", ...SYSCOL].includes(h) : !(h==="Title" && ["Research","Review texts","Notes"].includes(sheet))).map(h=>r[h]).filter(v=>v!==""&&v!=null).map(v => sheet==="CloseUp" ? hlPlain(v).replace(/==/g,"") : v).map(linkPlain).join(" · ");
+        const text = s.headers.filter(h => isDir ? !["Picture", ...SYSCOL].includes(h) : !(h==="Title" && ["Research","Review texts","Notes"].includes(sheet)) && !(sheet==="Movies" && PCOLS.includes(h))).map(h=>r[h]).filter(v=>v!==""&&v!=null).map(v => sheet==="CloseUp" ? hlPlain(v).replace(/==/g,"") : v).map(linkPlain).join(" · ");
         const nt = norm(text);
         if (!words.every(w=>nt.includes(w))) return;
         const id = sheet==="Movies" ? r.ID : fid(r);
