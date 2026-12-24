@@ -351,6 +351,10 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px;padding:0 2px
 .ridx button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
 .rtext{cursor:text;min-height:60px}
 .rtext h2{font-size:21px;margin:18px 0 6px}
+.lnk{overflow-wrap:anywhere;-webkit-touch-callout:default}
+.lview{white-space:pre-wrap;overflow-wrap:break-word;cursor:text;font-size:16px;line-height:1.55;color:var(--ink);min-height:1.6em;padding-bottom:2px}
+.nsheet .lview{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;color:inherit;font-size:18px;padding:6px 18px 28px;-webkit-user-select:text;user-select:text}
+.nsheet.dark .lview a{color:#8a3a40}
 textarea.inl{display:block;width:100%;border:0;background:transparent;padding:0;margin:0;font:inherit;font-size:16px;line-height:1.55;color:var(--ink);resize:none;outline:none;min-height:1.6em;overflow:hidden;border-radius:0}
 textarea.inl:focus{outline:none;box-shadow:none}
 textarea.rawedit{font-size:17px;line-height:1.55;min-height:300px;padding:0;margin:0}
@@ -494,7 +498,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data45", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data46", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -859,6 +863,99 @@ function demoApi(p){
   return {ok:true};
 }
 
+/* ============ ссылки в текстах ============
+   Во всех текстах приложения адрес (https://..., www..., site.com/...) и [слово](адрес) показываются ссылкой.
+   linkToks: места ссылок в строке, s..e вся запись, ls..le видимое слово. Новые экраны с текстом: renderText, linkHTML или linkView. */
+const LINK_RE = /\[([^\[\]\n]+)\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)(?:\s+"[^"\n]*")?\)|(?:https?:\/\/|www\.)[^\s<>"“”«»]+|(?:[a-z0-9-]{1,63}\.)+(?:(?:com|org|net|edu|gov|io|tv|ru|uk)(?![a-z0-9.-]*[a-z0-9])(?:\/[^\s<>"“”«»]*)?|[a-z]{2,}\/[^\s<>"“”«»]+)/gi;
+function linkToks(str){
+  const out = [], re = new RegExp(LINK_RE.source, "gi"); let m;
+  while ((m = re.exec(str))){
+    const i = m.index;
+    if (m[2]){ out.push({s:i, e:i + m[0].length, ls:i + 1, le:i + 1 + m[1].length, href:m[2]}); continue; }
+    if (i && /[\w@.\/а-яё-]/i.test(str[i-1])) continue;
+    let u = m[0];
+    /* знаки препинания и лишняя скобка в конце к адресу не относятся */
+    for (;;){
+      const c = u[u.length-1];
+      if (/[.,;:!?…*'’|]/.test(c) || (c === ")" && u.split(")").length > u.split("(").length) || (c === "]" && u.split("]").length > u.split("[").length)) u = u.slice(0, -1); else break;
+    }
+    if (/^(https?:\/\/|www\.)$/i.test(u) || !u.includes(".")) continue;
+    re.lastIndex = i + u.length;
+    out.push({s:i, e:i + u.length, ls:i, le:i + u.length, href:/^https?:/i.test(u) ? u : "https://" + u});
+  }
+  return out;
+}
+const linkA = (href, html, n) => `<a class="lnk" data-l="${n}" href="${esc(href)}" target="_blank" rel="noopener">${html}</a>`;
+/* простой текст со ссылками, без другой разметки; data-o: место куска в исходном тексте */
+function linkHTML(str){
+  let h = "", at = 0; const sp = (a, b) => a < b ? `<span data-o="${a}">${esc(str.slice(a, b))}</span>` : "";
+  linkToks(str).forEach((k, n) => { h += sp(at, k.s) + linkA(k.href, esc(str.slice(k.ls, k.le)), n); at = k.e; });
+  return h + sp(at, str.length);
+}
+/* [слово](адрес) превращается в слово: для копирования обзора и для поиска */
+const linkPlain = str => String(str||"").replace(new RegExp(LINK_RE.source, "gi"), (m, w) => w || m);
+/* поле набора, в котором есть ссылки, вне набора показано текстом со ссылками; нажал на текст, снова поле с курсором в этом месте */
+function linkView(t, onEdit){
+  const v = document.createElement("div"); v.className = "lview"; v.style.display = "none"; t.after(v);
+  t._lv = () => {
+    if (document.activeElement === t) return;
+    const on = linkToks(t.value).length > 0, was = v.style.display !== "none", top = was ? v.scrollTop : t.scrollTop;
+    if (on) v.innerHTML = linkHTML(t.value);
+    v.style.display = on ? "" : "none"; t.style.display = on ? "none" : "";
+    if (on) v.scrollTop = top; else if (was){ if (t.classList.contains("inl")) autoGrow(t); t.scrollTop = top; }
+  };
+  t._lvEl = v;
+  v.onclick = e => {
+    if (e.target.closest("a") || !getSelection().isCollapsed) return;
+    let pos = t.value.length;
+    const r = document.caretRangeFromPoint ? document.caretRangeFromPoint(e.clientX, e.clientY) : null, sp = r && r.startContainer.parentNode;
+    if (sp && sp.dataset && sp.dataset.o != null) pos = +sp.dataset.o + r.startOffset;
+    const top = v.scrollTop;
+    v.style.display = "none"; t.style.display = "";
+    if (t.classList.contains("inl")) autoGrow(t);
+    t.scrollTop = top;
+    try { t.focus({preventScroll:true}); } catch(_){ t.focus(); }
+    t.setSelectionRange(pos, pos); if (onEdit) onEdit();
+  };
+  t.addEventListener("blur", () => setTimeout(() => { if (t.isConnected) t._lv(); }, 200));
+  t._lv();
+}
+/* вставка: у скопированного слова со ссылкой адрес лежит отдельно от текста; дописываем его как [слово](адрес) */
+function pasteLinks(plain, html){
+  const doc = new DOMParser().parseFromString(html, "text/html"); doc.querySelectorAll("style,script,title").forEach(x => x.remove());
+  const nz = x => x.replace(/[\s\u00a0]+/g, " ").trim();
+  let before = ""; const list = [], w = doc.createTreeWalker(doc.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  while (w.nextNode()){
+    const n = w.currentNode;
+    if (n.nodeType === 3){ before += n.data; continue; }
+    if (n.tagName !== "A") continue;
+    const href = n.getAttribute("href") || "", word = nz(n.textContent);
+    if (/^https?:\/\//i.test(href) && word) list.push({href, word, k:nz(before + "\u0001").split(word).length - 1});
+  }
+  const busy = linkToks(plain), put = [];
+  list.forEach(a => {
+    if (/[\[\]]/.test(a.word) || linkToks(a.word).some(k => k.s === 0 && k.e === a.word.length)) return;
+    const re = new RegExp(a.word.split(" ").map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[ \\t\\u00a0]+"), "g"); let m, i = 0;
+    while ((m = re.exec(plain))){
+      if (i++ < a.k) continue;
+      const s = m.index, e = s + m[0].length;
+      if (![...busy, ...put].some(k => s < k.e && e > k.s)) put.push({s, e, href:a.href.replace(/[()\s]/g, c => ({"(":"%28", ")":"%29"}[c] || "%20"))});
+      break;
+    }
+  });
+  put.sort((a, b) => b.s - a.s).forEach(k => { plain = plain.slice(0, k.s) + "[" + plain.slice(k.s, k.e) + "](" + k.href + ")" + plain.slice(k.e); });
+  return plain;
+}
+document.addEventListener("paste", e => {
+  const t = e.target, c = e.clipboardData; if (!t || t.tagName !== "TEXTAREA" || !c) return;
+  const html = c.getData("text/html"), plain = c.getData("text/plain").replace(/\r\n?/g, "\n"); if (!plain || !/<a\s/i.test(html)) return;
+  let out = plain; try { out = pasteLinks(plain, html); } catch(_){ return; }
+  if (out === plain) return;
+  e.preventDefault();
+  t.setRangeText(out, t.selectionStart, t.selectionEnd, "end");
+  t.dispatchEvent(new Event("input", {bubbles:true}));
+});
+
 /* ============ разметка текста справок ============ */
 const QRE = /([“"«])([^”"»]{12,}?)([”"»])\s*\.?\s*\((?:Перевод:\s*)?[«“„]?([^()]*?[А-Яа-яЁё][^()]*?)[»”“]?\.?\)/g;
 function inline(s){
@@ -888,12 +985,16 @@ function renderLine(raw){
 }
 function renderText(text){
   const lines = String(text||"").split("\n");
-  let html = "", list = null, ln = 0;
+  let html = "", list = null, ln = 0; const links = [];
   const close = () => { if (list){ html += `</${list}>`; list = null; } };
   for (let li = 0; li < lines.length; li++){
     const line = lines[li]; ln = li;
-    const t = line.trim();
+    const L0 = line.trim(), toks = linkToks(L0);
+    /* ссылки на время разбора строки заменены значками, чтобы разметка не задела адрес */
+    let t = "", at = 0; toks.forEach((k, n) => { t += L0.slice(at, k.s) + "\ue000" + n + "\ue001"; at = k.e; }); t += L0.slice(at);
     if (!t){ close(); continue; }
+    const from = html.length;
+    if (toks.length) links.push({from, toks, L0});
     let m;
     if ((m = t.match(/^##\s+(.+)$/))){ close(); html += `<h2 data-ln="${ln}">${inline(esc(m[1]))}</h2>`; continue; }
     if ((m = t.match(/^#{3,4}\s*(.+)$/))){ close(); html += `<h3 data-ln="${ln}">${inline(esc(m[1]))}</h3>`; continue; }
@@ -910,6 +1011,11 @@ function renderText(text){
     html += r.block ? `<div data-ln="${ln}">${r.html}</div>` : `<p data-ln="${ln}">${r.html}</p>`;
   }
   close();
+  /* с конца, чтобы места начала строк не сдвигались */
+  for (let i = links.length - 1; i >= 0; i--){
+    const {from, toks, L0} = links[i], to = i + 1 < links.length ? links[i+1].from : html.length;
+    html = html.slice(0, from) + html.slice(from, to).replace(/\ue000(\d+)\ue001/g, (_, n) => linkA(toks[n].href, inline(esc(L0.slice(toks[n].ls, toks[n].le))), n)) + html.slice(to);
+  }
   return html;
 }
 
@@ -1276,7 +1382,12 @@ function hlBox(text, ctx){
   box.innerHTML = renderText(L.map(x => x.t).join("\n")); box._hl = Object.assign({text, L}, ctx||{});
   box.querySelectorAll("[data-ln]").forEach(el => {
     const {t, r} = L[+el.dataset.ln]; let at = t.match(/^\s*(?:#{2,4}\s*|[•◦\-\u2013]\s*|\d+[.)]\s+)?/)[0].length;
+    const K = linkToks(t); let was = null;
     textNodes(el).forEach(n => {
+      const a = n.parentNode.closest("a[data-l]"), k = a ? K[+a.dataset.l] : null; // у ссылки в строке есть ещё и адрес, на экране его нет
+      if (was && was !== k) at = Math.max(at, was.e);
+      if (k) at = Math.max(at, k.ls);
+      was = k;
       const q = n.parentNode.closest(".orig") ? 1 : 0, v = n.data.slice(q, n.data.length - q), i = v ? t.indexOf(v, at) : -1; // у цитаты кавычки добавлены при показе
       if (i < 0) return;
       at = i + v.length; n._o = i - q; n._a = i; n._b = at;
@@ -1308,11 +1419,11 @@ function drawHL(P, dir, id){
   P.innerHTML = PSEC.map(c => {
     const t = String(x[c] ?? ""), out = []; if (!t.includes("==")) return "";
     hlBox(t).querySelectorAll("[data-ln]").forEach(el => {
-      const g = {}; let last = null;
-      el.querySelectorAll("mark").forEach(m => { const k = m.dataset.r, b = m.closest("p,li,h2,h3"); g[k] = k in g ? g[k] + (last === b ? "" : " ") + m.textContent : m.textContent; last = b; });
+      const g = {}, part = m => { const a = m.closest("a[data-l]"); return a ? linkA(a.getAttribute("href"), esc(m.textContent), a.dataset.l) : esc(m.textContent); }; let last = null;
+      el.querySelectorAll("mark").forEach(m => { const k = m.dataset.r, b = m.closest("p,li,h2,h3"); g[k] = k in g ? g[k] + (last === b ? "" : " ") + part(m) : part(m); last = b; });
       out.push(...Object.values(g));
     });
-    return out.length ? `<div class="hsec">${c}</div>${out.map(v => `<p>${esc(v)}</p>`).join("")}` : "";
+    return out.length ? `<div class="hsec">${c}</div>${out.map(v => `<p>${v}</p>`).join("")}` : "";
   }).join("") || `<div class="empty">No highlights yet</div>`;
   if (!P.querySelector(".empty")) P.innerHTML = `<div class="text">${P.innerHTML}</div>`;
 }
@@ -1484,6 +1595,7 @@ const FLAG_US = '<svg width="20" height="14" viewBox="0 0 26 15">'+Array.from({l
 const shortVal = v => String(v ?? "").split(/\s*\(/)[0].trim();
 /* высота окна под текст: меряем в невидимой копии, само окно не сжимается и экран не прыгает */
 function autoGrow(t){
+  if (t.style.display === "none") return; // вместо поля показан текст со ссылками
   let c = t._m;
   if (!c || !c.isConnected){
     c = t._m = t.cloneNode(false);
@@ -1728,14 +1840,14 @@ function panelReview(P, f){
   P.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { flushPending(); kubVer[f.ID] = b.dataset.v; panelReview(P, f); });
   $("#copyRv").onclick = () => {
     const x = rows("Review texts").find(y => fid(y)===String(f.ID) && y["Version"]===cur) || {};
-    copyText(`${reviewBody(x)}\n________________\n${tagLine(x, en)}`);
+    copyText(`${linkPlain(reviewBody(x))}\n________________\n${tagLine(x, en)}`);
   };
   $("#replRv").onclick = async () => {
     let t = "";
     try{ t = await navigator.clipboard.readText(); }catch(e){ toast("Can't read clipboard"); return; }
     if (!String(t).trim()){ toast("Clipboard is empty"); return; }
     const ta = $('textarea[data-k="Text"]', P);
-    ta.value = t; ta.dispatchEvent(new Event("input")); flushPending(); toast("Replaced");
+    ta.value = t; ta.dispatchEvent(new Event("input")); ta._lv(); flushPending(); toast("Replaced");
   };
   let creating = null;
   P.querySelectorAll("[data-k]").forEach(el => {
@@ -1750,6 +1862,7 @@ function panelReview(P, f){
     });
     el.addEventListener("blur", () => flushPending());
   });
+  linkView($('textarea[data-k="Text"]', P));
 }
 
 /* ============ Notes: заметки к фильму ============ */
@@ -1807,6 +1920,8 @@ function notesSheet(){
   t.addEventListener("scroll", rememberOpen, {passive:true});
   t.addEventListener("keyup", rememberOpen);
   t.addEventListener("click", rememberOpen);
+  linkView(t, () => { rememberOpen(); fitNotes(); });
+  t._lvEl.addEventListener("scroll", rememberOpen, {passive:true});
   s.addEventListener("transitionend", () => { if (!s.classList.contains("open")) s.classList.remove("on"); });
   return s;
 }
@@ -1816,14 +1931,14 @@ function prepNotes(f){
   const s = notesSheet(), id = String(f.ID), t = $("#nText");
   $("#nTitle").textContent = (f["Original title"] || f["Title"] || "") + " · Notes";
   /* текст в поле меняется только при открытии заметки другого фильма или закрытой заметки, никогда во время набора */
-  if (nId !== id || !notesOpen()){ if (document.activeElement !== t) t.value = noteText(id); }
+  if (nId !== id || !notesOpen()){ if (document.activeElement !== t){ t.value = noteText(id); t._lv(); } }
   nId = id;
   return s;
 }
 function rememberOpen(){
   if (!nId || !notesOpen()) return;
   const t = $("#nText");
-  try{ localStorage.setItem(LS_NOPEN, JSON.stringify({id:nId, s:t.selectionStart, e:t.selectionEnd, top:t.scrollTop, page:NPAGE})); }catch(e){}
+  try{ localStorage.setItem(LS_NOPEN, JSON.stringify({id:nId, s:t.selectionStart, e:t.selectionEnd, top:t.style.display === "none" ? t._lvEl.scrollTop : t.scrollTop, page:NPAGE})); }catch(e){}
 }
 /* клавиатура iPhone ложится поверх страницы: пока она открыта, лист заметок заканчивается у её верхнего края,
    а текст прокручивается так, чтобы строка с курсором была видна */
@@ -1914,7 +2029,7 @@ function restoreNotes(){
   const s = prepNotes(f), t = $("#nText");
   s.classList.add("drag", "on", "open"); void s.offsetWidth; s.classList.remove("drag");
   setTheme(s.classList.contains("dark") ? "#000000" : THEME0);
-  t.scrollTop = o.top || 0;
+  t.scrollTop = t._lvEl.scrollTop = o.top || 0;
 }
 function noteInput(){
   const id = nId; if (!id) return;
@@ -1970,7 +2085,7 @@ function reloadDrafts(){
   try{ NDR = JSON.parse(localStorage.getItem(LS_NDRAFT)||"{}") || {}; }catch(e){}
   applyDrafts();
   const t = $("#nText");
-  if (t && nId && NDR[nId] && notesOpen() && document.activeElement !== t && t.value !== NDR[nId].text) t.value = NDR[nId].text;
+  if (t && nId && NDR[nId] && notesOpen() && document.activeElement !== t && t.value !== NDR[nId].text){ t.value = NDR[nId].text; t._lv(); }
 }
 addEventListener("pageshow", e => { if (e.persisted) reloadDrafts(); });
 function sendAllNotes(ms, keep){ Object.keys(NDR).forEach(id => ms ? noteSchedule(id, ms) : noteSend(id, keep)); }
@@ -2057,7 +2172,7 @@ function viewSearch(q0){
       if (["Templates","Status"].includes(sheet)) return;
       s.rows.forEach(r => {
         const isDir = DIRS.includes(sheet);
-        const text = s.headers.filter(h => isDir ? !["Picture", ...SYSCOL].includes(h) : !(h==="Title" && ["Research","Review texts","Notes"].includes(sheet))).map(h=>r[h]).filter(v=>v!==""&&v!=null).map(v => sheet==="CloseUp" ? String(v).replace(/==/g,"") : v).join(" · ");
+        const text = s.headers.filter(h => isDir ? !["Picture", ...SYSCOL].includes(h) : !(h==="Title" && ["Research","Review texts","Notes"].includes(sheet))).map(h=>r[h]).filter(v=>v!==""&&v!=null).map(v => sheet==="CloseUp" ? String(v).replace(/==/g,"") : v).map(linkPlain).join(" · ");
         const nt = norm(text);
         if (!words.every(w=>nt.includes(w))) return;
         const id = sheet==="Movies" ? r.ID : fid(r);
@@ -2428,7 +2543,7 @@ function viewPrompts(){
     if (REVIEW_IN.test(String(p["Title"]||"").trim())){
       const x = rows("Review texts").find(y => fid(y)===String(f.ID) && y["Version"]==="Русский");
       if (!x || reviewEmpty(x, false, f)) return null;
-      return t.replace(/Provided Input/g, () => reviewBody(x));
+      return t.replace(/Provided Input/g, () => linkPlain(reviewBody(x)));
     }
     const name = (f["Original title"]||f["Title"]) + (f["Year"]?` (${f["Year"]})`:""); return t.replace(/Provided Input/g, name);
   };
