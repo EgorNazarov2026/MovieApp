@@ -357,6 +357,7 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px;padding:0 2px
 .nsheet.dark .lview a{color:#8a3a40}
 textarea.inl{display:block;width:100%;border:0;background:transparent;padding:0;margin:0;font:inherit;font-size:16px;line-height:1.55;color:var(--ink);resize:none;outline:none;min-height:1.6em;overflow:hidden;border-radius:0}
 textarea.inl:focus{outline:none;box-shadow:none}
+.rtext[contenteditable=true]{outline:none;-webkit-user-select:text;user-select:text;caret-color:var(--accent)}.rtext[contenteditable=true] mark{cursor:text}
 textarea.rawedit{font-size:17px;line-height:1.55;min-height:300px;padding:0;margin:0}
 textarea.paste{width:100%;min-height:220px;margin-top:14px;font-size:15px}
 .rvbar{display:flex;align-items:center;gap:8px;margin:6px 0 10px}
@@ -1388,14 +1389,13 @@ function drawScript(P, dir, id, col, list){
   }, 200));
   show();
   box.onclick = e => {
+    if (edOn()) return; // правка уже идёт, курсор ставит сам телефон
     if (e.target.closest("a") || field() || !getSelection().isCollapsed) { if (e.target === box && field()) field().focus(); return; }
     if (HLSEL) return; // касание только снимает выделение
     const mk = e.target.closest("mark"); if (mk) return hlRemove(mk);
-    const b = e.target.closest("[data-ln]"), y = b ? b.getBoundingClientRect().top : null, x = text();
-    box.innerHTML = `<textarea class="inl" rows="1" aria-label="Script"></textarea>`;
-    const t = field(); t.value = x; autoGrow(t); caretAt(t, b ? +b.dataset.ln : null, y); bind(t);
+    const h = $(".hlt", box); if (h) edStart(h, e);
   };
-  $("#copySc").onclick = () => { const x = field() ? field().value : text(); if (!x.trim()) return toast("Script is empty"); copyText(linkPlain(hlPlain(x))); };
+  $("#copySc").onclick = () => { if (pFlush) pFlush(); const x = field() ? field().value : text(); if (!x.trim()) return toast("Script is empty"); copyText(linkPlain(hlPlain(x))); };
   $("#replSc").onclick = async () => {
     let x = "";
     try{ x = await navigator.clipboard.readText(); }catch(e){ toast("Can't read clipboard"); return; }
@@ -1426,15 +1426,16 @@ function drawPtext(P, dir, id, col){
   const k = dir+"|"+id, text = String((itemRow(dir, id)||{})[col] ?? ""), hl = PSEC.includes(col);
   const again = () => { if (P.isConnected && pcol(k)===col) drawPtext(P, dir, id, col); };
   if (text.trim()){
-    P.innerHTML = hl ? "" : `<div class="rtext text">${renderText(text)}</div>`;
-    if (hl) P.appendChild(hlBox(text, {dir, id, col, again}));
-    $(".rtext", P).onclick = e => {
-      if (e.target.closest("a")) return;
+    const bx = hlBox(text, {dir, id, col, again}); if (!hl) bx.classList.remove("hlt");
+    P.innerHTML = ""; P.appendChild(bx);
+    bx.onclick = e => {
+      if (edOn() || e.target.closest("a")) return;
       if (hl){
         if (HLSEL || !getSelection().isCollapsed) return; // касание только снимает выделение
         const mk = e.target.closest("mark"); if (mk) return hlRemove(mk);
       }
       const b = e.target.closest("[data-ln]"), y = b ? b.getBoundingClientRect().top : null;
+      if (!b || b.tagName !== "DIV") return edStart(bx, e); // строка с цитатой и переводом правится по-старому, в поле
       P.innerHTML = `<textarea class="inl rawedit"></textarea>`;
       const t = $("textarea", P); t.value = text; autoGrow(t);
       caretAt(t, b ? +b.dataset.ln : null, y);
@@ -1502,7 +1503,7 @@ function hlBox(text, ctx, script){
         const o = n._o, cut = (x, p) => { const y = x.splitText(p - o); y._o = p; return y; };
         if (b - o < n.data.length){ const y = cut(n, b); y._a = b; y._b = n._b; n._b = b; }
         const y = a > o ? cut(n, a) : n; y._a = a; y._b = b; if (y !== n) n._b = a;
-        const m = document.createElement("mark"); m.dataset.r = k; if (r[k][2]) m.className = r[k][2]; y.replaceWith(m); m.appendChild(y);
+        const m = document.createElement("mark"); m.dataset.r = k; if (r[k][2]) m.className = r[k][2]; if (r[k][3]) m.dataset.w = r[k][3]; y.replaceWith(m); m.appendChild(y);
         if (y === n) break;
       }
     });
@@ -1532,6 +1533,126 @@ function drawHL(P, dir, id){
     return out.length ? `<div class="hsec">${c}</div>${out.map(v => `<p>${v}</p>`).join("")}` : "";
   }).join("") || `<div class="empty">No highlights yet</div>`;
   if (!P.querySelector(".empty")) P.innerHTML = `<div class="text">${P.innerHTML}</div>`;
+}
+/* ---------- правка прямо в показанном тексте ----------
+   Нажал: тот же самый текст становится редактируемым, курсор встаёт точно под палец. Ничего не перерисовывается, поэтому ничего не прыгает.
+   Нетронутые строки сохраняются как были, у изменённых разметка (## , **, ссылки, цвета) собирается с экрана */
+const edOn = () => document.querySelector("#panel .rtext[contenteditable=true]");
+function edLine(el, raw){
+  const src = raw == null ? "" : hlParse(raw).t.trim(), K = linkToks(src), R = []; let t = "", gap = true;
+  const wrap = (n, m) => { const i = t.length; t += m; const j = t.length; walk(n); if (t.length === j) t = t.slice(0, i); else t += m; };
+  const walk = n => n.childNodes.forEach(c => {
+    if (c.nodeType === 3){ const v = c.data.replace(/[\u200b\n]/g, ""); if (v) gap = true; t += v; return; }
+    if (c.nodeType !== 1) return;
+    const g = c.tagName;
+    if (g === "BR"){ if (c.nextSibling) t += "\n"; return; }
+    if (g === "STRONG" || g === "B") return wrap(c, "**");
+    if (g === "EM" || g === "I") return wrap(c, "*");
+    if (g === "A" && c.getAttribute("href")){
+      const k = K[+c.dataset.l], x = c.textContent; if (!x) return;
+      if (k && k.s === k.ls && src.slice(k.s, k.e) === x){ const i = t.length; walk(c); t = t.slice(0, i) + x; return; }
+      t += "["; walk(c); t += "](" + c.getAttribute("href") + ")"; return;
+    }
+    if (g === "MARK"){
+      const a = t.length, q = gap; walk(c); if (t.length === a) return;
+      const l = R[R.length-1], id = c.dataset.r + "|" + c.className;
+      if (l && l.id === id && !q) l[1] = t.length; else { const e = [a, t.length, c.className, c.dataset.w || ""]; e.id = id; R.push(e); }
+      gap = false; return;
+    }
+    walk(c);
+  });
+  walk(el);
+  if (!src.includes("\u00a0")) t = t.replace(/\u00a0/g, " ");
+  return {t, r:R};
+}
+/* текст с цветами в строки таблицы: перенос внутри абзаца делит его на строки */
+function edRaw(o){
+  let at = 0; return o.t.split("\n").map(x => {
+    const a = at, b = at + x.length; at = b + 1;
+    const q = {t:x, r:[]}; o.r.forEach(e => { const i = Math.max(e[0], a) - a, j = Math.min(e[1], b) - a; if (j > i) hlAdd(q, i, j, e[2]); });
+    q.r.forEach(e => { const w = o.r.find(z => z[2] === e[2] && z[0] - a === e[0]); if (w) e[3] = w[3]; });
+    return hlBuild(q.t, q.r).trim();
+  });
+}
+function edBlocks(box){
+  const a = [];
+  box.childNodes.forEach(n => {
+    if (n.nodeType === 3){ if (n.data.trim()){ const d = document.createElement("p"); d.textContent = n.data; a.push(d); } return; }
+    if (n.nodeType !== 1) return;
+    if (n.tagName === "UL" || n.tagName === "OL") n.querySelectorAll("li").forEach(x => a.push(x)); else a.push(n);
+  });
+  return a;
+}
+function edText(box, O, snap){
+  const lns = [...snap.keys()], blank = O.some((x, i) => i && !x.trim() && i < lns[lns.length-1]), used = new Set(), out = []; let pre = "", li = false;
+  edBlocks(box).forEach(el => {
+    const ln = el.dataset.ln == null ? NaN : +el.dataset.ln, own = snap.has(ln) && !used.has(ln), isLi = el.tagName === "LI";
+    let v;
+    if (own && snap.get(ln) === el.outerHTML) v = [O[ln]];
+    else if (el.tagName === "HR") v = [own ? O[ln] : "***"];
+    else {
+      const o = edLine(el, own ? O[ln] : null); if (!o.t.trim()) { if (own) used.add(ln); return; }
+      v = edRaw(o).filter(x => x);
+      const m = snap.has(ln) ? O[ln].match(/^\s*(#{1,4}\s*|[•◦\-\u2013]\s*|\d+[.)]\s+)/) : null;
+      let h = "";
+      if (isLi){
+        h = m ? m[1] : pre || (el.parentNode.tagName === "OL" ? "1. " : "• ");
+        if (!own && /^\d/.test(h)) h = h.replace(/^\d+/, x => +(pre.match(/^\d+/) || [x])[0] + 1);
+      } else if (/^H[1-4]$/.test(el.tagName)) h = m && m[1][0] === "#" ? m[1] : "## ";
+      pre = isLi ? h : ""; if (v.length) v[0] = h + v[0];
+    }
+    if (own){
+      used.add(ln); const i = lns.indexOf(ln), from = i ? lns[i-1] + 1 : 0;
+      if (i || !out.length) out.push(...O.slice(from, ln)); else if (blank) out.push("");
+      if (isLi && !pre){ const m = O[ln].match(/^\s*([•◦\-\u2013]\s*|\d+[.)]\s+)/); if (m) pre = m[1]; }
+    } else if (out.length && blank && !(isLi && li)) out.push("");
+    v.forEach((x, i) => { if (i && blank && !isLi) out.push(""); out.push(x); });
+    li = isLi; if (!isLi) pre = "";
+  });
+  while (out.length && !out[0].trim() && O[0].trim()) out.shift();
+  return out.concat(out.length ? O.slice(lns[lns.length-1] + 1) : []).join("\n");
+}
+function edStart(box, e){
+  const {dir, id, col, text, again} = box._hl, O = text.split("\n"), snap = new Map();
+  box.querySelectorAll("[data-ln]").forEach(el => snap.set(+el.dataset.ln, el.outerHTML));
+  let g = document.caretRangeFromPoint ? document.caretRangeFromPoint(e.clientX, e.clientY) : null;
+  if (!g && document.caretPositionFromPoint){ const c = document.caretPositionFromPoint(e.clientX, e.clientY); if (c){ g = document.createRange(); g.setStart(c.offsetNode, c.offset); } }
+  box.querySelectorAll("div[data-ln],hr").forEach(x => { x.contentEditable = "false"; if (snap.has(+x.dataset.ln)) snap.set(+x.dataset.ln, x.outerHTML); });
+  box.contentEditable = "true"; document.body.classList.add("editing");
+  try{ document.execCommand("defaultParagraphSeparator", false, "p"); }catch(_){}
+  box.focus({preventScroll:true});
+  if (g && box.contains(g.startContainer)){ g.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(g); }
+  let timer = 0, dirty = false, changed = false, last = text;
+  const flush = () => {
+    clearTimeout(timer); if (!dirty) return; dirty = false;
+    const x = itemRow(dir, id), v = edText(box, O, snap); if (!x || v === last) return; last = v; changed = true;
+    const ed = nowStamp(), el = $("#edited");
+    qPut({sheet:dir, key:id, values:{[col]:v, "Edited":ed}, row:x._row||0});
+    if (el && box.isConnected) el.textContent = "Edited " + ed;
+  };
+  box.oninput = () => { dirty = true; pFlush = flush; clearTimeout(timer); timer = setTimeout(flush, 500); };
+  box.onpaste = ev => {
+    const c = ev.clipboardData; if (!c) return; ev.preventDefault();
+    let t = c.getData("text/plain").replace(/\r\n?/g, "\n"); const h = c.getData("text/html");
+    if (h && /<a\s/i.test(h)) try{ t = pasteLinks(t, h); }catch(_){}
+    t.split(/\n+/).forEach((x, i) => { if (i) document.execCommand("insertParagraph"); if (x) document.execCommand("insertText", false, x); });
+  };
+  box.onblur = () => {
+    flush();
+    setTimeout(() => {
+      if (box.isConnected && document.activeElement === box) return;
+      const f = document.activeElement; if (!f || !f.matches("#view textarea, #view input")) document.body.classList.remove("editing");
+      if (!box.isConnected || box.contentEditable !== "true") return;
+      box.oninput = box.onpaste = box.onblur = null; box.contentEditable = "false"; box.removeAttribute("contenteditable");
+      box.querySelectorAll("[contenteditable]").forEach(x => x.removeAttribute("contenteditable"));
+      if (!changed) return;
+      /* после правки текст рисуется заново, верхний видимый абзац остаётся на своём месте */
+      const lim = $(".fsticky").getBoundingClientRect().bottom, B = edBlocks(box), i = B.findIndex(x => x.isConnected && x.getBoundingClientRect().bottom > lim), y = i < 0 ? 0 : B[i].getBoundingClientRect().top;
+      const skip = i < 0 ? 0 : B.slice(0, i).filter(x => x.tagName !== "HR" && !x.textContent.trim()).length;
+      again();
+      const nb = $("#panel .rtext"), z = nb && i >= 0 ? edBlocks(nb)[i - skip] : null; if (z) scrollBy(0, z.getBoundingClientRect().top - y);
+    }, 80);
+  };
 }
 /* Script: список выделенного. У синего задание на титр и поле для готового титра, он хранится в самом тексте рядом с выделенным */
 function hlSent(t, a, b){
@@ -1598,7 +1719,7 @@ addEventListener("scroll", () => { if (HLSEL) hlPlace(); }, {passive:true});
 function hlHide(){ clearTimeout(hlTimer); HLSEL = null; hlBtn.classList.add("hidden"); }
 document.addEventListener("selectionchange", () => {
   const box = $("#panel .hlt"), s = getSelection(), out = [];
-  if (box && s.rangeCount && !s.isCollapsed){
+  if (box && !box.isContentEditable && s.rangeCount && !s.isCollapsed){
     const g = s.getRangeAt(0);
     if (g.intersectsNode(box)) box.querySelectorAll("[data-ln]").forEach(el => {
       if (!g.intersectsNode(el)) return;
@@ -2135,16 +2256,23 @@ if (window.visualViewport){
 /* правка текста на странице (Script, Research, Description, Review): клавиатура iPhone ложится поверх страницы.
    Открылась клавиатура, поставлен курсор или идёт набор: строка с курсором поднимается над клавиатурой с запасом в три строки.
    Курсор и так виден: страница не двигается. На прокрутку пальцем не отвечает. */
-const editField = () => { const t = document.activeElement; return t && t.tagName === "TEXTAREA" && t.closest("#panel") && !notesOpen() ? t : null; };
+const editField = () => { const t = document.activeElement; return t && (t.tagName === "TEXTAREA" || t.isContentEditable) && t.closest("#panel") && !notesOpen() ? t : null; };
 let liftTimer = 0, liftCheck = 0;
 function liftCaret(smooth){
   const vv = window.visualViewport, t = editField(), V = $("#view"); if (!vv || !V) return;
   const kb = Math.round(innerHeight - vv.height);
   if (!t || kb < 120 || vv.scale > 1.05){ if (V.style.paddingBottom) V.style.paddingBottom = ""; return; }
-  if (t.selectionStart !== t.selectionEnd) return; // выделяют текст: не мешаем
+  const ce = t.isContentEditable, s = getSelection();
+  if (ce ? !s.rangeCount || !s.isCollapsed : t.selectionStart !== t.selectionEnd) return; // выделяют текст: не мешаем
   V.style.paddingBottom = kb + "px"; // чтобы и последние строки могли подняться
-  const c = caretY(t), r = t.getBoundingClientRect();
-  const y = Math.min(r.bottom, r.top + c.top + c.h - t.scrollTop), d = Math.round(y + c.h * 3 - (vv.offsetTop + vv.height));
+  let d;
+  if (ce){ // правка прямо в тексте: страница сдвигается, только если строка с курсором спряталась под клавиатуру
+    const g = s.getRangeAt(0), n = g.startContainer, q = g.getClientRects()[0] || (n.nodeType === 1 ? n : n.parentNode).getBoundingClientRect(), h = 28;
+    d = Math.round(Math.min(q.bottom, q.top + h) + h - (vv.offsetTop + vv.height));
+  } else {
+    const c = caretY(t), r = t.getBoundingClientRect(), y = Math.min(r.bottom, r.top + c.top + c.h - t.scrollTop);
+    d = Math.round(y + c.h * 3 - (vv.offsetTop + vv.height));
+  }
   if (d <= 0) return;
   scrollBy({top:d, behavior: smooth ? "smooth" : "instant"});
   if (smooth){ clearTimeout(liftCheck); liftCheck = setTimeout(() => liftCaret(), 400); } // iPhone мог прервать плавный сдвиг
