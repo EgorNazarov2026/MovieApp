@@ -1757,7 +1757,7 @@ function drawScriptHL(P, dir, id, col){
   const copy = ks => {
     if (pFlush) pFlush(); ks = ks.filter(k => of(k).length);
     if (!ks.length) return toast(all.length ? "Only chapters here. Copy them with the 00:00 icon." : "No highlights yet", 3000);
-    if (ks[0] === "c") return copyText(of("c").map(x => { const [tm, nm] = chap(x); return `${tm || "00:00"} ${nm}`.trim(); }).join("\n"));
+    if (ks[0] === "c") return copyText(of("c").map(x => { const [tm, nm] = chap(x); return `${tm || "00:00"} - ${nm}`.trim(); }).join("\n"));
     copyText(ks.length === 1 ? name + " " + part(ks[0]) : `${name} Ниже ${ks.length} задания по сценарию.\n\n` + ks.map((k, i) => `ЗАДАНИЕ ${i+1}: ${HLN[k]}\n${part(k)}`).join("\n\n\n"));
   };
   P.querySelectorAll("[data-c]").forEach(b => b.onclick = () => copy([b.dataset.c]));
