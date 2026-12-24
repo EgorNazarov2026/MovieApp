@@ -459,16 +459,19 @@ textarea.paste,.rv .tagl input{font-size:16px}
 .hlbtn.tri svg{display:none}
 .rvbar .cbtn+.cbtn{margin-left:0}.cbtn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .shl{padding-top:8px}.shl mark{background:#ffe45c;color:#1c1b19;border-radius:0;padding:0}
-.shl .it{padding:6px 0 10px;font-size:17px;line-height:1.45}
-.shl .sh{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:13px;margin-top:18px}.shl .sh:first-child{margin-top:0}
-.shl .sh button{border:0;background:none;color:var(--ink);padding:9px 8px 5px 24px;margin-right:-8px;display:flex;cursor:pointer}.shl .sh svg{width:19px;height:19px}
-.shl .sh span{display:flex;margin-left:auto}.shl .sh button+button{padding-left:14px}
-.shl .num{display:flex;padding:5px 0}.shl .num>i{font-style:normal;width:34px;flex:none;color:var(--muted)}.shl .num>div{flex:1;min-width:0}.shl .num>textarea.inl{flex:1;min-width:0;width:auto;font-size:17px;line-height:1.45}
-.shl .chp{display:flex;gap:12px;align-items:flex-start}
-.shl .chp input{width:64px;flex:none;box-sizing:border-box;margin:0;border:0;border-radius:8px;background:#c9efcf;color:#14602a;font:inherit;font-size:16px;font-weight:600;text-align:center;padding:7px 2px;outline:none}
-.shl .chp input::placeholder{color:#14602a;opacity:.5}
-.shl .chp textarea.inl{flex:1;min-width:0;width:auto;font-size:17px;line-height:1.45;padding:6px 0}
-.shl .nf{position:relative;margin-top:7px}.shl .nf .lview,.shl .nf textarea{line-height:1.45}
+.shl .sh{display:flex;align-items:center;justify-content:space-between;height:40px;border-radius:10px;padding:0 4px 0 0;margin-top:24px;background:#ffe45c;color:#1c1b19}.shl .sh:first-child{margin-top:0}.shl .sh.f+.sh{margin-top:12px}
+.shl .sh.c{background:#c9efcf;color:#14602a}.shl .sh.t{background:#cfe3ff;color:#0b3f86}.shl .sh.q{background:#ffd0cd;color:#8f1510}
+.shl .sh b{font-size:17px;font-weight:700;padding:0 12px;line-height:40px;flex:1;cursor:pointer;-webkit-user-select:none;user-select:none}
+.shl .sh span{display:flex}.shl .sh button{border:0;background:none;color:inherit;width:40px;height:40px;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer}.shl .sh svg{width:18px;height:18px}
+.shl .sh [data-g] svg{transition:transform .15s}.shl .sh.f [data-g] svg{transform:rotate(-90deg)}
+.shl .bl{padding:9px 12px 0;font-size:16px;line-height:1.5}
+.shl .bl textarea.inl{font-size:16px;line-height:1.5;min-height:1.5em}
+.shl .bl small{display:block;color:var(--muted);font-size:14px;line-height:1.4;margin-top:2px}
+.shl .bl b{display:block;font-weight:600}.shl .ans{position:relative}.shl .qa+.qa{margin-top:10px}.shl .ans .lview{line-height:1.5}
+.shl .chp{display:flex;align-items:flex-start;font-variant-numeric:tabular-nums}.shl .chp i{font-style:normal;white-space:pre;flex:none}
+.shl .chp label{display:grid;flex:none}.shl .chp label:after{content:attr(data-v);visibility:hidden;white-space:pre;padding-right:1px}.shl .chp label>*,.shl .chp label:after{grid-area:1/1}
+.shl .chp input{width:0;min-width:100%;height:1.5em;box-sizing:border-box;margin:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;padding:0;outline:none;-webkit-appearance:none}.shl .chp input::placeholder{color:inherit;opacity:1}
+.shl .chp textarea.inl{flex:1;min-width:0;width:auto}
 .hsec{font-size:13px;color:var(--muted);margin:18px 0 4px}.hsec:first-child{margin-top:0}
 .two+.fsticky{margin-top:8px;display:flow-root}
 .two .rt{width:112px;flex:none}
@@ -524,7 +527,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data52", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data53", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -556,6 +559,7 @@ const icon = {
   plus:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   copy:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
   ext:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>',
+  put:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="19" height="19"><path d="M12 3v11"/><path d="M7.5 9.5L12 14l4.5-4.5"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>',
   paste:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 11h6M9 15h4"/></svg>',
   check:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>'
 };
@@ -1379,7 +1383,7 @@ function drawScript(P, dir, id, col, list){
   let bar = $("#scbar");
   if (!bar){ bar = document.createElement("div"); bar.className = "rvbar"; bar.id = "scbar"; $(".fsticky").appendChild(bar); }
   bar.innerHTML = `<div class="lseg"><button data-v="RU" aria-pressed="${!en}">${FLAG_RU}RU</button><button data-v="EN" aria-pressed="${en}">${FLAG_US}EN</button></div>
-    <button class="cbtn" id="penSc" aria-label="Highlights" aria-pressed="${!!list}">${icon.mark}</button><button class="cbtn" id="copySc" aria-label="Copy">${icon.copy}</button>`;
+    <button class="cbtn" id="penSc" aria-label="Highlights" aria-pressed="${!!list}">${icon.mark}</button><button class="cbtn" id="copySc" aria-label="Copy">${icon.copy}</button>${list ? `<button class="cbtn" data-p="" aria-label="Paste answer">${icon.put}</button>` : ""}`;
   const go = set => { clearTimeout(rposTimer); if (pFlush) pFlush(); savePpos(k); set(); keepScroll(() => drawPtext(P, dir, id, pcol(k)), (RPOS[k]||{})[pcol(k)]); };
   $("#penSc").onclick = () => go(() => { scrHL[k] = !list; });
   bar.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { if (b.getAttribute("aria-pressed")!=="true") go(() => { scrVer[k] = b.dataset.v; }); });
@@ -1462,6 +1466,8 @@ function drawPtext(P, dir, id, col){
    В Script цветов четыре: ==жёлтый proof==, ==TITLE:синий==, ==?:красный==, ==00:00:зелёный==. После знака ⇒ лежит то, что вписано в списке (титр, ссылки, объяснение, время и название главы).
    Если внутри одного куска лежит другой, внешний стоит в скобках: {{proof:Текст ==TITLE:Имя== дальше}}. */
 const HLK = {"00:00":"c", "TITLE":"t", "proof":"p", "?":"q"}, HLN = {c:"00:00", t:"TITLE", p:"proof", "":"proof", q:"?"};
+/* название пометки на экране и в заданиях; в самой таблице знак остаётся proof */
+const HLT = Object.assign({}, HLN, {p:"PROOF", "":"PROOF"});
 /* то, что вписано в списке, лежит в одной строке: переносы и == заменены значками */
 const hlEnc = w => { w = String(w||"").trim().replace(/\n/g, "⏎").replace(/\}\}/g, "} }"); return /==|^=|=$/.test(w) ? w.replace(/=/g, "꞊") : w; };
 const hlDec = w => w.replace(/⏎/g, "\n").replace(/꞊/g, "=");
@@ -1710,20 +1716,41 @@ const HLASK = {
   q:() => `Объясни мне эти места в контексте сценария: что это, откуда взялось, чем подтверждается. Дай контекст, доказательства и ссылки на источники полным адресом, начиная с https://.
 Это для моего понимания, а не для начитки: сценарий не меняй. Верни список под теми же номерами, внутри объяснений нумерацию не используй. Больше ничего не пиши.`
 };
+/* предложение, в котором стоит выделенное */
+function hlSent(t, a, b){
+  let x = 0, y = t.length, m; const re = /[.!?…]+[»”")]*\s+/g;
+  while ((m = re.exec(t))){ if (re.lastIndex <= a) x = re.lastIndex; else if (m.index >= b - 1){ y = re.lastIndex; break; } }
+  return t.slice(x, y).trim();
+}
+let HLFOLD = [], HLPH = {}; // свёрнутые блоки (помнятся на телефоне) и карточки, где вместо титров показаны фразы
+try{ HLFOLD = JSON.parse(localStorage.getItem("movieapp.hlfold")) || []; }catch(e){}
 function drawScriptHL(P, dir, id, col){
+  const key = [dir, id, col].join("|");
   const src = () => String((itemRow(dir, id)||{})[col] ?? ""), L = src().split("\n").map(hlParse), all = [];
-  L.forEach((l, ln) => l.r.forEach((e, n) => all.push({ln, n, a:e[0], k:e[2] || "p", v:l.t.slice(e[0], e[1]), w:e[3]||""})));
+  L.forEach((l, ln) => l.r.forEach((e, n) => all.push({ln, n, a:e[0], k:e[2] || "p", v:l.t.slice(e[0], e[1]), w:e[3]||"", s:linkPlain(hlSent(l.t, e[0], e[1]))})));
   all.sort((x, y) => x.ln - y.ln || x.a - y.a);
   const of = k => all.filter(x => x.k === k), chap = x => { const m = x.w.match(/^([\d:]*)\|([\s\S]*)$/); return m ? [m[1], m[2]] : ["", linkPlain(x.v)]; };
   const box = x => { const i = all.indexOf(x);
-    if (x.k === "c"){ const [tm, nm] = chap(x); return `<div class="chp"><input type="text" inputmode="numeric" data-i="${i}" data-f="time" value="${esc(tm)}" placeholder="00:00" aria-label="Time" autocomplete="off"><textarea class="inl" rows="1" data-i="${i}" data-f="name" aria-label="Chapter">${esc(nm)}</textarea></div>`; }
-    const n = `<i>${of(x.k).indexOf(x) + 1}.</i>`, mk = `<mark class="${x.k}">${esc(linkPlain(x.v))}</mark>`, f = `<textarea class="inl" rows="1" data-i="${i}" aria-label="${{t:"Title", p:"Links", q:"Explanation"}[x.k]}">${esc(x.w)}</textarea>`;
-    /* титры: простой список, пока титра нет, стоит выделенная фраза; proof и ?: фраза, под ней ответ */
-    return x.k === "t" ? `<div class="num">${n}${x.w ? f : `<div>${mk}</div>`}</div>` : `<div class="num">${n}<div>${mk}${x.w ? `<div class="nf">${f}</div>` : ""}</div></div>`; };
-  P.innerHTML = all.length ? `<div class="shl">${["c","t","p","q"].map(k => { const a = of(k); return a.length ? `<div class="sh">${HLN[k]}<span><button type="button" data-c="${k}" aria-label="Copy ${HLN[k]}">${icon.copy}</button>${k === "c" ? "" : `<button type="button" data-p="${k}" aria-label="Paste ${HLN[k]}">${icon.paste}</button>`}</span></div>` + a.map(x => k === "c" ? `<div class="it">${box(x)}</div>` : box(x)).join("") : ""; }).join("")}</div>` : `<div class="empty">No highlights yet</div>`;
+    if (x.k === "c"){ const [tm, nm] = chap(x); return `<div class="chp"><label data-v="${esc(tm || "00:00")}"><input type="text" inputmode="numeric" data-i="${i}" data-f="time" value="${esc(tm)}" placeholder="00:00" aria-label="Time" autocomplete="off"></label><i> - </i><textarea class="inl" rows="1" data-i="${i}" data-f="name" aria-label="Chapter">${esc(nm)}</textarea></div>`; }
+    const f = `<textarea class="inl" rows="1" data-i="${i}" aria-label="${{t:"Title", p:"Links", q:"Explanation"}[x.k]}">${esc(x.w)}</textarea>`;
+    /* титры: простой список; пока титра нет или нажали на заголовок TITLE, видны выделенная фраза и предложение из сценария. PROOF и ?: фраза, под ней ответ */
+    if (x.k === "t") return x.w && !HLPH[key] ? `<div>${f}</div>` : `<div class="qa"><mark class="t">${esc(linkPlain(x.v))}</mark>${x.s !== linkPlain(x.v) ? `<small>${esc(x.s)}</small>` : ""}</div>`;
+    return `<div class="qa"><b>${esc(linkPlain(x.v))}</b>${x.w ? `<div class="ans">${f}</div>` : ""}</div>`; };
+  const folded = k => HLFOLD.includes(key + "|" + k);
+  P.innerHTML = all.length ? `<div class="shl">${["c","t","p","q"].map(k => { const a = of(k), n = HLT[k]; return a.length ? `<div class="sh ${k}${folded(k) ? " f" : ""}" data-h="${k}"><b>${n}</b><span><button type="button" data-c="${k}" aria-label="Copy ${n}">${icon.copy}</button>${k === "c" ? "" : `<button type="button" data-p="${k}" aria-label="Paste ${n}">${icon.put}</button>`}<button type="button" data-g="${k}" aria-label="Collapse ${n}" aria-expanded="${!folded(k)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></span></div>` + (folded(k) ? "" : `<div class="bl">${a.map(box).join("")}</div>`) : ""; }).join("")}</div>` : `<div class="empty">No highlights yet</div>`;
+  /* свернуть, развернуть, титры или фразы: заголовок остаётся на том же месте экрана */
+  const redraw = k => {
+    if (pFlush) pFlush();
+    const y = $(`[data-h="${k}"]`, P).getBoundingClientRect().top; drawScriptHL(P, dir, id, col); panelMin();
+    const h = $(`[data-h="${k}"]`, P); if (h) scrollBy(0, h.getBoundingClientRect().top - y);
+  };
+  const fold = k => { const n = key + "|" + k; HLFOLD = folded(k) ? HLFOLD.filter(z => z !== n) : HLFOLD.concat(n); try{ localStorage.setItem("movieapp.hlfold", JSON.stringify(HLFOLD)); }catch(e){} redraw(k); };
+  P.querySelectorAll("[data-g]").forEach(b => b.onclick = () => fold(b.dataset.g));
+  /* TITLE: титры или свои фразы; у остальных и у свёрнутого нажатие на название сворачивает и разворачивает */
+  P.querySelectorAll(".sh b").forEach(b => b.onclick = () => { const k = b.parentNode.dataset.h; if (k !== "t" || folded(k) || !of("t").some(x => x.w)) return fold(k); HLPH[key] = !HLPH[key]; redraw(k); });
   P.onclick = null;
   P.querySelectorAll("[data-i]").forEach(inp => {
-    const x = all[+inp.dataset.i], pair = x.k === "c" ? inp.parentNode.querySelectorAll("[data-i]") : null; let timer = 0, dirty = false;
+    const x = all[+inp.dataset.i], pair = x.k === "c" ? inp.closest(".chp").querySelectorAll("[data-i]") : null; let timer = 0, dirty = false;
     const flush = () => {
       clearTimeout(timer); if (!dirty) return; dirty = false;
       const now = src().split("\n").map(hlParse), l = now[x.ln], e = l && l.r[x.n], row = itemRow(dir, id);
@@ -1740,6 +1767,7 @@ function drawScriptHL(P, dir, id, col){
         let d = inp.value.replace(/\D/g, ""); d = /^0{0,3}$/.test(d) && /^delete/.test(ev.inputType || "") ? "" : d && d.replace(/^0+/, "").slice(0, 6).padStart(4, "0");
         inp.value = d.replace(/(\d)(?=(\d\d)+$)/g, "$1:"); inp.setSelectionRange(inp.value.length, inp.value.length);
       }
+      if (inp.dataset.f === "time") inp.parentNode.dataset.v = inp.value || "00:00";
       if (inp.tagName === "TEXTAREA") autoGrow(inp);
       dirty = true; pFlush = flush; clearTimeout(timer); timer = setTimeout(flush, 500);
     });
@@ -1754,12 +1782,12 @@ function drawScriptHL(P, dir, id, col){
     if (pFlush) pFlush(); ks = ks.filter(k => of(k).length);
     if (!ks.length) return toast(all.length ? "Only chapters here. Copy them with the 00:00 icon." : "No highlights yet", 3000);
     if (ks[0] === "c") return copyText(of("c").map(x => { const [tm, nm] = chap(x); return `${tm || "00:00"} - ${nm}`.trim(); }).join("\n"));
-    copyText((ks.length === 1 ? name + " " + part(ks[0]) : `${name} Ниже ${ks.length} задания по сценарию.\n\n` + ks.map((k, i) => `ЗАДАНИЕ ${i+1}: ${HLN[k]}\n${part(k)}`).join("\n\n\n") + `\n\n\nПеред ответами на каждое задание поставь отдельной строкой его название: ${ks.map(k => HLN[k]).join(", ")}.`));
+    copyText((ks.length === 1 ? name + " " + part(ks[0]) : `${name} Ниже ${ks.length} задания по сценарию.\n\n` + ks.map((k, i) => `ЗАДАНИЕ ${i+1}: ${HLT[k]}\n${part(k)}`).join("\n\n\n") + `\n\n\nПеред ответами на каждое задание поставь отдельной строкой его название: ${ks.map(k => HLT[k]).join(", ")}.`));
   };
   P.querySelectorAll("[data-c]").forEach(b => b.onclick = () => copy([b.dataset.c]));
   $("#copySc").onclick = () => copy(["t","p","q"]); // всё для Клода; главы копирует свой значок
   /* ответ нейросети целиком: список сам встаёт на свои номера */
-  P.querySelectorAll("[data-p]").forEach(b => b.onclick = async () => {
+  document.querySelectorAll("#scbar [data-p], #panel [data-p]").forEach(b => b.onclick = async () => {
     if (pFlush) pFlush();
     let t = ""; try{ t = await clipText(); }catch(e){ return toast("Can't read clipboard"); }
     if (!P.isConnected || !$(".shl", P) && !$(".empty", P)) return;
@@ -1767,8 +1795,11 @@ function drawScriptHL(P, dir, id, col){
     const now = src().split("\n").map(hlParse), M = []; // список собирается заново: сценарий мог измениться
     now.forEach((l, ln) => l.r.forEach((e, n) => M.push({ln, n, a:e[0], k:e[2] || "p", v:linkPlain(l.t.slice(e[0], e[1])), e})));
     M.sort((x, y) => x.ln - y.ln || x.a - y.a);
-    const {put, lost, found} = hlAnswers(t, M, b.dataset.p);
+    /* верхняя кнопка: ответ на все задания сразу; если пометки одного цвета, раздел понятен и так */
+    const ks0 = ["t","p","q"].filter(k => M.some(x => x.k === k)), kind = b.dataset.p || (ks0.length === 1 ? ks0[0] : "");
+    const {put, lost, found} = hlAnswers(t, M, kind);
     if (!found) return toast("No numbered list in the clipboard. Nothing changed.", 4000);
+    if (!put.size && !kind) return toast("One list without TITLE, PROOF or ? above it. Use the arrow on the block itself.", 5000);
     if (!put.size) return toast("This answer doesn't fit this list. Nothing changed.", 5000);
     const over = [...put].filter(([x, w]) => x.e[3] && x.e[3] !== w).length;
     if (over && !confirm(`Replace ${over} existing answer${over > 1 ? "s" : ""}?`)) return;
@@ -1778,10 +1809,10 @@ function drawScriptHL(P, dir, id, col){
     if (v.length > 49000) return toast("Too long: one table cell holds 50,000 characters. Not saved.", 5000);
     qPut({sheet:dir, key:id, values:{[col]:v, "Edited":ed}, row:row._row||0});
     if (el) el.textContent = "Edited " + ed;
-    drawScriptHL(P, dir, id, col); haptic();
+    HLPH[key] = false; drawScriptHL(P, dir, id, col); haptic();
     /* чего нет в ответе: только для цветов, которые в нём были */
     const ks = new Set([...put.keys()].map(x => x.k)), miss = [];
-    ks.forEach(k => M.filter(x => x.k === k).forEach((x, i) => { if (!put.has(x) && !x.e[3]) miss.push(`${HLN[k]} ${i+1}`); }));
+    ks.forEach(k => M.filter(x => x.k === k).forEach((x, i) => { if (!put.has(x) && !x.e[3]) miss.push(`${HLT[k]} ${i+1}`); }));
     toast(`Added ${put.size}` + (miss.length ? `. No answer: ${miss.slice(0, 6).join(", ")}${miss.length > 6 ? "..." : ""}` : "") + (lost ? `. Not matched: ${lost}` : ""), miss.length || lost ? 6000 : 2200);
   });
 }
@@ -1843,7 +1874,7 @@ function hlAnswers(text, M, kind){
 }
 /* выделил текст пальцем: над ним (и над меню iPhone с Copy) появляется кнопка Highlight */
 let HLSEL = null, hlTimer = 0, hlHold = false;
-const hlBtn = Object.assign(document.createElement("div"), {className:"hlbtn hidden", innerHTML:`<button type="button" data-k="c">00:00</button><button type="button" data-k="t">TITLE</button><button type="button" data-k="h">${icon.mark}<b>Highlight</b><i>proof</i></button><button type="button" data-k="q">?</button>`});
+const hlBtn = Object.assign(document.createElement("div"), {className:"hlbtn hidden", innerHTML:`<button type="button" data-k="c">00:00</button><button type="button" data-k="t">TITLE</button><button type="button" data-k="h">${icon.mark}<b>Highlight</b><i>PROOF</i></button><button type="button" data-k="q">?</button>`});
 document.body.appendChild(hlBtn);
 /* место кнопки: над выделением с запасом под меню iPhone (HLMENU); наверху нет места, тогда под выделением; не ниже нижнего меню */
 const HLMENU = 62;
