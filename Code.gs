@@ -1,4 +1,5 @@
 /**
+ * КЛОД: до любой работы прочитай CLAUDE.md в этом репозитории.
  * Movie App: connects the "Movie App" Google Sheet with the app.
  * Reads all tabs, edits, adds and deletes rows, uploads images
  * to the "Movie App IMG" folder on Google Drive.
