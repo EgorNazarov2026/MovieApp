@@ -471,6 +471,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 .ds .shl .sh{margin-top:14px}.ds .shl .sh:first-child{margin-top:0}.ds .shl .sh.f+.sh{margin-top:8px}.ds .shl .bl{padding:7px 2px 0;line-height:1.4}
 .ds .cthumb{margin:0 -2px 8px;border-radius:12px;}.ds .fd{position:relative}.ds .fd+.fd{margin-top:5px}.ds hr{border:0;border-top:1px solid var(--line);margin:14px 0 9px}
 .ds .shl .bl textarea.inl,.ds .bl .lview{font-size:16px;line-height:22px;min-height:22px;padding:0}.ds .shl .bl .tt textarea.inl,.ds .bl .tt .lview{font-size:18px;font-weight:700;line-height:24px;min-height:24px}
+.ds .cthumb.bx{aspect-ratio:1}.ds .cthumb.sv{aspect-ratio:9/16;width:200px}.ds .cthumb.bx.no{width:130px}.ds .cthumb.sv.no{width:96px}.ds .cthumb.no .cadd{font-size:14px}.ds .fd.cp{padding-right:36px}.ds .fd.cp+.fd.cp{margin-top:9px}.cpb{position:absolute;right:-2px;top:-5px;width:36px;height:32px;border:0;background:none;padding:0;color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer}.cpb svg{width:18px;height:18px}
 .ds .shl .bl textarea.inl{display:block;margin-bottom:-2px}.ds textarea::placeholder,.ds .lview .ph{color:color-mix(in srgb,var(--muted) 55%,var(--bg));opacity:1}.ds .lview a.tm{color:inherit;text-decoration:none}
 .shl .bl{padding:9px 12px 0;font-size:16px;line-height:1.5}
 .shl .bl textarea.inl{font-size:16px;line-height:1.5;min-height:1.5em}
@@ -534,7 +535,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data58", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data59", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -1629,7 +1630,7 @@ function htmlOut(h){
 /* серые полосы с заголовком: копировать и стрелка (свернуть). L: {k, name, html, copy}. Свёрнутое помнится там же, где у Script (HLFOLD) */
 function strips(P, key, L, redraw){
   const folded = k => HLFOLD.includes(key + "|" + k);
-  P.innerHTML = `<div class="shl">${L.map(x => `<div class="sh g${folded(x.k) ? " f" : ""}" data-h="${esc(x.k)}"><b>${esc(x.name)}</b>${x.mid && !folded(x.k) ? x.mid : ""}<span><button type="button" data-c="${esc(x.k)}" aria-label="Copy ${esc(x.name)}">${icon.copy}</button><button type="button" data-g="${esc(x.k)}" aria-label="Collapse ${esc(x.name)}" aria-expanded="${!folded(x.k)}">${CHEV}</button></span></div>${folded(x.k) ? "" : `<div class="bl">${x.html}</div>`}`).join("")}</div>`;
+  P.innerHTML = `<div class="shl">${L.map(x => `<div class="sh g${folded(x.k) ? " f" : ""}" data-h="${esc(x.k)}"><b>${esc(x.name)}</b>${x.mid && !folded(x.k) ? x.mid : ""}<span>${x.copy ? `<button type="button" data-c="${esc(x.k)}" aria-label="Copy ${esc(x.name)}">${icon.copy}</button>` : ""}<button type="button" data-g="${esc(x.k)}" aria-label="Collapse ${esc(x.name)}" aria-expanded="${!folded(x.k)}">${CHEV}</button></span></div>${folded(x.k) ? "" : `<div class="bl">${x.html}</div>`}`).join("")}</div>`;
   P.onclick = null;
   const head = k => [...P.querySelectorAll("[data-h]")].find(h => h.dataset.h === k);
   const fold = k => {
@@ -1649,8 +1650,8 @@ function strips(P, key, L, redraw){
    [[главы]] в ячейке: главы берутся из пометок 00:00 в Script, пока их не поправили здесь руками */
 const DKEY = ["V1","V2","V3","V4","V5","TEXT","TAGS","END","MID","P1","P2","P3","P4","P5"], DLINE = "____________________", DCH = "[[главы]]";
 const DW = {
-  RU:{t:"НАЗВАНИЕ", d:"ОПИСАНИЕ", ch:"В приближении:", c0:"00:00 - ГЛАВА", rec:"Только для близких и друзей:", v:"ВИДЕО - ССЫЛКА", tags:"ТЕГИ", end:"РОЛИКИ В КОНЦЕ", mid:"РОЛИКИ В СЕРЕДИНЕ", l:"ССЫЛКА НА РОЛИК", me:"#ОскарОбзор", soc:""},
-  EN:{t:"TITLE", d:"DESCRIPTION", ch:"Up close:", c0:"00:00 - CHAPTER", rec:"For close friends only:", v:"VIDEO - LINK", tags:"TAGS", end:"END VIDEOS", mid:"MID VIDEOS", l:"VIDEO LINK", me:"#ReelRussian", soc:"Instagram - https://www.instagram.com/reelrussian\nTikTok - https://www.tiktok.com/@reelrussian"}
+  RU:{t:"НАЗВАНИЕ", d:"ОПИСАНИЕ", ch:"В приближении:", c0:"00:00 - ГЛАВА", rec:"Только для близких и друзей:", v:"ВИДЕО - ССЫЛКА", tags:"ТЕГИ", end:"РОЛИКИ В КОНЦЕ", mid:"РОЛИКИ В СЕРЕДИНЕ", l:"ССЫЛКА НА РОЛИК", ln:"ССЫЛКА", me:"#ОскарОбзор", soc:""},
+  EN:{t:"TITLE", d:"DESCRIPTION", ch:"Up close:", c0:"00:00 - CHAPTER", rec:"For close friends only:", v:"VIDEO - LINK", tags:"TAGS", end:"END VIDEOS", mid:"MID VIDEOS", l:"VIDEO LINK", ln:"LINK", me:"#ReelRussian", soc:"Instagram - https://www.instagram.com/reelrussian\nTikTok - https://www.tiktok.com/@reelrussian"}
 };
 function descParse(x){
   const v = {}; let cur = "TEXT";
@@ -1668,18 +1669,25 @@ function descDraft(dir, id, en, b){
   const x = itemRow(dir, id) || {}, w = DW[en ? "EN" : "RU"], link = String(x[en ? "YouTube EN" : "YouTube"] || "").trim();
   const nm = en ? descParse(x["Description EN"]).V1 || "" : String(x["Title"] || ""), cam = nm.split(/[:|]/)[0].split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(z => z[0].toUpperCase() + z.slice(1)).join("");
   const h = [w.me, cam && "#" + cam, "#CloseUp"].filter(Boolean).join(" ");
-  if (b === "Shorts") return `${w.d}\n\n${h}`;
-  if (b === "Promo") return `${w.d} - ${link || w.l}\n\n${DLINE}\n${h}`;
+  if (b === "Shorts") return `${w.t} - ${w.d}\n\n${h}`;
+  if (b === "Promo") return `${w.t} - ${w.d}\n\n${isURL(link) ? link : w.ln}\n\n${DLINE}\n${h}`;
   return `${w.d}\n\n${w.ch}\n${DCH}\n\n${w.rec}\n${[w.v, w.v, w.v, w.v].join("\n")}\n\n${w.soc ? w.soc + "\n\n" : ""}${DLINE}\n${h}`;
 }
-const descPh = (l, w) => { l = l.trim(); return [w.d, w.v, w.l, w.c0].includes(l) || l.startsWith(w.d + " - "); };
+/* где в строке l серые подсказки: [[с, по], ...]. Вся строка или НАЗВАНИЕ в начале и ОПИСАНИЕ, ССЫЛКА в конце */
+function descHints(l, w){
+  const t = l.trim(); if (!t) return [];
+  if ([w.t, w.d, w.v, w.l, w.ln, w.c0].includes(t)) return [[0, l.length]];
+  const out = []; if (l.startsWith(w.t + " - ")) out.push([0, w.t.length]);
+  const e = [w.d, w.l, w.ln].find(x => l.endsWith(" - " + x)); if (e) out.push([l.length - e.length, l.length]);
+  return out;
+}
 /* для копирования: без подсказок и без заголовков, под которыми ничего нет */
 function descClean(x, w){
   const L = [];
   linkOut(x).split("\n").forEach(l => {
-    const t = l.trim(); if ([w.d, w.v, w.l, w.c0].includes(t)) return;
-    let z = l; if (t.startsWith(w.d + " - ")) z = t.slice(w.d.length + 3); if (z.trim() === w.l) return; if (z.trim().endsWith(" - " + w.l)) z = z.trim().slice(0, -w.l.length - 3);
-    L.push(z);
+    const H = descHints(l, w); if (!H.length){ L.push(l); return; }
+    const a = H[0][0] === 0 ? H[0][1] : 0, z = H[H.length-1], b = z[1] === l.length && z[0] > 0 ? z[0] : l.length, r = l.slice(a, b).replace(/^ - | - $/g, "");
+    if (r.trim() && r !== " - ") L.push(r);
   });
   return L.filter((l, i) => !([w.ch, w.rec].includes(l.trim()) && !(L[i+1] || "").trim())).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
@@ -1689,9 +1697,9 @@ function ytAt(link, tm){ const n = tm.split(":").reduce((a, b) => a * 60 + +b, 0
 const descOwn = (dir, id, slot) => { const [c, p] = slot.split("|"); return (descParse((itemRow(dir, id)||{})[c])[p] || "").trim().split(/\s+/); };
 function descImg(dir, id, slot){
   const loc = IMG.get(dir+"|"+id+"|"+slot), u = descOwn(dir, id, slot)[0];
-  return loc ? `<img src="${esc(loc)}" alt="">` : isURL(u) ? thumbHTML(dir, {ID:"", "Thumbnail":u}) : thumbHTML(dir, itemRow(dir, id) || {ID:id});
+  return loc ? `<img src="${esc(loc)}" alt="">` : isURL(u) ? thumbHTML(dir, {ID:"", "Thumbnail":u}) : /^Desc/.test(slot) ? thumbHTML(dir, itemRow(dir, id) || {ID:id}) : `<div class="cadd">${/^Promo/.test(slot) ? "+ Box" : "+ Shorts"}</div>`;
 }
-const drawDescPic = (dir, id) => { const el = $(".ds .cthumb"); if (el && el.dataset.id === String(id)) el.innerHTML = descImg(dir, id, el.dataset.slot); };
+const drawDescPic = (dir, id) => document.querySelectorAll(".ds .cthumb").forEach(el => { if (el.dataset.id !== String(id)) return; el.innerHTML = descImg(dir, id, el.dataset.slot); el.classList.toggle("no", !el.querySelector("img")); });
 /* новая картинка версии (data: загружена с телефона, file: выбрана из «1 ThumbNail») уходит через очередь */
 function descPic(dir, id, slot, x){
   const k = dir+"|"+id+"|"+slot; if (x.data) IMG.set(k, x.data); else IMG.delete(k);
@@ -1709,22 +1717,25 @@ function drawDesc(P, dir, id, col){
   });
   const val = (c, f) => f === "LINK" ? String(row()["YouTube" + sfx] || "") : descParse(row()[c])[f] || "";
   const chaps = () => descChaps(dir, id, en) || w.c0, open = x => x.split(DCH).join(chaps());
-  const text = c => open(val(c, "TEXT") || descDraft(dir, id, en, c.replace(/ EN$/, "")));
+  const text = c => { let x = open(val(c, "TEXT") || descDraft(dir, id, en, c.replace(/ EN$/, "")));
+    if (c !== col){ const n = val(c, "V1"), l = val(col, "LINK").trim(); if (n) x = n + " - " + x.replace(w.t + " - ", ""); if (isURL(l)) x = x.split("\n").map(z => z.trim() === w.ln ? l : z).join("\n"); }
+    return x; };
   const C = {y:col, p:"Promo" + sfx, s:"Shorts" + sfx};
-  const fld = (c, f, ph, x, cls) => `<div class="fd${cls ? " " + cls : ""}"><textarea class="inl" rows="1" data-c0="${c}" data-f="${f}" placeholder="${ph}" aria-label="${ph}">${esc(x)}</textarea></div>`;
-  const title = c => { const f = c === col ? "V" + (V() + 1) : "V1"; return fld(c, f, w.t, val(c, f), "tt"); };
-  const all = c => [val(c, "V1"), descClean(text(c), w)].filter(Boolean).join("\n\n");
+  const fld = (c, f, ph, x, cls) => `<div class="fd${cls ? " " + cls : ""}"><textarea class="inl" rows="1" data-c0="${c}" data-f="${f}" placeholder="${ph}" aria-label="${ph}">${esc(x)}</textarea>${/cp/.test(cls||"") ? `<button type="button" class="cpb" data-cp="${f}" aria-label="Copy ${f === "TEXT" ? "description" : "title"}">${icon.copy}</button>` : ""}</div>`;
+  const title = () => { const f = "V" + (V() + 1); return fld(col, f, w.t, val(col, f), "tt cp"); };
+  const img = (sl, cls) => `<div class="cthumb ${cls}" data-id="${esc(id)}" data-slot="${esc(sl)}"></div>`;
   const vs = () => { const v = descParse(row()[col]); return `<span class="vs">${[0,1,2,3,4].map(i => `<button type="button" data-ver="${i}" class="${v["V" + (i+1)] ? "" : "e"}" aria-pressed="${i === V()}">V${i+1}</button>`).join("")}</span>`; };
   P.innerHTML = `<div class="ds"></div>`; const box = P.firstChild, slot = () => col + "|P" + (V() + 1);
   strips(box, [dir, id, col].join("|"), [
-    {k:"y", name:"YouTube", mid:vs(), copy:() => descClean(text(col), w), html:`<div class="cthumb" data-id="${esc(id)}" data-slot="${esc(slot())}">${descImg(dir, id, slot())}</div>` + title(col) + fld(col, "TEXT", w.d, text(col)) + "<hr>" + fld(col, "TAGS", w.tags, val(col, "TAGS")) + fld(col, "END", w.end, val(col, "END")) + fld(col, "MID", w.mid, val(col, "MID")) + fld(col, "LINK", w.l, val(col, "LINK"))},
-    {k:"p", name:"Promo", copy:() => all(C.p), html:title(C.p) + fld(C.p, "TEXT", w.d, text(C.p))},
-    {k:"s", name:"Shorts", copy:() => all(C.s), html:title(C.s) + fld(C.s, "TEXT", w.d, text(C.s))}
+    {k:"y", name:"YouTube", mid:vs(), html:img(slot(), "yt") + title() + fld(col, "TEXT", w.d, text(col), "cp") + "<hr>" + fld(col, "TAGS", w.tags, val(col, "TAGS")) + fld(col, "END", w.end, val(col, "END")) + fld(col, "MID", w.mid, val(col, "MID")) + fld(col, "LINK", w.l, val(col, "LINK"))},
+    {k:"p", name:"Promo", copy:() => descClean(text(C.p), w), html:img(C.p + "|P1", "bx") + fld(C.p, "TEXT", w.d, text(C.p))},
+    {k:"s", name:"Shorts", copy:() => descClean(text(C.s), w), html:img(C.s + "|P1", "sv") + fld(C.s, "TEXT", w.d, text(C.s))}
   ], () => drawDesc(P, dir, id, col));
   /* вне набора: подсказки серые, ссылки и время нажимаются */
   const view = x => { let at = 0; return x.split("\n").map(l => {
     const o = at; at += l.length + 1; const sp = (a, b, c) => a < b ? `<span data-o="${o + a}"${c ? ` class="${c}"` : ""}>${esc(l.slice(a, b))}</span>` : "";
-    if (descPh(l, w)) return sp(0, l.length, "ph");
+    const H = descHints(l, w);
+    if (H.length){ let i = 0, h = ""; const g = H.length > 1 && H[1][0] - H[0][1] === 3; H.forEach(([a, b], n) => { h += sp(i, a, g && n ? "ph" : "") + sp(a, b, "ph"); i = b; }); return h + sp(i, l.length); }
     const m = l.match(/^(\d{1,2}(?::\d{2}){1,2})(?=\s)/), u = m && ytAt(val(col, "LINK").trim(), m[1]);
     let h = "", i = 0; if (u){ h = `<a class="tm" href="${esc(u)}" target="_blank" rel="noopener">${esc(m[1])}</a>`; i = m[1].length; }
     linkToks(l).forEach((t, n) => { h += sp(i, t.s) + linkA(t.href, esc(l.slice(t.ls, t.le)), n); i = t.e; }); return h + sp(i, l.length);
@@ -1741,25 +1752,30 @@ function drawDesc(P, dir, id, col){
     const c = t.dataset.c0, f = t.dataset.f, one = /^V|LINK/.test(f);
     autoGrow(t);
     /* нажал на серую подсказку: она выделена целиком, начал писать, и она заменилась */
-    linkView(t, () => { liftSoon(120, true); const p = t.selectionStart, a = t.value.lastIndexOf("\n", p - 1) + 1, z = t.value.indexOf("\n", p), b = z < 0 ? t.value.length : z, l = t.value.slice(a, b); if (f !== "TEXT" || !descPh(l, w)) return; const n = l.startsWith(w.d + " - ") && p - a <= w.d.length ? a + w.d.length : b; liftPh = t; t.setSelectionRange(a, n); }, x => x.trim() ? view(x) : `<span class="ph">${esc(t.placeholder)}</span>`);
+    const hint = () => { const p = t.selectionStart, a = t.value.lastIndexOf("\n", p - 1) + 1, z = t.value.indexOf("\n", p), l = t.value.slice(a, z < 0 ? t.value.length : z); if (f !== "TEXT" || p !== t.selectionEnd) return; const h = descHints(l, w).find(q => p - a >= q[0] && p - a <= q[1]); if (h){ liftPh = t; t.setSelectionRange(a + h[0], a + h[1]); } };
+    t.addEventListener("click", () => setTimeout(() => { if (document.activeElement === t) hint(); }, 30));
+    linkView(t, () => { liftSoon(120, true); hint(); }, x => x.trim() ? view(x) : `<span class="ph">${esc(t.placeholder)}</span>`);
     t.oninput = () => {
       if (one && t.value.includes("\n")){ t.value = t.value.replace(/\s*\n\s*/g, " "); }
       autoGrow(t); let v = t.value.replace(/^(## )/gm, "\u200b$1");
       if (f === "TEXT"){ const ch = chaps(); if (v.includes("\n" + ch)) v = v.replace("\n" + ch, "\n" + DCH); if (v === descDraft(dir, id, en, c.replace(/ EN$/, "")).split(ch).join(DCH)) v = ""; }
-      dirty.set(c + "|" + f, v); pFlush = flush; clearTimeout(timer); timer = setTimeout(flush, 500);
+      dirty.set(c + "|" + f, v); if (c !== col && val(c, "V1")) dirty.set(c + "|V1", ""); pFlush = flush; clearTimeout(timer); timer = setTimeout(flush, 500);
       if (c === col && f[0] === "V"){ const b = P.querySelector(`[data-ver="${+f[1] - 1}"]`); if (b) b.classList.toggle("e", !v.trim()); }
     };
-    t.addEventListener("blur", () => { flush(); if (f === "LINK") P.querySelectorAll("textarea[data-f=TEXT]").forEach(z => { if (z._lv){ if (!val(z.dataset.c0, "TEXT")){ z.value = text(z.dataset.c0); } z._lv(); } }); });
+    t.addEventListener("blur", () => { flush(); if (f === "LINK") P.querySelectorAll("textarea[data-f=TEXT]").forEach(z => { if (z._lv && document.activeElement !== z){ z.value = text(z.dataset.c0); z._lv(); } }); });
     if (one) t.onkeydown = e => { if (e.key === "Enter"){ e.preventDefault(); t.blur(); } };
   };
   box.querySelectorAll("textarea[data-f]").forEach(bind);
-  const pic = box.querySelector(".cthumb");
+  drawDescPic(dir, id);
+  const pic = box.querySelector(".cthumb.yt");
+  box.querySelectorAll(".cthumb:not(.yt)").forEach(el => longMenu(el, [["Change image", () => changeThumb(dir, id, el.dataset.slot)], ["Add image", () => addThumb(dir, id, el.dataset.slot)]], "menu"));
+  box.onclick = e => { const b = e.target.closest("[data-cp]"); if (!b) return; if (pFlush) pFlush(); const f = b.dataset.cp, x = f === "TEXT" ? descClean(text(col), w) : val(col, f).trim(); x ? copyText(x) : toast("Nothing to copy"); };
   if (pic) longMenu(pic, [["Edit", () => dirForm(dir, itemRow(dir, id))], ["Change thumb", () => changeThumb(dir, id, slot())], ["Add thumbnail", () => addThumb(dir, id, slot())]], "menu");
   /* версия: на том же месте меняется название, остальное не трогается */
   box.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => {
     if (pFlush) pFlush(); descV[k + sfx] = +b.dataset.ver; haptic();
     box.querySelectorAll("[data-ver]").forEach(z => z.setAttribute("aria-pressed", z === b)); pic.dataset.slot = slot(); drawDescPic(dir, id);
-    const old = box.querySelector(".tt"), d = document.createElement("div"); d.innerHTML = title(col); old.replaceWith(d.firstChild); bind(box.querySelector(".tt textarea"));
+    const old = box.querySelector(".tt"), d = document.createElement("div"); d.innerHTML = title(); old.replaceWith(d.firstChild); bind(box.querySelector(".tt textarea"));
   });
 }
 /* ---------- правка прямо в показанном тексте ----------
@@ -2161,10 +2177,10 @@ function addThumb(dir, id, slot){
 }
 const THUMBS = {};
 async function changeThumb(dir, id, slot){
-  const bs = bsheet(`<h3>Change thumb</h3><div id="tg"><div class="empty"><span class="spin"></span></div></div>`), box = $("#tg", bs.sh);
+  const bs = bsheet(`<h3>${slot && !/^Desc/.test(slot) ? "Change image" : "Change thumb"}</h3><div id="tg"><div class="empty"><span class="spin"></span></div></div>`), box = $("#tg", bs.sh);
   const draw = list => {
-    const z = slot && ((Q.find(e => !e.ok && e.v && e.k === dir+"|"+id && e.v[slot])||{v:{}}).v[slot]), own = slot ? (z ? z.pick : descOwn(dir, id, slot)[1]) || "" : null, cur = own || (z ? "" : String((itemRow(dir, id)||{})["Thumb file"]||""));
-    box.innerHTML = list.length ? `<div class="tgrid">${list.map((x, i) => `<button type="button" data-i="${i}" class="${x.file===cur?"on":""}"><span class="t">${x.data ? `<img src="${esc(x.data)}" alt="">` : ""}</span><em>${esc(x.name.replace(/\.[^.]*$/, ""))}</em></button>`).join("")}</div>` : `<div class="empty">No thumbnails in the folder yet</div>`;
+    const z = slot && ((Q.find(e => !e.ok && e.v && e.k === dir+"|"+id && e.v[slot])||{v:{}}).v[slot]), own = slot ? (z ? z.pick : descOwn(dir, id, slot)[1]) || "" : null, cur = own || (z || (slot && !/^Desc/.test(slot)) ? "" : String((itemRow(dir, id)||{})["Thumb file"]||""));
+    box.innerHTML = list.length ? `<div class="tgrid">${list.map((x, i) => `<button type="button" data-i="${i}" class="${x.file===cur?"on":""}"><span class="t">${x.data ? `<img src="${esc(x.data)}" alt="">` : ""}</span><em>${esc(x.name.replace(/\.[^.]*$/, ""))}</em></button>`).join("")}</div>` : `<div class="empty">${slot && !/^Desc/.test(slot) ? "No images" : "No thumbnails"} in the folder yet</div>`;
     box.onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; const x = list[+b.dataset.i]; bs.close(); if (slot){ if (x.file !== own) descPic(dir, id, slot, x); } else if (x.file !== cur) pickThumb(dir, id, x); };
   };
   if (THUMBS[id]) draw(THUMBS[id]);
