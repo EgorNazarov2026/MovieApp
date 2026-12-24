@@ -527,7 +527,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data53", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data54", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -1712,9 +1712,9 @@ const HLASK = {
 Для события: СОБЫТИЕ | ГОД ИЛИ ДАТА${en ? "\nТитры на английском языке." : ""}
 Верни только готовые титры простым списком под теми же номерами, один титр в строке. Слова «Актёр», «Фильм», «Событие», фразы из сценария и пояснения не пиши.`,
   p:() => `Найди доказательства. К каждому утверждению нужны 2-3 видео, желательно на YouTube, которые подтверждают его в контексте сценария. Если видео не существует, найди фото или статьи.
-Открой каждую ссылку и проверь, что там действительно об этом. Верни список под теми же номерами. Под номером ссылки, каждая с новой строки, полным адресом, начиная с https://, и рядом коротко, что она подтверждает. Сами ссылки не нумеруй. Если подтверждения нет, так и напиши. Больше ничего не пиши.`,
+Открой каждую ссылку и проверь, что там действительно об этом. Перед ссылками отдельной строкой напиши номер и саму фразу, точно как в задании, например: 1. фраза. Под ней ссылки, каждая с новой строки, полным адресом, начиная с https://, и рядом коротко, что она подтверждает. Сами ссылки не нумеруй. Если подтверждения нет, так и напиши. Больше ничего не пиши.`,
   q:() => `Объясни мне эти места в контексте сценария: что это, откуда взялось, чем подтверждается. Дай контекст, доказательства и ссылки на источники полным адресом, начиная с https://.
-Это для моего понимания, а не для начитки: сценарий не меняй. Верни список под теми же номерами, внутри объяснений нумерацию не используй. Больше ничего не пиши.`
+Это для моего понимания, а не для начитки: сценарий не меняй. Перед каждым объяснением отдельной строкой напиши номер и саму фразу, точно как в задании, например: 1. фраза. Внутри объяснений нумерацию не используй. Больше ничего не пиши.`
 };
 /* предложение, в котором стоит выделенное */
 function hlSent(t, a, b){
@@ -1798,7 +1798,7 @@ function drawScriptHL(P, dir, id, col){
     /* верхняя кнопка: ответ на все задания сразу; если пометки одного цвета, раздел понятен и так */
     const ks0 = ["t","p","q"].filter(k => M.some(x => x.k === k)), kind = b.dataset.p || (ks0.length === 1 ? ks0[0] : "");
     const {put, lost, found} = hlAnswers(t, M, kind);
-    if (!found) return toast("No numbered list in the clipboard. Nothing changed.", 4000);
+    if (!found) return toast("Can't tell which answer goes where: no numbers and no phrases. Nothing changed.", 4000);
     if (!put.size && !kind) return toast("One list without TITLE, PROOF or ? above it. Use the arrow on the block itself.", 5000);
     if (!put.size) return toast("This answer doesn't fit this list. Nothing changed.", 5000);
     const over = [...put].filter(([x, w]) => x.e[3] && x.e[3] !== w).length;
@@ -1840,16 +1840,27 @@ function hlAnswers(text, M, kind){
     let k = kind, last = 0;
     L.forEach(x => {
       const h = x.match(/^[\s#*_]*(?:(?:ЗАДАНИЕ|TASK)\s*\d+\s*[:.]?\s*)?(TITLE|proof|\?)[\s*_:]*$/i); if (h){ k = N[h[1].toLowerCase()]; last = 0; cur = null; return; }
-      const m = x.match(/^ {0,3}[*_>#]*\s?(\d{1,3})[.)](?:\s+|(?=[*_«"A-ZА-ЯЁ]))(.*)$/);
+      const m = x.match(/^ {0,3}[*_>#]*\s?(\d{1,3})[.)](?:\s+|$|(?=[*_«"A-ZА-ЯЁ]))(.*)$/);
+      /* PROOF и ?: строка с самой фразой открывает её ответ, даже если номер потерялся или сбился */
+      const fr = k === "t" ? "" : nz(m ? m[2] : x), fd = ok => M.find(y => ok(y) && nz(y.v) === fr && !A.some(a => a.x === y)), z = fr && (fd(y => y.k === k) || (!kind && fd(y => y.k === "p" || y.k === "q")));
+      if (z){ k = z.k; last = M.filter(y => y.k === k).indexOf(z) + 1; A.push(cur = {k, n:last, x:z, h:"", b:[]}); return; }
       if (m && +m[1] > last && +m[1] <= Math.max(last + 1, cnt(k))){ last = +m[1]; A.push(cur = {k, n:last, h:"", b:[m[2]]}); return; }
       if (cur && !junk(x)) cur.b.push(x);
     });
     if (!A.length && kind === "t"){ const R = L.filter(x => x.trim() && !junk(x)); if (R.length === cnt("t")) R.forEach((x, i) => A.push({k:"t", n:i + 1, h:"", b:[x.replace(/^\s*[•*-]\s+/, "")]})); }
+    /* PROOF без номеров и фраз, одни ссылки: их просили по 2-3 на фразу, поэтому ровно по столько и делим, по порядку */
+    if (!A.length && kind === "p"){
+      const R = L.filter(x => x.trim() && !junk(x)), n = cnt("p"), G = text.split(/\n\s*\n/).map(g => g.split("\n").filter(x => x.trim() && !junk(x))).filter(g => g.length), q = R.length / n;
+      if (R.length && R.every(x => /^[\s•*\d.)-]*(?:\[[^\]]*\]\()?(?:https?:\/\/|www\.)/i.test(x))){
+        if (n === 1 || q === 1 || q === 2 || q === 3) for (let i = 0; i < n; i++) A.push({k:"p", n:i + 1, h:"", b:R.slice(i * q, (i + 1) * q)});
+        else if (G.length === n) G.forEach((g, i) => A.push({k:"p", n:i + 1, h:"", b:g}));
+      }
+    }
     /* у титра одна строка, всё после пустой строки к нему не относится; повтор фразы над ответом убирается */
     A.forEach(a => {
       const x = M.filter(y => y.k === a.k)[a.n - 1];
       if (a.k === "t"){ const i = a.b.findIndex(y => !y.trim()); if (i > 0) a.b = a.b.slice(0, i); }
-      else if (x && nz(a.b[0]) === nz(x.v) && a.b.slice(1).some(y => y.trim())) a.b.shift();
+      else if (x && a.b.length && nz(a.b[0]) === nz(x.v) && a.b.slice(1).some(y => y.trim())) a.b.shift();
     });
   } else L.forEach(x => {
     const m = x.match(re); if (m){ A.push(cur = {k:N[m[1].toLowerCase()], n:+m[2], h:m[3].trim(), b:[]}); return; }
