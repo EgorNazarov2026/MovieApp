@@ -469,9 +469,9 @@ textarea.paste,.rv .tagl input{font-size:16px}
 .ridx .cpa{margin-left:auto;padding:0 0 5px}.ridx .cpa svg{display:block}.ridx .cpa.hidden{display:none}.ridx .cpa:not(.hidden)+.hlb{margin-left:-2px}
 .shl .sh .vs{margin-right:2px}.shl .sh .vs button{width:28px;height:26px;border-radius:7px;font-size:13px;font-weight:700}.shl .sh .vs{align-items:center}.shl .sh .vs .e{color:color-mix(in srgb,var(--muted) 60%,var(--bg))}.shl .sh .vs [aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .ds .shl .sh{margin-top:14px}.ds .shl .sh:first-child{margin-top:0}.ds .shl .sh.f+.sh{margin-top:8px}.ds .shl .bl{padding:7px 2px 0;line-height:1.4}
-.ds .cthumb{margin:0 -2px 8px;border-radius:12px;cursor:default}.ds .fd{position:relative}.ds .fd+.fd{margin-top:5px}.ds hr{border:0;border-top:1px solid var(--line);margin:14px 0 9px}
-.ds .shl .bl textarea.inl,.ds .bl .lview{font-size:16px;line-height:1.4;min-height:1.4em;padding:0}.ds .shl .bl .tt textarea.inl,.ds .bl .tt .lview{font-size:18px;font-weight:700;line-height:1.3}
-.ds textarea::placeholder,.ds .lview .ph{color:color-mix(in srgb,var(--muted) 55%,var(--bg));opacity:1}.ds .lview a.tm{color:inherit;text-decoration:none}
+.ds .cthumb{margin:0 -2px 8px;border-radius:12px;}.ds .fd{position:relative}.ds .fd+.fd{margin-top:5px}.ds hr{border:0;border-top:1px solid var(--line);margin:14px 0 9px}
+.ds .shl .bl textarea.inl,.ds .bl .lview{font-size:16px;line-height:22px;min-height:22px;padding:0}.ds .shl .bl .tt textarea.inl,.ds .bl .tt .lview{font-size:18px;font-weight:700;line-height:24px;min-height:24px}
+.ds .shl .bl textarea.inl{display:block;margin-bottom:-2px}.ds textarea::placeholder,.ds .lview .ph{color:color-mix(in srgb,var(--muted) 55%,var(--bg));opacity:1}.ds .lview a.tm{color:inherit;text-decoration:none}
 .shl .bl{padding:9px 12px 0;font-size:16px;line-height:1.5}
 .shl .bl textarea.inl{font-size:16px;line-height:1.5;min-height:1.5em}
 .shl .bl small{display:block;color:var(--muted);font-size:14px;line-height:1.4;margin-top:2px}
@@ -534,7 +534,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data57", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data58", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -783,7 +783,7 @@ const findRow = (D, sheet, key) => { const t = D && D[sheet]; if (!t) return nul
 function qPut({sheet, key, values={}, isNew=false, del=false, row=0}){
   const k = sheet + "|" + key;
   let e = Q.find(x => x.k===k && !x.ok);
-  if (e){ if (del){ e.del = true; e.values = {}; e.img = []; } else Object.assign(e.values, values); e.t = Date.now() + Math.random(); }
+  if (e){ if (del){ e.del = true; e.values = {}; e.img = []; e.v = {}; } else Object.assign(e.values, values); e.t = Date.now() + Math.random(); }
   else { e = {k, kind:"row", sheet, key, values:Object.assign({}, values), isNew, del, row, img:[], t:Date.now()+Math.random(), tries:0}; Q.push(e); }
   if (!qStore()) toast("Phone storage is full. Keep the app open until saved.", 4000);
   applyQ(); saveCache(); qSoon(0);
@@ -825,7 +825,7 @@ async function qRun(){
     try{
       if (e.kind==="film") await qFilm(e); else await qRow(e);
       if (e.kind==="film") Q = Q.filter(x => x !== e);
-      else if (e.t === t && !e.img.length && !e.pick) e.ok = Date.now();
+      else if (e.t === t && !e.img.length && !e.pick && !Object.keys(e.v||{}).length) e.ok = Date.now();
       else { e.isNew = false; e.row = 0; e.tries = 0; qAgain = true; }
       qStore(); saveCache();
       if (e.kind==="film") rerenderSafe();
@@ -865,6 +865,30 @@ async function qRow(e){
     qStore();
   }
   if (e.pick){ const p = e.pick, r = await api({action:"setThumb", sheet:e.sheet, id:e.key, file:p, lite:true}); if (e.pick === p){ e.pick = ""; set({url:r.url, file:p}); } qStore(); }
+  for (const slot of Object.keys(e.v||{})) await qVerPic(e, slot);
+}
+/* картинка версии Description: файл кладётся в папку проекта «1 ThumbNail», открытая копия нужна для показа.
+   Скрипт умеет это только через главную обложку, поэтому одним запросом: обложка на миг в другом виде записи (иначе скрипт удалит её копию),
+   новая картинка, обложка обратно. Сорвалось посередине: обложка всё равно показывается, повтор вернёт её запись */
+async function qVerPic(e, slot){
+  const z = e.v[slot], [col, p] = slot.split("|"), id = e.k + "|" + slot, x = findRow(await rawData(), e.sheet, e.key), drop = () => { if (e.v[slot] === z) delete e.v[slot]; qStore(); };
+  if (!x) return drop();
+  const now = String(x["Thumbnail"]||""), park = now.replace(/^https:\/\/drive\.google\.com\/thumbnail\?id=([\w-]+).*$/, "https://lh3.googleusercontent.com/d/$1=w1600");
+  if (!z.main){ z.main = {url:now, file:String(x["Thumb file"]||"")}; qStore(); }
+  else if (now !== park || !now) z.main = {url:now || z.main.url, file:String(x["Thumb file"]||"") || z.main.file};
+  let op;
+  if (z.pick) op = {action:"setThumb", sheet:e.sheet, id:e.key, file:z.pick};
+  else {
+    const url = IMG.get(id) || await idb("readonly", s => s.get(id)), m = url && url.match(/^data:([^;]+);base64,(.*)$/); if (!m) return drop();
+    op = {action:"upload", thumb:true, sheet:e.sheet, id:e.key, cid:z.cid, name:z.name||"thumbnail.jpg", mime:m[1], data:m[2]};
+  }
+  const upd = values => ({action:"update", sheet:e.sheet, row:x._row, expect:e.key, values});
+  const r = await api({action:"batch", ops:[upd({"Thumbnail":park, "Thumb file":""}), op, upd({"Thumbnail":z.main.url, "Thumb file":z.main.file})], lite:true});
+  if (!r.url) throw new Error("No picture link");
+  if (e.v[slot] !== z) return; // пока отправляли, выбрали другую
+  const cur = findRow(DATA, e.sheet, e.key), d = descParse((cur||x)[col]); d[p] = r.url + " " + (r.file || z.pick);
+  e.values[col] = descBuild(d); if (cur) cur[col] = e.values[col]; e.t = Date.now() + Math.random();
+  idb("readwrite", s => s.delete(id)); drop();
 }
 /* новый фильм: номер даёт таблица */
 async function qFilm(e){
@@ -936,7 +960,7 @@ function linkView(t, onEdit, view){
   const v = document.createElement("div"); v.className = "lview"; v.style.display = "none"; t.after(v);
   t._lv = () => {
     if (document.activeElement === t) return;
-    const on = view ? !!t.value.trim() : linkToks(t.value).length > 0, was = v.style.display !== "none", top = was ? v.scrollTop : t.scrollTop;
+    const on = view ? true : linkToks(t.value).length > 0, was = v.style.display !== "none", top = was ? v.scrollTop : t.scrollTop;
     if (on) v.innerHTML = view ? view(t.value) : linkHTML(t.value);
     v.style.display = on ? "" : "none"; t.style.display = on ? "none" : "";
     if (on) v.scrollTop = top; else if (was){ if (t.classList.contains("inl")) autoGrow(t); t.scrollTop = top; }
@@ -1621,16 +1645,16 @@ function strips(P, key, L, redraw){
 /* ---------- Description: тексты для публикации ----------
    Три блока: YouTube, Promo, Shorts; у RU и EN свои столбцы. Текст каждого блока сплошной, правится целиком, как заметка.
    Пока его не тронули, показана заготовка, в таблице пусто. Серые подсказки (DPH) при копировании выбрасываются.
-   В ячейке: ## V1..V5 названия, ## TEXT, ## TAGS, ## END, ## MID. Ссылка на ролик в своём столбце YouTube / YouTube EN.
+   В ячейке: ## V1..V5 названия, ## TEXT, ## TAGS, ## END, ## MID, ## P1..P5 картинки версий (адрес и ID файла в папке проекта). Ссылка на ролик в своём столбце YouTube / YouTube EN.
    [[главы]] в ячейке: главы берутся из пометок 00:00 в Script, пока их не поправили здесь руками */
-const DKEY = ["V1","V2","V3","V4","V5","TEXT","TAGS","END","MID"], DLINE = "____________________", DCH = "[[главы]]";
+const DKEY = ["V1","V2","V3","V4","V5","TEXT","TAGS","END","MID","P1","P2","P3","P4","P5"], DLINE = "____________________", DCH = "[[главы]]";
 const DW = {
   RU:{t:"НАЗВАНИЕ", d:"ОПИСАНИЕ", ch:"В приближении:", c0:"00:00 - ГЛАВА", rec:"Только для близких и друзей:", v:"ВИДЕО - ССЫЛКА", tags:"ТЕГИ", end:"РОЛИКИ В КОНЦЕ", mid:"РОЛИКИ В СЕРЕДИНЕ", l:"ССЫЛКА НА РОЛИК", me:"#ОскарОбзор", soc:""},
   EN:{t:"TITLE", d:"DESCRIPTION", ch:"Up close:", c0:"00:00 - CHAPTER", rec:"For close friends only:", v:"VIDEO - LINK", tags:"TAGS", end:"END VIDEOS", mid:"MID VIDEOS", l:"VIDEO LINK", me:"#ReelRussian", soc:"Instagram - https://www.instagram.com/reelrussian\nTikTok - https://www.tiktok.com/@reelrussian"}
 };
 function descParse(x){
   const v = {}; let cur = "TEXT";
-  String(x ?? "").split("\n").forEach(l => { const m = l.match(/^## (V[1-5]|TEXT|TAGS|END|MID)$/); if (m){ cur = m[1]; v[cur] = v[cur] || []; return; } (v[cur] = v[cur] || []).push(l); });
+  String(x ?? "").split("\n").forEach(l => { const m = l.match(/^## ([VP][1-5]|TEXT|TAGS|END|MID)$/); if (m){ cur = m[1]; v[cur] = v[cur] || []; return; } (v[cur] = v[cur] || []).push(l); });
   Object.keys(v).forEach(k => { v[k] = v[k].join("\n").replace(/^\n+|\s+$/g, ""); }); return v;
 }
 const descBuild = v => DKEY.filter(k => String(v[k] || "").trim()).map(k => `## ${k}\n${v[k].replace(/\s+$/, "")}`).join("\n\n");
@@ -1661,6 +1685,20 @@ function descClean(x, w){
 }
 /* адрес ролика с нужной секунды */
 function ytAt(link, tm){ const n = tm.split(":").reduce((a, b) => a * 60 + +b, 0); return isURL(link) ? link + (link.includes("?") ? "&" : "?") + "t=" + n + "s" : ""; }
+/* картинка версии: своя, а пока её не выбрали, обложка карточки */
+const descOwn = (dir, id, slot) => { const [c, p] = slot.split("|"); return (descParse((itemRow(dir, id)||{})[c])[p] || "").trim().split(/\s+/); };
+function descImg(dir, id, slot){
+  const loc = IMG.get(dir+"|"+id+"|"+slot), u = descOwn(dir, id, slot)[0];
+  return loc ? `<img src="${esc(loc)}" alt="">` : isURL(u) ? thumbHTML(dir, {ID:"", "Thumbnail":u}) : thumbHTML(dir, itemRow(dir, id) || {ID:id});
+}
+const drawDescPic = (dir, id) => { const el = $(".ds .cthumb"); if (el && el.dataset.id === String(id)) el.innerHTML = descImg(dir, id, el.dataset.slot); };
+/* новая картинка версии (data: загружена с телефона, file: выбрана из «1 ThumbNail») уходит через очередь */
+function descPic(dir, id, slot, x){
+  const k = dir+"|"+id+"|"+slot; if (x.data) IMG.set(k, x.data); else IMG.delete(k);
+  idb("readwrite", s => x.file ? s.delete(k) : s.put(x.data, k));
+  const e = qPut({sheet:dir, key:id, row:(itemRow(dir, id)||{})._row||0});
+  e.v = e.v || {}; e.v[slot] = {cid:Date.now().toString(36) + Math.random().toString(36).slice(2,6), name:x.name||"", pick:x.file||""}; qStore(); drawDescPic(dir, id);
+}
 function drawDesc(P, dir, id, col){
   const k = dir + "|" + id, en = / EN$/.test(col), w = DW[en ? "EN" : "RU"], sfx = en ? " EN" : "", row = () => itemRow(dir, id) || {}, V = () => (descV[k + sfx] || 0);
   let bar = $("#scbar"); if (!bar){ bar = document.createElement("div"); bar.className = "rvbar"; bar.id = "scbar"; $(".fsticky").appendChild(bar); }
@@ -1677,9 +1715,9 @@ function drawDesc(P, dir, id, col){
   const title = c => { const f = c === col ? "V" + (V() + 1) : "V1"; return fld(c, f, w.t, val(c, f), "tt"); };
   const all = c => [val(c, "V1"), descClean(text(c), w)].filter(Boolean).join("\n\n");
   const vs = () => { const v = descParse(row()[col]); return `<span class="vs">${[0,1,2,3,4].map(i => `<button type="button" data-ver="${i}" class="${v["V" + (i+1)] ? "" : "e"}" aria-pressed="${i === V()}">V${i+1}</button>`).join("")}</span>`; };
-  P.innerHTML = `<div class="ds"></div>`; const box = P.firstChild, th = thumbHTML(dir, row(), 1000, "");
+  P.innerHTML = `<div class="ds"></div>`; const box = P.firstChild, slot = () => col + "|P" + (V() + 1);
   strips(box, [dir, id, col].join("|"), [
-    {k:"y", name:"YouTube", mid:vs(), copy:() => descClean(text(col), w), html:(th ? `<div class="cthumb">${th}</div>` : "") + title(col) + fld(col, "TEXT", w.d, text(col)) + "<hr>" + fld(col, "TAGS", w.tags, val(col, "TAGS")) + fld(col, "END", w.end, val(col, "END")) + fld(col, "MID", w.mid, val(col, "MID")) + fld(col, "LINK", w.l, val(col, "LINK"))},
+    {k:"y", name:"YouTube", mid:vs(), copy:() => descClean(text(col), w), html:`<div class="cthumb" data-id="${esc(id)}" data-slot="${esc(slot())}">${descImg(dir, id, slot())}</div>` + title(col) + fld(col, "TEXT", w.d, text(col)) + "<hr>" + fld(col, "TAGS", w.tags, val(col, "TAGS")) + fld(col, "END", w.end, val(col, "END")) + fld(col, "MID", w.mid, val(col, "MID")) + fld(col, "LINK", w.l, val(col, "LINK"))},
     {k:"p", name:"Promo", copy:() => all(C.p), html:title(C.p) + fld(C.p, "TEXT", w.d, text(C.p))},
     {k:"s", name:"Shorts", copy:() => all(C.s), html:title(C.s) + fld(C.s, "TEXT", w.d, text(C.s))}
   ], () => drawDesc(P, dir, id, col));
@@ -1703,7 +1741,7 @@ function drawDesc(P, dir, id, col){
     const c = t.dataset.c0, f = t.dataset.f, one = /^V|LINK/.test(f);
     autoGrow(t);
     /* нажал на серую подсказку: она выделена целиком, начал писать, и она заменилась */
-    linkView(t, () => { const p = t.selectionStart, a = t.value.lastIndexOf("\n", p - 1) + 1, z = t.value.indexOf("\n", p), b = z < 0 ? t.value.length : z, l = t.value.slice(a, b); if (f !== "TEXT" || !descPh(l, w)) return; const n = l.startsWith(w.d + " - ") && p - a <= w.d.length ? a + w.d.length : b; t.setSelectionRange(a, n); }, f === "TEXT" ? view : null);
+    linkView(t, () => { liftSoon(120, true); const p = t.selectionStart, a = t.value.lastIndexOf("\n", p - 1) + 1, z = t.value.indexOf("\n", p), b = z < 0 ? t.value.length : z, l = t.value.slice(a, b); if (f !== "TEXT" || !descPh(l, w)) return; const n = l.startsWith(w.d + " - ") && p - a <= w.d.length ? a + w.d.length : b; liftPh = t; t.setSelectionRange(a, n); }, x => x.trim() ? view(x) : `<span class="ph">${esc(t.placeholder)}</span>`);
     t.oninput = () => {
       if (one && t.value.includes("\n")){ t.value = t.value.replace(/\s*\n\s*/g, " "); }
       autoGrow(t); let v = t.value.replace(/^(## )/gm, "\u200b$1");
@@ -1715,10 +1753,12 @@ function drawDesc(P, dir, id, col){
     if (one) t.onkeydown = e => { if (e.key === "Enter"){ e.preventDefault(); t.blur(); } };
   };
   box.querySelectorAll("textarea[data-f]").forEach(bind);
+  const pic = box.querySelector(".cthumb");
+  if (pic) longMenu(pic, [["Edit", () => dirForm(dir, itemRow(dir, id))], ["Change thumb", () => changeThumb(dir, id, slot())], ["Add thumbnail", () => addThumb(dir, id, slot())]], "menu");
   /* версия: на том же месте меняется название, остальное не трогается */
   box.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => {
     if (pFlush) pFlush(); descV[k + sfx] = +b.dataset.ver; haptic();
-    box.querySelectorAll("[data-ver]").forEach(z => z.setAttribute("aria-pressed", z === b));
+    box.querySelectorAll("[data-ver]").forEach(z => z.setAttribute("aria-pressed", z === b)); pic.dataset.slot = slot(); drawDescPic(dir, id);
     const old = box.querySelector(".tt"), d = document.createElement("div"); d.innerHTML = title(col); old.replaceWith(d.firstChild); bind(box.querySelector(".tt textarea"));
   });
 }
@@ -2096,6 +2136,7 @@ function longMenu(el, items, onTap){
     m.style.left = (r.left + scrollX) + "px"; m.style.top = (r.bottom + scrollY + 6) + "px";
     m.innerHTML = items.map((x, i) => `<button data-i="${i}">${x[0]}</button>`).join("");
     document.body.appendChild(m);
+    const nv = $(".nav"), lim = (nv ? nv.getBoundingClientRect().top : innerHeight) - 8, b0 = m.getBoundingClientRect().bottom; if (b0 > lim) m.style.top = (r.bottom + scrollY + 6 - (b0 - lim)) + "px"; // не под нижним меню
     const off = () => { m.remove(); document.removeEventListener("pointerdown", close, true); removeEventListener("hashchange", off); };
     const close = ev => { if (!m.contains(ev.target)) off(); };
     setTimeout(() => document.addEventListener("pointerdown", close, true), 0); addEventListener("hashchange", off);
@@ -2105,25 +2146,26 @@ function longMenu(el, items, onTap){
   el.addEventListener("pointermove", e => { if (Math.hypot(e.clientX-x0, e.clientY-y0) > 10) clearTimeout(timer); });
   ["pointerup","pointerleave","pointercancel"].forEach(ev => el.addEventListener(ev, () => clearTimeout(timer)));
   el.addEventListener("contextmenu", e => e.preventDefault());
-  el.addEventListener("click", () => { if (!long && onTap) onTap(); });
+  el.addEventListener("click", () => { if (!long && onTap) onTap === "menu" ? open() : onTap(); });
 }
-const drawThumb = (dir, id) => { const el = $("#cthumb"), r = itemRow(dir, id); if (el && r && location.hash === "#/d/"+dir+"/"+encodeURIComponent(id)) el.innerHTML = thumbHTML(dir, r); };
-function addThumb(dir, id){
+const drawThumb = (dir, id) => { const el = $("#cthumb"), r = itemRow(dir, id); if (el && r && location.hash === "#/d/"+dir+"/"+encodeURIComponent(id)) el.innerHTML = thumbHTML(dir, r); drawDescPic(dir, id); };
+/* slot: картинка версии в Description («Description|P2»); без него обложка карточки */
+function addThumb(dir, id, slot){
   const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
   inp.onchange = async () => {
     const f = inp.files[0]; if (!f) return;
-    try{ const d = await shrink(f); d.name = f.name.replace(/\.[^.]*$/, "") + ".jpg"; qImage(dir, id, "Thumbnail", d); delete THUMBS[id]; drawThumb(dir, id); }
+    try{ const d = await shrink(f); d.name = f.name.replace(/\.[^.]*$/, "") + ".jpg"; delete THUMBS[id]; if (slot) return descPic(dir, id, slot, {data:"data:"+d.mime+";base64,"+d.b64, name:d.name}); qImage(dir, id, "Thumbnail", d); drawThumb(dir, id); }
     catch(e){ toast("Could not read the picture", 3000); }
   };
   inp.click();
 }
 const THUMBS = {};
-async function changeThumb(dir, id){
+async function changeThumb(dir, id, slot){
   const bs = bsheet(`<h3>Change thumb</h3><div id="tg"><div class="empty"><span class="spin"></span></div></div>`), box = $("#tg", bs.sh);
   const draw = list => {
-    const cur = String((itemRow(dir, id)||{})["Thumb file"]||"");
+    const z = slot && ((Q.find(e => !e.ok && e.v && e.k === dir+"|"+id && e.v[slot])||{v:{}}).v[slot]), own = slot ? (z ? z.pick : descOwn(dir, id, slot)[1]) || "" : null, cur = own || (z ? "" : String((itemRow(dir, id)||{})["Thumb file"]||""));
     box.innerHTML = list.length ? `<div class="tgrid">${list.map((x, i) => `<button type="button" data-i="${i}" class="${x.file===cur?"on":""}"><span class="t">${x.data ? `<img src="${esc(x.data)}" alt="">` : ""}</span><em>${esc(x.name.replace(/\.[^.]*$/, ""))}</em></button>`).join("")}</div>` : `<div class="empty">No thumbnails in the folder yet</div>`;
-    box.onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; const x = list[+b.dataset.i]; bs.close(); if (x.file !== cur) pickThumb(dir, id, x); };
+    box.onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; const x = list[+b.dataset.i]; bs.close(); if (slot){ if (x.file !== own) descPic(dir, id, slot, x); } else if (x.file !== cur) pickThumb(dir, id, x); };
   };
   if (THUMBS[id]) draw(THUMBS[id]);
   if (DEMO){ draw(THUMBS[id]||[]); return; }
@@ -2582,13 +2624,13 @@ if (window.visualViewport){
    Открылась клавиатура, поставлен курсор или идёт набор: строка с курсором поднимается над клавиатурой с запасом в три строки.
    Курсор и так виден: страница не двигается. На прокрутку пальцем не отвечает. */
 const editField = () => { const t = document.activeElement; return t && (t.tagName === "TEXTAREA" || t.isContentEditable) && t.closest("#panel") && !notesOpen() ? t : null; };
-let liftTimer = 0, liftCheck = 0;
+let liftTimer = 0, liftCheck = 0, liftPh = null;
 function liftCaret(smooth){
   const vv = window.visualViewport, t = editField(), V = $("#view"); if (!vv || !V) return;
   const kb = Math.round(innerHeight - vv.height);
   if (!t || kb < 120 || vv.scale > 1.05){ if (V.style.paddingBottom) V.style.paddingBottom = ""; return; }
   const ce = t.isContentEditable, s = getSelection();
-  if (ce ? !s.rangeCount || !s.isCollapsed : t.selectionStart !== t.selectionEnd) return; // выделяют текст: не мешаем
+  if (ce ? !s.rangeCount || !s.isCollapsed : t.selectionStart !== t.selectionEnd && t !== liftPh) return; // выделяют текст: не мешаем (подсказку в Description выделили мы сами)
   V.style.paddingBottom = kb + "px"; // чтобы и последние строки могли подняться
   let d;
   if (ce){ // правка прямо в тексте: страница сдвигается, только если строка с курсором спряталась под клавиатуру
@@ -2596,7 +2638,7 @@ function liftCaret(smooth){
     d = Math.round(Math.min(q.bottom, q.top + h) + h - (vv.offsetTop + vv.height));
   } else {
     const c = caretY(t), r = t.getBoundingClientRect(), y = Math.min(r.bottom, r.top + c.top + c.h - t.scrollTop);
-    d = Math.round(y + c.h * 3 - (vv.offsetTop + vv.height));
+    d = Math.round(y + c.h * (t.closest(".ds") ? 1 : 3) - (vv.offsetTop + vv.height));
   }
   if (d <= 0) return;
   scrollBy({top:d, behavior: smooth ? "smooth" : "instant"});
@@ -2607,7 +2649,7 @@ if (window.visualViewport) visualViewport.addEventListener("resize", () => liftS
 document.addEventListener("selectionchange", () => { if (editField()) liftSoon(80, true); });
 document.addEventListener("input", e => { if (e.target === editField()) liftSoon(0); });
 document.addEventListener("focusout", () => liftSoon(250));
-addEventListener("touchstart", () => { clearTimeout(liftCheck); clearTimeout(liftTimer); }, {passive:true});
+addEventListener("touchstart", () => { clearTimeout(liftCheck); clearTimeout(liftTimer); liftPh = null; }, {passive:true});
 /* у открытой заметки своя запись в истории браузера (тот же адрес): жест Safari «назад» от края экрана
    закрывает заметку и возвращает на ту же страницу, а не уходит на главную. «Вперёд» открывает её снова. */
 const STANDALONE = !!(navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches));
@@ -3398,7 +3440,7 @@ document.addEventListener("touchcancel", swEnd);
   route();
   restoreNotes();
   sendAllNotes(1500);
-  Q.forEach(e => (e.img||[]).forEach(f => idb("readonly", s => s.get(e.k+"|"+f)).then(u => { if (u) IMG.set(e.k+"|"+f, u); })));
+  Q.forEach(e => (e.img||[]).concat(Object.keys(e.v||{})).forEach(f => idb("readonly", s => s.get(e.k+"|"+f)).then(u => { if (u) IMG.set(e.k+"|"+f, u); })));
   qSoon(800);
   if (!DEMO && API && FROMCACHE) { load(true).then(ch => { if (ch && !document.querySelector(".sheet-bg:not(.out)")) rerender(); }).catch(()=>{}); }
 })();
