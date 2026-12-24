@@ -458,9 +458,10 @@ textarea.paste,.rv .tagl input{font-size:16px}
 .rvbar .cbtn+.cbtn{margin-left:0}.cbtn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .shl{padding-top:8px}.shl mark{background:#ffe45c;color:#1c1b19;border-radius:0;padding:0}
 .shl .it{padding:6px 0 10px;font-size:17px;line-height:1.45}
-.shl .it small{display:block;color:var(--muted);font-size:14px;line-height:1.4;margin-top:4px}
 .shl .sh{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:13px;margin-top:18px}.shl .sh:first-child{margin-top:0}
 .shl .sh button{border:0;background:none;color:var(--ink);padding:9px 8px 5px 24px;margin-right:-8px;display:flex;cursor:pointer}.shl .sh svg{width:19px;height:19px}
+.shl .sh span{display:flex;margin-left:auto}.shl .sh button+button{padding-left:14px}
+.shl .num{display:flex;padding:5px 0}.shl .num>i{font-style:normal;width:34px;flex:none;color:var(--muted)}.shl .num>div{flex:1;min-width:0}.shl .num>textarea.inl{flex:1;min-width:0;width:auto;font-size:17px;line-height:1.45}
 .shl .chp{display:flex;gap:12px;align-items:flex-start}
 .shl .chp input{width:64px;flex:none;box-sizing:border-box;margin:0;border:0;border-radius:8px;background:#c9efcf;color:#14602a;font:inherit;font-size:16px;font-weight:600;text-align:center;padding:7px 2px;outline:none}
 .shl .chp input::placeholder{color:#14602a;opacity:.5}
@@ -521,7 +522,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data50", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data51", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -1376,7 +1377,7 @@ function drawScript(P, dir, id, col, list){
   let bar = $("#scbar");
   if (!bar){ bar = document.createElement("div"); bar.className = "rvbar"; bar.id = "scbar"; $(".fsticky").appendChild(bar); }
   bar.innerHTML = `<div class="lseg"><button data-v="RU" aria-pressed="${!en}">${FLAG_RU}RU</button><button data-v="EN" aria-pressed="${en}">${FLAG_US}EN</button></div>
-    <button class="cbtn" id="penSc" aria-label="Highlights" aria-pressed="${!!list}">${icon.mark}</button><button class="cbtn" id="copySc" aria-label="Copy">${icon.copy}</button>${list ? `<button class="cbtn" id="pasteSc" aria-label="Paste answer">${icon.paste}</button>` : ""}`;
+    <button class="cbtn" id="penSc" aria-label="Highlights" aria-pressed="${!!list}">${icon.mark}</button><button class="cbtn" id="copySc" aria-label="Copy">${icon.copy}</button>`;
   const go = set => { clearTimeout(rposTimer); if (pFlush) pFlush(); savePpos(k); set(); keepScroll(() => drawPtext(P, dir, id, pcol(k)), (RPOS[k]||{})[pcol(k)]); };
   $("#penSc").onclick = () => go(() => { scrHL[k] = !list; });
   bar.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { if (b.getAttribute("aria-pressed")!=="true") go(() => { scrVer[k] = b.dataset.v; }); });
@@ -1694,40 +1695,30 @@ function edStart(box, e){
   };
 }
 /* Script: список выделенного. У каждого цвета своё задание и поле, вписанное хранится в самом тексте рядом с выделенным.
-   HLTASK: подсказка под выделенным, HLASK: правила, которые копируются для Клода */
-const HLTASK = {
-  t:"Сделай титр в контексте сценария.",
-  p:"Найди 2-3 видео, желательно на YouTube, которые подтверждают это утверждение в контексте сценария. Если видео нет, найди фото или статьи.",
-  q:"Объясни это место в контексте сценария: что это, откуда взялось, чем подтверждается. Дай контекст, доказательства и ссылки. Это для моего понимания, не для начитки."
-};
+   HLASK: правила, которые копируются для нейросети. На экране их нет */
 const HLASK = {
   t:en => `Сделай титры в контексте сценария.
 Как оформить:
-Актёр: ИМЯ ФАМИЛИЯ | Имя персонажа
-Фильм: Название год (реж. Имя Фамилия)
-Событие: СОБЫТИЕ | ГОД ИЛИ ДАТА${en ? "\nТитры на английском языке." : ""}
-Верни только готовые титры, каждый под своей меткой.`,
+Для актёра: ИМЯ ФАМИЛИЯ | Имя персонажа
+Для фильма: Название год (реж. Имя Фамилия)
+Для события: СОБЫТИЕ | ГОД ИЛИ ДАТА${en ? "\nТитры на английском языке." : ""}
+Верни только готовые титры простым списком под теми же номерами, один титр в строке. Слова «Актёр», «Фильм», «Событие», фразы из сценария и пояснения не пиши.`,
   p:() => `Найди доказательства. К каждому утверждению нужны 2-3 видео, желательно на YouTube, которые подтверждают его в контексте сценария. Если видео не существует, найди фото или статьи.
-Открой каждую ссылку и проверь, что там действительно об этом. Верни ссылки под теми же метками, к каждой одна строка: что именно она подтверждает. Если подтверждения нет, так и напиши.`,
-  q:() => `Объясни мне эти места в контексте сценария: что это, откуда взялось, чем подтверждается. Дай контекст, доказательства и ссылки на источники.
-Это для моего понимания, а не для начитки: сценарий не меняй. Ответь под теми же метками.`
+Открой каждую ссылку и проверь, что там действительно об этом. Верни список под теми же номерами. Под номером ссылки, каждая с новой строки, полным адресом, начиная с https://, и рядом коротко, что она подтверждает. Сами ссылки не нумеруй. Если подтверждения нет, так и напиши. Больше ничего не пиши.`,
+  q:() => `Объясни мне эти места в контексте сценария: что это, откуда взялось, чем подтверждается. Дай контекст, доказательства и ссылки на источники полным адресом, начиная с https://.
+Это для моего понимания, а не для начитки: сценарий не меняй. Верни список под теми же номерами, внутри объяснений нумерацию не используй. Больше ничего не пиши.`
 };
-function hlSent(t, a, b){
-  let x = 0, y = t.length, m; const re = /[.!?…]+[»”")]*\s+/g;
-  while ((m = re.exec(t))){ if (re.lastIndex <= a) x = re.lastIndex; else if (m.index >= b - 1){ y = re.lastIndex; break; } }
-  return t.slice(x, y).trim();
-}
 function drawScriptHL(P, dir, id, col){
   const src = () => String((itemRow(dir, id)||{})[col] ?? ""), L = src().split("\n").map(hlParse), all = [];
-  L.forEach((l, ln) => l.r.forEach((e, n) => all.push({ln, n, a:e[0], k:e[2] || "p", v:l.t.slice(e[0], e[1]), w:e[3]||"", s:linkPlain(hlSent(l.t, e[0], e[1]))})));
+  L.forEach((l, ln) => l.r.forEach((e, n) => all.push({ln, n, a:e[0], k:e[2] || "p", v:l.t.slice(e[0], e[1]), w:e[3]||""})));
   all.sort((x, y) => x.ln - y.ln || x.a - y.a);
   const of = k => all.filter(x => x.k === k), chap = x => { const m = x.w.match(/^([\d:]*)\|([\s\S]*)$/); return m ? [m[1], m[2]] : ["", linkPlain(x.v)]; };
   const box = x => { const i = all.indexOf(x);
     if (x.k === "c"){ const [tm, nm] = chap(x); return `<div class="chp"><input type="text" inputmode="numeric" data-i="${i}" data-f="time" value="${esc(tm)}" placeholder="00:00" aria-label="Time" autocomplete="off"><textarea class="inl" rows="1" data-i="${i}" data-f="name" aria-label="Chapter">${esc(nm)}</textarea></div>`; }
-    const task = `<small>${x.s !== linkPlain(x.v) ? esc(x.s) + "<br>" : ""}${HLTASK[x.k]}</small>`;
-    /* пустых окошек нет: ответ появляется под куском только после кнопки «вставить» */
-    return task + (x.w ? `<div class="nf"><textarea class="inl" rows="1" data-i="${i}" aria-label="${{t:"Title", p:"Links", q:"Explanation"}[x.k]}">${esc(x.w)}</textarea></div>` : ""); };
-  P.innerHTML = all.length ? `<div class="shl">${["c","t","p","q"].map(k => { const a = of(k); return a.length ? `<div class="sh">${HLN[k]}<button type="button" data-c="${k}" aria-label="Copy ${HLN[k]}">${icon.copy}</button></div>` + a.map(x => `<div class="it">${k === "c" ? "" : `<mark class="${k}">${esc(linkPlain(x.v))}</mark>`}${box(x)}</div>`).join("") : ""; }).join("")}</div>` : `<div class="empty">No highlights yet</div>`;
+    const n = `<i>${of(x.k).indexOf(x) + 1}.</i>`, mk = `<mark class="${x.k}">${esc(linkPlain(x.v))}</mark>`, f = `<textarea class="inl" rows="1" data-i="${i}" aria-label="${{t:"Title", p:"Links", q:"Explanation"}[x.k]}">${esc(x.w)}</textarea>`;
+    /* титры: простой список, пока титра нет, стоит выделенная фраза; proof и ?: фраза, под ней ответ */
+    return x.k === "t" ? `<div class="num">${n}${x.w ? f : `<div>${mk}</div>`}</div>` : `<div class="num">${n}<div>${mk}${x.w ? `<div class="nf">${f}</div>` : ""}</div></div>`; };
+  P.innerHTML = all.length ? `<div class="shl">${["c","t","p","q"].map(k => { const a = of(k); return a.length ? `<div class="sh">${HLN[k]}<span><button type="button" data-c="${k}" aria-label="Copy ${HLN[k]}">${icon.copy}</button>${k === "c" ? "" : `<button type="button" data-p="${k}" aria-label="Paste ${HLN[k]}">${icon.paste}</button>`}</span></div>` + a.map(x => k === "c" ? `<div class="it">${box(x)}</div>` : box(x)).join("") : ""; }).join("")}</div>` : `<div class="empty">No highlights yet</div>`;
   P.onclick = null;
   P.querySelectorAll("[data-i]").forEach(inp => {
     const x = all[+inp.dataset.i], pair = x.k === "c" ? inp.parentNode.querySelectorAll("[data-i]") : null; let timer = 0, dirty = false;
@@ -1751,29 +1742,22 @@ function drawScriptHL(P, dir, id, col){
       dirty = true; pFlush = flush; clearTimeout(timer); timer = setTimeout(flush, 500);
     });
     inp.addEventListener("blur", flush);
-    if (inp.tagName === "TEXTAREA"){ autoGrow(inp); if (x.k !== "c") linkView(inp); }
+    if (inp.tagName === "TEXTAREA"){ autoGrow(inp); if (x.k === "p" || x.k === "q") linkView(inp); }
     if (x.k === "c" || x.k === "t") inp.onkeydown = e => { if (e.key === "Enter") inp.blur(); };
   });
   /* куски одного цвета под своими абзацами, с номерами */
-  const list = k => { let last = -1; return of(k).map((x, i) => { const p = x.ln !== last ? `${i ? "\n" : ""}Абзац: ${linkPlain(L[x.ln].t).trim()}\n` : ""; last = x.ln; return `${p}[${HLN[k]} ${i+1}] ${linkPlain(x.v)}`; }).join("\n"); };
+  const list = k => { let last = -1; return of(k).map((x, i) => { const p = x.ln !== last ? `${i ? "\n" : ""}Абзац: ${linkPlain(L[x.ln].t).trim()}\n` : ""; last = x.ln; return `${p}${i+1}. ${linkPlain(x.v)}`; }).join("\n"); };
   const name = `Видео «${String((itemRow(dir, id)||{})["Title"]||"").trim()}».`, part = k => HLASK[k](col === "Script EN") + "\n\n" + list(k);
-  /* ответ потом раскладывает hlAnswers, поэтому метки обязательны */
-  const form = ks => { const e = `[${HLN[ks[0]]} 1]`; return `\n\n\nФОРМАТ ОТВЕТА (обязательно)
-Каждый ответ начинай с отдельной строки: метка в квадратных скобках и та же фраза, точно как в задании, например:
-${e} ${linkPlain(of(ks[0])[0].v)}
-Со следующей строки сам ответ. Метки не меняй, не пропускай и не объединяй.
-Ссылки пиши полным адресом, начиная с https://, не прячь их под слова.
-Ничего не пиши до первой метки и после последнего ответа.`; };
   const copy = ks => {
     if (pFlush) pFlush(); ks = ks.filter(k => of(k).length);
     if (!ks.length) return toast(all.length ? "Only chapters here. Copy them with the 00:00 icon." : "No highlights yet", 3000);
     if (ks[0] === "c") return copyText(of("c").map(x => { const [tm, nm] = chap(x); return `${tm || "00:00"} - ${nm}`.trim(); }).join("\n"));
-    copyText((ks.length === 1 ? name + " " + part(ks[0]) : `${name} Ниже ${ks.length} задания по сценарию.\n\n` + ks.map((k, i) => `ЗАДАНИЕ ${i+1}: ${HLN[k]}\n${part(k)}`).join("\n\n\n")) + form(ks));
+    copyText((ks.length === 1 ? name + " " + part(ks[0]) : `${name} Ниже ${ks.length} задания по сценарию.\n\n` + ks.map((k, i) => `ЗАДАНИЕ ${i+1}: ${HLN[k]}\n${part(k)}`).join("\n\n\n") + `\n\n\nПеред ответами на каждое задание поставь отдельной строкой его название: ${ks.map(k => HLN[k]).join(", ")}.`));
   };
   P.querySelectorAll("[data-c]").forEach(b => b.onclick = () => copy([b.dataset.c]));
   $("#copySc").onclick = () => copy(["t","p","q"]); // всё для Клода; главы копирует свой значок
-  /* ответ нейросети целиком: каждый кусок сам встаёт под свою фразу */
-  $("#pasteSc").onclick = async () => {
+  /* ответ нейросети целиком: список сам встаёт на свои номера */
+  P.querySelectorAll("[data-p]").forEach(b => b.onclick = async () => {
     if (pFlush) pFlush();
     let t = ""; try{ t = await clipText(); }catch(e){ return toast("Can't read clipboard"); }
     if (!P.isConnected || !$(".shl", P) && !$(".empty", P)) return;
@@ -1781,9 +1765,9 @@ ${e} ${linkPlain(of(ks[0])[0].v)}
     const now = src().split("\n").map(hlParse), M = []; // список собирается заново: сценарий мог измениться
     now.forEach((l, ln) => l.r.forEach((e, n) => M.push({ln, n, a:e[0], k:e[2] || "p", v:linkPlain(l.t.slice(e[0], e[1])), e})));
     M.sort((x, y) => x.ln - y.ln || x.a - y.a);
-    const {put, lost, found} = hlAnswers(t, M);
-    if (!found) return toast("No labels like [TITLE 1] in the clipboard. Copy the task again and paste the whole answer.", 5000);
-    if (!put.size) return toast("This answer is for another script. Nothing changed.", 5000);
+    const {put, lost, found} = hlAnswers(t, M, b.dataset.p);
+    if (!found) return toast("No numbered list in the clipboard. Nothing changed.", 4000);
+    if (!put.size) return toast("This answer doesn't fit this list. Nothing changed.", 5000);
     const over = [...put].filter(([x, w]) => x.e[3] && x.e[3] !== w).length;
     if (over && !confirm(`Replace ${over} existing answer${over > 1 ? "s" : ""}?`)) return;
     put.forEach((w, x) => { x.e[3] = w; });
@@ -1795,9 +1779,9 @@ ${e} ${linkPlain(of(ks[0])[0].v)}
     drawScriptHL(P, dir, id, col); haptic();
     /* чего нет в ответе: только для цветов, которые в нём были */
     const ks = new Set([...put.keys()].map(x => x.k)), miss = [];
-    ks.forEach(k => M.filter(x => x.k === k).forEach((x, i) => { if (!put.has(x)) miss.push(`${HLN[k]} ${i+1}`); }));
+    ks.forEach(k => M.filter(x => x.k === k).forEach((x, i) => { if (!put.has(x) && !x.e[3]) miss.push(`${HLN[k]} ${i+1}`); }));
     toast(`Added ${put.size}` + (miss.length ? `. No answer: ${miss.slice(0, 6).join(", ")}${miss.length > 6 ? "..." : ""}` : "") + (lost ? `. Not matched: ${lost}` : ""), miss.length || lost ? 6000 : 2200);
-  };
+  });
 }
 /* буфер обмена вместе с адресами, спрятанными под словами */
 async function clipText(){
@@ -1811,18 +1795,35 @@ async function clipText(){
   }
   return (await navigator.clipboard.readText()).replace(/\r\n?/g, "\n");
 }
-/* разбор ответа: метки [TITLE 1], [proof 2], [? 3] и фраза рядом. M: куски сценария по порядку.
-   Место ищется по номеру, фраза проверяет его: фраза другого куска, ответ идёт к нему; незнакомая фраза, ответ не ставится */
-function hlAnswers(text, M){
-  const N = {title:"t", proof:"p", "?":"q"}, tight = /^[\s>#*_`•-]*\[\s*(TITLE|proof|\?)\s*(\d+)\s*\][\s*_`:.]*(.*)$/i, loose = /^[\s>#*_`•-]*(TITLE|proof|\?)\s*(\d+)(?=$|[\s*_`:.)])[\s*_`:.)]*(.*)$/i;
-  const L = text.split("\n"), re = L.some(x => tight.test(x)) ? tight : loose, A = []; let cur = null;
-  L.forEach(x => {
-    const m = x.match(re); if (m){ A.push(cur = {k:N[m[1].toLowerCase()], n:+m[2], h:m[3].trim(), b:[]}); return; }
-    if (cur && !/^[\s#*]*(ЗАДАНИЕ|TASK)\s*\d+/i.test(x) && !/^\s*(```\w*|([*_-])(\s*\2){2,})\s*$/.test(x)) cur.b.push(x);
-  });
+/* разбор ответа: обычный список 1. 2. 3., k: цвет, у которого нажали «вставить». Строка TITLE, proof или ? переключает цвет (ответ на все задания сразу).
+   Номера пропали при копировании, а строк столько же, сколько титров: ставятся по порядку.
+   Старый вид с метками [TITLE 1] тоже понимает: место по номеру, фраза проверяет его. M: куски сценария по порядку */
+function hlAnswers(text, M, kind){
   const nz = x => linkPlain(x).toLowerCase().replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const N = {title:"t", proof:"p", "?":"q"}, tight = /^[\s>#*_`•-]*\[\s*(TITLE|proof|\?)\s*(\d+)\s*\][\s*_`:.]*(.*)$/i;
+  const L = text.split("\n"), re = L.some(x => tight.test(x)) ? tight : null, A = []; let cur = null;
+  const junk = x => /^\s*(```\w*|([*_-])(\s*\2){2,})\s*$/.test(x), cnt = k => M.filter(x => x.k === k).length;
+  if (!re){
+    let k = kind, last = 0;
+    L.forEach(x => {
+      const h = x.match(/^[\s#*_]*(?:(?:ЗАДАНИЕ|TASK)\s*\d+\s*[:.]?\s*)?(TITLE|proof|\?)[\s*_:]*$/i); if (h){ k = N[h[1].toLowerCase()]; last = 0; cur = null; return; }
+      const m = x.match(/^ {0,3}[*_>#]*\s?(\d{1,3})[.)](?:\s+|(?=[*_«"A-ZА-ЯЁ]))(.*)$/);
+      if (m && +m[1] > last && +m[1] <= Math.max(last + 1, cnt(k))){ last = +m[1]; A.push(cur = {k, n:last, h:"", b:[m[2]]}); return; }
+      if (cur && !junk(x)) cur.b.push(x);
+    });
+    if (!A.length && kind === "t"){ const R = L.filter(x => x.trim() && !junk(x)); if (R.length === cnt("t")) R.forEach((x, i) => A.push({k:"t", n:i + 1, h:"", b:[x.replace(/^\s*[•*-]\s+/, "")]})); }
+    /* у титра одна строка, всё после пустой строки к нему не относится; повтор фразы над ответом убирается */
+    A.forEach(a => {
+      const x = M.filter(y => y.k === a.k)[a.n - 1];
+      if (a.k === "t"){ const i = a.b.findIndex(y => !y.trim()); if (i > 0) a.b = a.b.slice(0, i); }
+      else if (x && nz(a.b[0]) === nz(x.v) && a.b.slice(1).some(y => y.trim())) a.b.shift();
+    });
+  } else L.forEach(x => {
+    const m = x.match(re); if (m){ A.push(cur = {k:N[m[1].toLowerCase()], n:+m[2], h:m[3].trim(), b:[]}); return; }
+    if (cur && !/^[\s#*]*(ЗАДАНИЕ|TASK)\s*\d+/i.test(x) && !junk(x)) cur.b.push(x);
+  });
   const near = (a, b) => { if (!a || !b) return false; if (a.includes(b) || b.includes(a)) return true; const x = new Set(a.split(" ")), y = b.split(" "); return y.filter(w => x.has(w)).length >= Math.max(x.size, y.length) * .6; };
-  const clean = (x, k) => { x = x.replace(/\*\*(.+?)\*\*/g, "$1").replace(/^\s*#{1,6}\s+/gm, "").replace(/^(\s*)[*-]\s+/gm, "$1• ").replace(/\n{3,}/g, "\n\n").replace(/\}\}/g, "} }").trim(); return k === "t" ? x.replace(/\s+/g, " ") : x; };
+  const clean = (x, k) => { x = x.replace(/\*\*/g, "").replace(/^\s*#{1,6}\s+/gm, "").replace(/^(\s*)[*-]\s+/gm, "$1• ").replace(/\n{3,}/g, "\n\n").replace(/\}\}/g, "} }").trim(); return k === "t" ? x.replace(/\s+/g, " ") : x; };
   const put = new Map(); let lost = 0;
   A.forEach(a => {
     const O = M.filter(x => x.k === a.k); let w = clean(a.b.join("\n"), a.k), x = O[a.n - 1];
