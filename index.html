@@ -464,6 +464,9 @@ textarea.paste,.rv .tagl input{font-size:16px}
 .shl .sh b{font-size:17px;font-weight:700;padding:0 12px;line-height:40px;flex:1;cursor:pointer;-webkit-user-select:none;user-select:none}
 .shl .sh span{display:flex}.shl .sh button{border:0;background:none;color:inherit;width:40px;height:40px;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer}.shl .sh svg{width:18px;height:18px}
 .shl .sh [data-g] svg{transition:transform .15s}.shl .sh.f [data-g] svg{transform:rotate(-90deg)}
+.shl .sh.g{background:color-mix(in srgb,var(--bg) 92%,var(--ink));color:var(--ink)}.shl .sh.g b{font-size:16px}
+.shl .bl p{margin:0}.shl .bl p+p{margin-top:10px}
+.ridx .cpa{margin-left:auto;padding:0 0 5px}.ridx .cpa svg{display:block}.ridx .cpa.hidden{display:none}.ridx .cpa:not(.hidden)+.hlb{margin-left:-2px}
 .shl .bl{padding:9px 12px 0;font-size:16px;line-height:1.5}
 .shl .bl textarea.inl{font-size:16px;line-height:1.5;min-height:1.5em}
 .shl .bl small{display:block;color:var(--muted);font-size:14px;line-height:1.4;margin-top:2px}
@@ -472,7 +475,6 @@ textarea.paste,.rv .tagl input{font-size:16px}
 .shl .chp label{display:grid;flex:none}.shl .chp label:after{content:attr(data-v);visibility:hidden;white-space:pre;padding-right:1px}.shl .chp label>*,.shl .chp label:after{grid-area:1/1}
 .shl .chp input{width:0;min-width:100%;height:1.5em;box-sizing:border-box;margin:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;padding:0;outline:none;-webkit-appearance:none}.shl .chp input::placeholder{color:inherit;opacity:1}
 .shl .chp textarea.inl{flex:1;min-width:0;width:auto}
-.hsec{font-size:13px;color:var(--muted);margin:18px 0 4px}.hsec:first-child{margin-top:0}
 .two+.fsticky{margin-top:8px;display:flow-root}
 .two .rt{width:112px;flex:none}
 .two .rt small{display:flex;align-items:center;justify-content:space-between;position:relative}
@@ -527,7 +529,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data55", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data56", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -1357,13 +1359,15 @@ function projTabs(dir, id){
   if (!resSec[k]) resSec[k] = PSEC.find(has) || PSEC[0];
   const menu = () => {
     fs.querySelectorAll("[data-m]").forEach(b => b.setAttribute("aria-selected", b.dataset.m===filmTab[k]));
-    let ix = $("#ridx");
-    if (filmTab[k] !== "Research"){ if (ix) ix.remove(); return; }
+    let ix = $("#ridx"); const tab = filmTab[k];
+    if (ix && ix.dataset.tab !== tab){ ix.remove(); ix = null; }
+    if (tab !== "Research") return;
     if (!ix){
-      ix = document.createElement("div"); ix.className = "ridx"; ix.id = "ridx"; fs.appendChild(ix);
-      ix.innerHTML = PSEC.map(x => `<button data-s="${x}">${x}</button>`).join("") + `<button class="hlb" data-s="${HLS}" aria-label="Highlights">${icon.mark}</button>`;
+      ix = document.createElement("div"); ix.className = "ridx"; ix.id = "ridx"; ix.dataset.tab = tab; $(".mseg", fs).after(ix);
+      ix.innerHTML = PSEC.map(x => `<button data-s="${x}">${x}</button>`).join("") + `<button class="cpa hidden" id="copyHL" aria-label="Copy all">${icon.copy}</button><button class="hlb" data-s="${HLS}" aria-label="Highlights">${icon.mark}</button>`;
     }
-    ix.querySelectorAll("button").forEach(b => b.setAttribute("aria-selected", b.dataset.s===resSec[k]));
+    ix.querySelectorAll("[data-s]").forEach(b => b.setAttribute("aria-selected", b.dataset.s===resSec[k]));
+    const ca = $("#copyHL"); if (ca) ca.classList.toggle("hidden", resSec[k] !== HLS);
   };
   fs.onclick = e => {
     const b = e.target.closest("[data-m],[data-s]"); if (!b) return;
@@ -1456,7 +1460,7 @@ function drawPtext(P, dir, id, col){
       bindPtext(t, dir, id, col, again);
     };
   } else {
-    P.innerHTML = `<textarea class="${col === "Description" ? "inl bare" : "paste"}" rows="1" placeholder="Paste text here"></textarea>`;
+    P.innerHTML = `<textarea class="inl bare" rows="1" placeholder="Paste text here"></textarea>`;
     bindPtext($("textarea", P), dir, id, col, again);
   }
 }
@@ -1571,16 +1575,41 @@ function hlRemove(mk){ const ln = +mk.closest("[data-ln]").dataset.ln, r = +mk.d
 /* все выделенные куски из всех вкладок, под названием своей вкладки */
 function drawHL(P, dir, id){
   const x = itemRow(dir, id) || {};
-  P.innerHTML = PSEC.map(c => {
+  const L = PSEC.map(c => {
     const t = String(x[c] ?? ""), out = []; if (!t.includes("==")) return "";
     hlBox(t).querySelectorAll("[data-ln]").forEach(el => {
       const g = {}, part = m => { const a = m.closest("a[data-l]"); return a ? linkA(a.getAttribute("href"), esc(m.textContent), a.dataset.l) : esc(m.textContent); }; let last = null;
       el.querySelectorAll("mark").forEach(m => { const k = m.dataset.r, b = m.closest("p,li,h2,h3"); g[k] = k in g ? g[k] + (last === b ? "" : " ") + part(m) : part(m); last = b; });
       out.push(...Object.values(g));
     });
-    return out.length ? `<div class="hsec">${c}</div>${out.map(v => `<p>${v}</p>`).join("")}` : "";
-  }).join("") || `<div class="empty">No highlights yet</div>`;
-  if (!P.querySelector(".empty")) P.innerHTML = `<div class="text">${P.innerHTML}</div>`;
+    return out.length ? {k:c, name:c, html:out.map(v => `<p>${v}</p>`).join(""), copy:() => out.map(htmlOut).join("\n")} : "";
+  }).filter(Boolean);
+  const cp = $("#copyHL"); if (cp) cp.onclick = () => L.length ? copyText(L.map(x => x.name + "\n" + x.copy()).join("\n\n")) : toast("No highlights yet");
+  if (!L.length){ P.innerHTML = `<div class="empty">No highlights yet</div>`; return; }
+  strips(P, [dir, id, HLS].join("|"), L, () => drawHL(P, dir, id));
+}
+/* текст для копирования: слово с адресом под ним отдаётся как «слово - адрес» */
+const linkOut = x => String(x || "").replace(/\[([^\[\]\n]+)\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/g, (m, w, u) => w.trim() === u ? u : `${w} - ${u}`).replace(/\u200b/g, "");
+function htmlOut(h){
+  const d = document.createElement("div"); d.innerHTML = h;
+  d.querySelectorAll("a[href]").forEach(a => { const u = a.getAttribute("href"), w = a.textContent.trim(); a.textContent = u.includes(w) ? u : `${w} - ${u}`; });
+  return d.textContent.trim();
+}
+/* серые полосы с заголовком: копировать и стрелка (свернуть). L: {k, name, html, copy}. Свёрнутое помнится там же, где у Script (HLFOLD) */
+function strips(P, key, L, redraw){
+  const folded = k => HLFOLD.includes(key + "|" + k);
+  P.innerHTML = `<div class="shl">${L.map(x => `<div class="sh g${folded(x.k) ? " f" : ""}" data-h="${esc(x.k)}"><b>${esc(x.name)}</b><span><button type="button" data-c="${esc(x.k)}" aria-label="Copy ${esc(x.name)}">${icon.copy}</button><button type="button" data-g="${esc(x.k)}" aria-label="Collapse ${esc(x.name)}" aria-expanded="${!folded(x.k)}">${CHEV}</button></span></div>${folded(x.k) ? "" : `<div class="bl">${x.html}</div>`}`).join("")}</div>`;
+  P.onclick = null;
+  const head = k => [...P.querySelectorAll("[data-h]")].find(h => h.dataset.h === k);
+  const fold = k => {
+    if (pFlush) pFlush();
+    const n = key + "|" + k, y = head(k).getBoundingClientRect().top;
+    HLFOLD = folded(k) ? HLFOLD.filter(z => z !== n) : HLFOLD.concat(n); try{ localStorage.setItem("movieapp.hlfold", JSON.stringify(HLFOLD)); }catch(e){}
+    redraw(); panelMin(); const h = head(k); if (h) scrollBy(0, h.getBoundingClientRect().top - y);
+  };
+  P.querySelectorAll("[data-g]").forEach(b => b.onclick = () => fold(b.dataset.g));
+  P.querySelectorAll(".sh b").forEach(b => b.onclick = () => { const k = b.closest(".sh").dataset.h; if (folded(k)) fold(k); });
+  P.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { if (pFlush) pFlush(); const x = L.find(z => z.k === b.dataset.c).copy(); x.trim() ? copyText(x) : toast("Nothing to copy"); });
 }
 /* ---------- правка прямо в показанном тексте ----------
    Нажал: тот же самый текст становится редактируемым, курсор встаёт точно под палец. Ничего не перерисовывается, поэтому ничего не прыгает.
@@ -1722,6 +1751,7 @@ function hlSent(t, a, b){
   while ((m = re.exec(t))){ if (re.lastIndex <= a) x = re.lastIndex; else if (m.index >= b - 1){ y = re.lastIndex; break; } }
   return t.slice(x, y).trim();
 }
+const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
 let HLFOLD = [], HLPH = {}; // свёрнутые блоки (помнятся на телефоне) и блоки, где вместо ответов показаны фразы
 try{ HLFOLD = JSON.parse(localStorage.getItem("movieapp.hlfold")) || []; }catch(e){}
 function drawScriptHL(P, dir, id, col){
@@ -1737,7 +1767,7 @@ function drawScriptHL(P, dir, id, col){
     if (!x.w || HLPH[key + "|" + x.k]) return `<div class="qa"><mark class="${x.k}">${esc(linkPlain(x.v))}</mark>${x.s !== linkPlain(x.v) ? `<small>${esc(x.s)}</small>` : ""}</div>`;
     return x.k === "t" ? `<div>${f}</div>` : `<div class="qa"><b>${esc(linkPlain(x.v))}</b><div class="ans">${f}</div></div>`; };
   const folded = k => HLFOLD.includes(key + "|" + k);
-  P.innerHTML = all.length ? `<div class="shl">${["c","t","p","q"].map(k => { const a = of(k), n = HLT[k]; return a.length ? `<div class="sh ${k}${folded(k) ? " f" : ""}" data-h="${k}"><b>${n}</b><span><button type="button" data-c="${k}" aria-label="Copy ${n}">${icon.copy}</button>${k === "c" ? "" : `<button type="button" data-p="${k}" aria-label="Paste ${n}">${icon.put}</button>`}<button type="button" data-g="${k}" aria-label="Collapse ${n}" aria-expanded="${!folded(k)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></span></div>` + (folded(k) ? "" : `<div class="bl">${a.map(box).join("")}</div>`) : ""; }).join("")}</div>` : `<div class="empty">No highlights yet</div>`;
+  P.innerHTML = all.length ? `<div class="shl">${["c","t","p","q"].map(k => { const a = of(k), n = HLT[k]; return a.length ? `<div class="sh ${k}${folded(k) ? " f" : ""}" data-h="${k}"><b>${n}</b><span><button type="button" data-c="${k}" aria-label="Copy ${n}">${icon.copy}</button>${k === "c" ? "" : `<button type="button" data-p="${k}" aria-label="Paste ${n}">${icon.put}</button>`}<button type="button" data-g="${k}" aria-label="Collapse ${n}" aria-expanded="${!folded(k)}">${CHEV}</button></span></div>` + (folded(k) ? "" : `<div class="bl">${a.map(box).join("")}</div>`) : ""; }).join("")}</div>` : `<div class="empty">No highlights yet</div>`;
   /* свернуть, развернуть, титры или фразы: заголовок остаётся на том же месте экрана */
   const redraw = k => {
     if (pFlush) pFlush();
