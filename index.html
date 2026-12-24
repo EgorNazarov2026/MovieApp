@@ -527,7 +527,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data54", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data55", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -1722,7 +1722,7 @@ function hlSent(t, a, b){
   while ((m = re.exec(t))){ if (re.lastIndex <= a) x = re.lastIndex; else if (m.index >= b - 1){ y = re.lastIndex; break; } }
   return t.slice(x, y).trim();
 }
-let HLFOLD = [], HLPH = {}; // свёрнутые блоки (помнятся на телефоне) и карточки, где вместо титров показаны фразы
+let HLFOLD = [], HLPH = {}; // свёрнутые блоки (помнятся на телефоне) и блоки, где вместо ответов показаны фразы
 try{ HLFOLD = JSON.parse(localStorage.getItem("movieapp.hlfold")) || []; }catch(e){}
 function drawScriptHL(P, dir, id, col){
   const key = [dir, id, col].join("|");
@@ -1733,9 +1733,9 @@ function drawScriptHL(P, dir, id, col){
   const box = x => { const i = all.indexOf(x);
     if (x.k === "c"){ const [tm, nm] = chap(x); return `<div class="chp"><label data-v="${esc(tm || "00:00")}"><input type="text" inputmode="numeric" data-i="${i}" data-f="time" value="${esc(tm)}" placeholder="00:00" aria-label="Time" autocomplete="off"></label><i> - </i><textarea class="inl" rows="1" data-i="${i}" data-f="name" aria-label="Chapter">${esc(nm)}</textarea></div>`; }
     const f = `<textarea class="inl" rows="1" data-i="${i}" aria-label="${{t:"Title", p:"Links", q:"Explanation"}[x.k]}">${esc(x.w)}</textarea>`;
-    /* титры: простой список; пока титра нет или нажали на заголовок TITLE, видны выделенная фраза и предложение из сценария. PROOF и ?: фраза, под ней ответ */
-    if (x.k === "t") return x.w && !HLPH[key] ? `<div>${f}</div>` : `<div class="qa"><mark class="t">${esc(linkPlain(x.v))}</mark>${x.s !== linkPlain(x.v) ? `<small>${esc(x.s)}</small>` : ""}</div>`;
-    return `<div class="qa"><b>${esc(linkPlain(x.v))}</b>${x.w ? `<div class="ans">${f}</div>` : ""}</div>`; };
+    /* титры: простой список; пока титра нет или нажали на заголовок TITLE, видны выделенная фраза и предложение из сценария. PROOF и ? так же, а ответ стоит под своей фразой */
+    if (!x.w || HLPH[key + "|" + x.k]) return `<div class="qa"><mark class="${x.k}">${esc(linkPlain(x.v))}</mark>${x.s !== linkPlain(x.v) ? `<small>${esc(x.s)}</small>` : ""}</div>`;
+    return x.k === "t" ? `<div>${f}</div>` : `<div class="qa"><b>${esc(linkPlain(x.v))}</b><div class="ans">${f}</div></div>`; };
   const folded = k => HLFOLD.includes(key + "|" + k);
   P.innerHTML = all.length ? `<div class="shl">${["c","t","p","q"].map(k => { const a = of(k), n = HLT[k]; return a.length ? `<div class="sh ${k}${folded(k) ? " f" : ""}" data-h="${k}"><b>${n}</b><span><button type="button" data-c="${k}" aria-label="Copy ${n}">${icon.copy}</button>${k === "c" ? "" : `<button type="button" data-p="${k}" aria-label="Paste ${n}">${icon.put}</button>`}<button type="button" data-g="${k}" aria-label="Collapse ${n}" aria-expanded="${!folded(k)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></span></div>` + (folded(k) ? "" : `<div class="bl">${a.map(box).join("")}</div>`) : ""; }).join("")}</div>` : `<div class="empty">No highlights yet</div>`;
   /* свернуть, развернуть, титры или фразы: заголовок остаётся на том же месте экрана */
@@ -1746,8 +1746,8 @@ function drawScriptHL(P, dir, id, col){
   };
   const fold = k => { const n = key + "|" + k; HLFOLD = folded(k) ? HLFOLD.filter(z => z !== n) : HLFOLD.concat(n); try{ localStorage.setItem("movieapp.hlfold", JSON.stringify(HLFOLD)); }catch(e){} redraw(k); };
   P.querySelectorAll("[data-g]").forEach(b => b.onclick = () => fold(b.dataset.g));
-  /* TITLE: титры или свои фразы; у остальных и у свёрнутого нажатие на название сворачивает и разворачивает */
-  P.querySelectorAll(".sh b").forEach(b => b.onclick = () => { const k = b.parentNode.dataset.h; if (k !== "t" || folded(k) || !of("t").some(x => x.w)) return fold(k); HLPH[key] = !HLPH[key]; redraw(k); });
+  /* нажатие на TITLE, PROOF, ?: ответы или свои фразы с предложениями; свёрнутый блок разворачивается; сворачивает только стрелка */
+  P.querySelectorAll(".sh b").forEach(b => b.onclick = () => { const k = b.parentNode.dataset.h; if (folded(k)) return fold(k); if (k === "c" || !of(k).some(x => x.w)) return; const n = key + "|" + k; HLPH[n] = !HLPH[n]; redraw(k); });
   P.onclick = null;
   P.querySelectorAll("[data-i]").forEach(inp => {
     const x = all[+inp.dataset.i], pair = x.k === "c" ? inp.closest(".chp").querySelectorAll("[data-i]") : null; let timer = 0, dirty = false;
@@ -1809,7 +1809,7 @@ function drawScriptHL(P, dir, id, col){
     if (v.length > 49000) return toast("Too long: one table cell holds 50,000 characters. Not saved.", 5000);
     qPut({sheet:dir, key:id, values:{[col]:v, "Edited":ed}, row:row._row||0});
     if (el) el.textContent = "Edited " + ed;
-    HLPH[key] = false; drawScriptHL(P, dir, id, col); haptic();
+    put.forEach((w, x) => { HLPH[key + "|" + x.k] = false; }); drawScriptHL(P, dir, id, col); haptic();
     /* чего нет в ответе: только для цветов, которые в нём были */
     const ks = new Set([...put.keys()].map(x => x.k)), miss = [];
     ks.forEach(k => M.filter(x => x.k === k).forEach((x, i) => { if (!put.has(x) && !x.e[3]) miss.push(`${HLT[k]} ${i+1}`); }));
