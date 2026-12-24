@@ -537,7 +537,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data61", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data62", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -1639,7 +1639,11 @@ function strips(P, key, L, redraw){
     if (pFlush) pFlush();
     const n = key + "|" + k, y = head(k).getBoundingClientRect().top;
     HLFOLD = folded(k) ? HLFOLD.filter(z => z !== n) : HLFOLD.concat(n); try{ localStorage.setItem("movieapp.hlfold", JSON.stringify(HLFOLD)); }catch(e){}
-    redraw(); panelMin(); const h = head(k); if (h) scrollBy(0, h.getBoundingClientRect().top - y);
+    /* полоса остаётся под пальцем. Искать её во всей вкладке: redraw мог заменить и саму P. Высоту держим, чтобы внизу страницы её не сбросило */
+    const A = $("#panel"), H0 = A.offsetHeight; A.style.minHeight = H0 + "px"; redraw();
+    const h = [...A.querySelectorAll("[data-h]")].find(z => z.dataset.h === k); if (h) scrollBy(0, h.getBoundingClientRect().top - y);
+    const spare = document.documentElement.scrollHeight - innerHeight - scrollY; panelMin();
+    A.style.minHeight = Math.max(parseFloat(A.style.minHeight) || 0, H0 - Math.max(0, Math.floor(spare))) + "px";
   };
   P.querySelectorAll("[data-g]").forEach(b => b.onclick = () => fold(b.dataset.g));
   P.querySelectorAll(".sh b").forEach(b => b.onclick = () => { const k = b.closest(".sh").dataset.h; if (folded(k)) fold(k); });
