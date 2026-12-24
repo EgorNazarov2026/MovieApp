@@ -371,7 +371,9 @@ textarea.paste{width:100%;min-height:220px;margin-top:14px;font-size:15px}
 .rv .tagl input{border:0;border-bottom:1px dashed var(--line);border-radius:0;background:transparent;padding:2px 0;width:auto;min-width:120px;font-size:14px;color:var(--ink)}
 .rpl{display:flex;align-items:center;gap:7px;margin:10px 0 0 auto;padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--accent);font:inherit;font-weight:700;font-size:15px;cursor:pointer}
 .rpl svg{width:18px;height:18px}
-.rv.scr textarea{min-height:260px}
+.rv.scr{min-height:286px}.rv.scr textarea{min-height:260px}
+.fsticky .rvbar{margin:0;padding:0 0 8px}.fsticky:has(.rvbar)+.panel{padding-top:4px}
+.scr .rtext>:first-child{margin-top:0}.scr .rtext>:last-child{margin-bottom:0}.scr hr{border:0;border-top:1px solid var(--line);margin:20px 0}
 .edited{font-size:12px;color:var(--muted);opacity:.8;text-align:center;margin:22px 0 6px}
 .slist .srow{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .slist .srow:last-child{border-bottom:0}
@@ -499,7 +501,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data47", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data48", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -984,7 +986,9 @@ function renderLine(raw){
   if (tail) html += `<p>${inline(esc(tail))}</p>`;
   return {html, block:true};
 }
-function renderText(text){
+/* script: текст сценария. Строка из *** или ___ или --- = линия, # = заголовок, цитаты не перестраиваются */
+function renderText(text, script){
+  const rl = script ? x => ({html:inline(esc(x)), block:false}) : renderLine;
   const lines = String(text||"").split("\n");
   let html = "", list = null, ln = 0; const links = [];
   const close = () => { if (list){ html += `</${list}>`; list = null; } };
@@ -997,18 +1001,22 @@ function renderText(text){
     const from = html.length;
     if (toks.length) links.push({from, toks, L0});
     let m;
+    if (script){
+      if (/^([*_\-])(?:\s*\1){2,}$/.test(t)){ close(); html += `<hr data-ln="${ln}">`; continue; }
+      if ((m = t.match(/^#\s+(.+)$/))){ close(); html += `<h2 data-ln="${ln}">${inline(esc(m[1]))}</h2>`; continue; }
+    }
     if ((m = t.match(/^##\s+(.+)$/))){ close(); html += `<h2 data-ln="${ln}">${inline(esc(m[1]))}</h2>`; continue; }
     if ((m = t.match(/^#{3,4}\s*(.+)$/))){ close(); html += `<h3 data-ln="${ln}">${inline(esc(m[1]))}</h3>`; continue; }
     if ((m = t.match(/^[•◦\-–]\s*(.+)$/))){
       if (list !== "ul"){ close(); html += "<ul>"; list = "ul"; }
-      const r = renderLine(m[1]); html += `<li data-ln="${ln}">${r.html}</li>`; continue;
+      const r = rl(m[1]); html += `<li data-ln="${ln}">${r.html}</li>`; continue;
     }
     if ((m = t.match(/^(\d+)[.)]\s+(.+)$/))){
       if (list !== "ol"){ close(); html += `<ol start="${m[1]}">`; list = "ol"; }
-      const r = renderLine(m[2]); html += `<li data-ln="${ln}">${r.html}</li>`; continue;
+      const r = rl(m[2]); html += `<li data-ln="${ln}">${r.html}</li>`; continue;
     }
     close();
-    const r = renderLine(t);
+    const r = rl(t);
     html += r.block ? `<div data-ln="${ln}">${r.html}</div>` : `<p data-ln="${ln}">${r.html}</p>`;
   }
   close();
@@ -1340,32 +1348,67 @@ function projTabs(dir, id){
   };
   menu(); drawPtext(P, dir, id, pcol(k)); panelMin();
 }
-/* Script: устроен как Review фильма (RU / EN, копировать, Replace), у каждого языка свой столбец */
+/* Script: устроен как Review фильма (RU / EN, копировать, Replace), у каждого языка свой столбец.
+   Полоса RU / EN и кнопка копировать лежат в закреплённом меню. Вне набора текст показан с оформлением, нажал: поле со значками */
 function drawScript(P, dir, id, col){
-  const k = dir+"|"+id, en = col === "Script EN";
-  P.innerHTML = `<div class="rvbar"><div class="lseg"><button data-v="RU" aria-pressed="${!en}">${FLAG_RU}RU</button><button data-v="EN" aria-pressed="${en}">${FLAG_US}EN</button></div>
-    <button class="cbtn" id="copySc" aria-label="Copy">${icon.copy}</button></div>
-  <div class="rv scr"><textarea class="inl" rows="1" aria-label="Script"></textarea></div>
-  <button class="rpl" id="replSc">${icon.paste} Replace</button>`;
-  const t = $("textarea", P); t.value = String((itemRow(dir, id)||{})[col] ?? ""); autoGrow(t);
-  bindPtext(t, dir, id, col, () => {}); linkView(t);
-  P.querySelectorAll("[data-v]").forEach(b => b.onclick = () => {
+  const k = dir+"|"+id, en = col === "Script EN", text = () => String((itemRow(dir, id)||{})[col] ?? "");
+  let bar = $("#scbar");
+  if (!bar){ bar = document.createElement("div"); bar.className = "rvbar"; bar.id = "scbar"; $(".fsticky").appendChild(bar); }
+  bar.innerHTML = `<div class="lseg"><button data-v="RU" aria-pressed="${!en}">${FLAG_RU}RU</button><button data-v="EN" aria-pressed="${en}">${FLAG_US}EN</button></div>
+    <button class="cbtn" id="copySc" aria-label="Copy">${icon.copy}</button>`;
+  P.innerHTML = `<div class="rv scr"></div><button class="rpl" id="replSc">${icon.paste} Replace</button>`;
+  const box = $(".scr", P), field = () => $("textarea:not([aria-hidden])", box);
+  const show = () => {
+    const x = text();
+    if (x.trim()){ box.innerHTML = `<div class="rtext text">${renderText(x, true)}</div>`; return; }
+    box.innerHTML = `<textarea class="inl" rows="1" aria-label="Script"></textarea>`; bind(field());
+  };
+  /* набор закончен: оформление возвращается, строка под меню остаётся на том же месте экрана */
+  const bind = t => bindPtext(t, dir, id, col, () => setTimeout(() => {
+    if (!t.isConnected || document.activeElement === t) return;
+    const at = topLine(t); show();
+    const el = at && box.querySelector(`[data-ln="${at.ln}"]`); if (el) scrollBy(0, el.getBoundingClientRect().top - at.y);
+  }, 200));
+  show();
+  box.onclick = e => {
+    if (e.target.closest("a") || field() || !getSelection().isCollapsed) { if (e.target === box && field()) field().focus(); return; }
+    const b = e.target.closest("[data-ln]"), y = b ? b.getBoundingClientRect().top : null, x = text();
+    box.innerHTML = `<textarea class="inl" rows="1" aria-label="Script"></textarea>`;
+    const t = field(); t.value = x; autoGrow(t); caretAt(t, b ? +b.dataset.ln : null, y); bind(t);
+  };
+  bar.querySelectorAll("[data-v]").forEach(b => b.onclick = () => {
     if (b.getAttribute("aria-pressed")==="true") return;
     clearTimeout(rposTimer); if (pFlush) pFlush(); savePpos(k); scrVer[k] = b.dataset.v;
     keepScroll(() => drawPtext(P, dir, id, pcol(k)), (RPOS[k]||{})[pcol(k)]);
   });
-  $("#copySc").onclick = () => { if (!t.value.trim()) return toast("Script is empty"); copyText(linkPlain(t.value)); };
+  $("#copySc").onclick = () => { const x = field() ? field().value : text(); if (!x.trim()) return toast("Script is empty"); copyText(linkPlain(x)); };
   $("#replSc").onclick = async () => {
     let x = "";
     try{ x = await navigator.clipboard.readText(); }catch(e){ toast("Can't read clipboard"); return; }
     if (!String(x).trim()){ toast("Clipboard is empty"); return; }
-    if (!t.isConnected) return;
-    t.value = x; t.dispatchEvent(new Event("input")); t._lv(); if (pFlush) pFlush(); toast("Replaced");
+    if (!box.isConnected) return;
+    if (!field()) { box.innerHTML = `<textarea class="inl" rows="1"></textarea>`; bind(field()); }
+    const t = field(); t.value = x; t.dispatchEvent(new Event("input")); if (pFlush) pFlush();
+    t.onblur = null; show(); toast("Replaced");
   };
 }
+/* строка с курсором, если она видна, иначе первая непустая строка ниже закреплённого меню: номер и место на экране */
+function topLine(t){
+  const m = document.createElement("div"), cs = getComputedStyle(t), L = t.value.split("\n");
+  ["fontFamily","fontSize","fontWeight","lineHeight","letterSpacing","wordBreak","overflowWrap"].forEach(k => m.style[k] = cs[k]);
+  m.style.cssText += ";position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre-wrap;width:" + t.clientWidth + "px";
+  L.forEach(x => { const d = document.createElement("div"); d.textContent = x || " "; m.appendChild(d); });
+  document.body.appendChild(m);
+  const y0 = t.getBoundingClientRect().top - m.getBoundingClientRect().top, lim = $(".fsticky").getBoundingClientRect().bottom;
+  const at = i => ({ln:i, y:m.children[i].getBoundingClientRect().top + y0}), c = t.value.slice(0, t.selectionStart).split("\n").length - 1;
+  let r = L[c].trim() ? at(c) : null;
+  if (!r || r.y < lim || r.y > innerHeight) for (let i = 0; i < L.length; i++){ if (!L[i].trim()) continue; r = at(i); if (r.y >= lim) break; }
+  m.remove(); return r;
+}
 function drawPtext(P, dir, id, col){
-  if (col === HLS) return drawHL(P, dir, id);
   if (col === "Script" || col === "Script EN") return drawScript(P, dir, id, col);
+  const bar = $("#scbar"); if (bar) bar.remove();
+  if (col === HLS) return drawHL(P, dir, id);
   const k = dir+"|"+id, text = String((itemRow(dir, id)||{})[col] ?? ""), hl = PSEC.includes(col);
   const again = () => { if (P.isConnected && pcol(k)===col) drawPtext(P, dir, id, col); };
   if (text.trim()){
@@ -1825,7 +1868,7 @@ function caretAt(t, line, y){
     const cs = getComputedStyle(t);
     ["fontFamily","fontSize","fontWeight","lineHeight","letterSpacing","padding","wordBreak","overflowWrap"].forEach(k => mirror.style[k] = cs[k]);
     mirror.style.position = "absolute"; mirror.style.left = "-9999px"; mirror.style.top = "0"; mirror.style.visibility = "hidden"; mirror.style.width = t.clientWidth+"px"; mirror.style.whiteSpace = "pre-wrap";
-    mirror.textContent = t.value.slice(0, pos) || " "; document.body.appendChild(mirror);
+    mirror.textContent = t.value.slice(0, pos) + "\u200b"; /* без знака в конце последняя строка не считается */ document.body.appendChild(mirror);
     const off = mirror.offsetHeight - parseFloat(getComputedStyle(t).lineHeight || 26); mirror.remove();
     const target = t.getBoundingClientRect().top + Math.max(0, off);
     scrollBy(0, target - y);
