@@ -369,6 +369,7 @@ textarea.paste{width:100%;min-height:220px;margin-top:14px;font-size:15px}
 .lseg svg{display:block;border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
 .cbtn{margin-left:auto;width:38px;height:38px;border-radius:999px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ink)}
 .rv{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.rtext.pl{white-space:pre-wrap;overflow-wrap:break-word;font-size:16px;line-height:1.55}.rtext.pl>div{min-height:1.55em}
 .rv .lbl{font-weight:800;margin:12px 0 2px}
 .rv .tagl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px;font-size:14px;color:var(--muted)}
 .rv .tagl input{border:0;border-bottom:1px dashed var(--line);border-radius:0;background:transparent;padding:2px 0;width:auto;min-width:120px;font-size:14px;color:var(--ink)}
@@ -535,7 +536,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data59", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data60", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -1794,7 +1795,7 @@ function edLine(el, raw){
     if (g === "EM" || g === "I") return wrap(c, "*");
     if (g === "A" && c.getAttribute("href")){
       const k = K[+c.dataset.l], x = c.textContent; if (!x) return;
-      if (k && k.s === k.ls && src.slice(k.s, k.e) === x){ const i = t.length; walk(c); t = t.slice(0, i) + x; return; }
+      if (k && k.s === k.ls){ /* адрес без слова: в таблицу идёт то, что видно */ const i = t.length; walk(c); t = t.slice(0, i) + x; return; }
       t += "["; walk(c); t += "](" + c.getAttribute("href") + ")"; return;
     }
     if (g === "MARK"){
@@ -1835,7 +1836,8 @@ function edText(box, O, snap){
     if (own && snap.get(ln) === el.outerHTML) v = [O[ln]];
     else if (el.tagName === "HR") v = [own ? O[ln] : "***"];
     else {
-      const o = edLine(el, own ? O[ln] : null); if (!o.t.trim()) { if (own) used.add(ln); return; }
+      const qt = box._hl.movie && el.querySelector("blockquote,[data-sg]") ? edQuote(el, own ? O[ln] : null) : null;
+      const o = qt != null ? {t:qt, r:[]} : edLine(el, own ? O[ln] : null); if (!o.t.trim()) { if (own) used.add(ln); return; }
       v = edRaw(o).filter(x => x);
       const m = snap.has(ln) ? O[ln].match(/^\s*(#{1,4}\s*|[•◦\-\u2013]\s*|\d+[.)]\s+)/) : null;
       let h = "";
@@ -1856,20 +1858,90 @@ function edText(box, O, snap){
   while (out.length && !out[0].trim() && O[0].trim()) out.shift();
   return out.concat(out.length ? O.slice(lns[lns.length-1] + 1) : []).join("\n");
 }
+/* строка с цитатами и переводами из renderLine: части по порядку. p: обычный текст; q: a + цитата + b + перевод + c. gap: что стояло перед частью */
+function quoteSegs(raw){
+  const L0 = raw.trim(), toks = linkToks(L0); let t = "", at = 0; toks.forEach((k, n) => { t += L0.slice(at, k.s) + "\ue000" + n + "\ue001"; at = k.e; }); t += L0.slice(at);
+  const li = t.match(/^([•◦\-–]\s*|\d+[.)]\s+)(?=.)/); if (li) t = t.slice(li[0].length);
+  const back = x => x.replace(/\ue000(\d+)\ue001/g, (_, n) => L0.slice(toks[n].s, toks[n].e)), S = []; let last = 0, m; QRE.lastIndex = 0;
+  const p = (a, b, tail) => { const x = t.slice(a, b), y = (tail ? x.replace(/^[\s.;,]+/, "") : x).trim(); if (!y) return x; const i = x.lastIndexOf(y); S.push({k:"p", gap:back(x.slice(0, i)), v:back(y)}); return x.slice(i + y.length); };
+  while ((m = QRE.exec(t))){
+    if (!latinMajor(m[2])) continue;
+    const gap = back(p(last, m.index)), en = m[2].trim(), ru = m[4].trim(), i = m[1].length + m[2].indexOf(en), j = m[0].lastIndexOf(m[4]) + m[4].indexOf(ru);
+    S.push({k:"q", gap, a:back(m[0].slice(0, i)), en:back(en), b:back(m[0].slice(i + en.length, j)), ru:back(ru), c:back(m[0].slice(j + ru.length)), z:m[3]}); last = QRE.lastIndex;
+  }
+  const end = S.length ? back(p(last, t.length, true)) : ""; return {S, end};
+}
+/* каждой части на экране ставится её номер: 0 текст, 1e цитата, 1r перевод */
+function edSegMark(box, O){
+  box.querySelectorAll("div[data-ln],li[data-ln]").forEach(el => {
+    if (!el.querySelector("blockquote")) return; const {S} = quoteSegs(O[+el.dataset.ln]), kids = [...el.children]; if (kids.length !== S.length) return;
+    kids.forEach((c, i) => { if (S[i].k === "p") c.dataset.sg = i; else { c.children[0].dataset.sg = i + "e"; c.children[1].dataset.sg = i + "r"; } });
+    el.querySelectorAll("[data-sg]").forEach(x => { x._was = x.innerHTML; });
+  });
+}
+/* обратно в строку: нетронутые части берутся как были, вместе с кавычками, скобками и знаками между ними */
+function edQuote(el, raw){
+  const {S, end} = raw == null ? {S:[], end:""} : quoteSegs(raw), got = {}, order = []; let prev = null;
+  const txt = (x, q) => { let t = edLine(x, raw).t.trim(); if (q) t = t.replace(/^[“"«]/, "").replace(/[”"»]$/, "").trim(); return t; };
+  const add = (key, v, orig) => { if (!(key in got)){ got[key] = []; order.push(key); } got[key].push({v, orig}); prev = key; };
+  const leaf = (x, i) => { const sg = x.dataset && x.dataset.sg, quo = x.nodeType === 1 && (x.classList.contains("orig") || x.classList.contains("tr"));
+    const key = sg != null && S.length ? sg : quo ? "n" + i + (x.classList.contains("orig") ? "e" : "r") : prev && !/[er]$/.test(prev) ? prev : "x" + i;
+    add(key, x.nodeType === 3 ? x.data.trim() : txt(x, /e$/.test(key)), x._was != null && x._was === x.innerHTML); };
+  let n = 0; const walk = x => x.childNodes.forEach(c => { n++; if (c.nodeType === 3){ if (c.data.trim()) leaf(c, n); } else if (c.nodeType === 1){ if (c.tagName === "BLOCKQUOTE" || c.tagName === "DIV") walk(c); else if (c.tagName !== "BR") leaf(c, n); } }); walk(el);
+  const val = (k, o, j) => { const g = got[k]; if (!g) return ""; if (g.length === 1 && g[0].orig && o != null) return o; return g.map(y => y.v).filter(Boolean).join(j); };
+  let out = ""; const done = new Set(), glue = g => { if (out) out += g ?? " "; };
+  order.forEach(key => {
+    const id = key.replace(/[er]$/, ""), pair = /[er]$/.test(key); if (done.has(id)) return; done.add(id); const s = /^\d+$/.test(id) ? S[+id] : null;
+    if (!pair){ const v = val(id, s && s.v, "\n"); if (v){ if (s) glue(s.gap); else if (out) out += "\n"; out += v; } return; }
+    const en = val(id + "e", s && s.en, " "), ru = val(id + "r", s && s.ru, " "); if (!en && !ru) return;
+    glue(s && s.gap); out += en && ru ? (s ? s.a + en + s.b + ru + s.c : `“${en}” («${ru}»)`) : en ? (s ? s.a + en + s.z : `“${en}”`) : ru;
+  });
+  return out && S.length && got[S[S.length-1].k === "p" ? S.length-1 : S.length-1 + "r"] ? out + end : out;
+}
+/* простой текст: каждая строка своим блоком, пустые тоже; значков нет, видно ровно то, что в таблице */
+function plainHTML(x){
+  return x.split("\n").map((l, i) => { let h = "", at = 0; linkToks(l).forEach((k, n) => { h += esc(l.slice(at, k.s)) + linkA(k.href, esc(l.slice(k.ls, k.le)), n); at = k.e; }); return `<div data-ln="${i}">${h + esc(l.slice(at)) || "<br>"}</div>`; }).join("");
+}
+function edPlain(box, O, snap){
+  const used = new Set(), out = []; let run = null;
+  const walk = p => { p.childNodes.forEach(n => {
+    if (n.nodeType === 1 && /^(DIV|P|UL|OL|LI|BLOCKQUOTE)$/.test(n.tagName)){
+      run = null; const ln = n.dataset.ln == null ? NaN : +n.dataset.ln;
+      if (snap.has(ln) && !used.has(ln) && snap.get(ln) === n.outerHTML){ used.add(ln); out.push(O[ln]); return; }
+      if ([...n.children].some(c => /^(DIV|P|UL|OL|LI)$/.test(c.tagName))) return walk(n);
+      out.push(...edLine(n, snap.has(ln) ? O[ln] : null).t.split("\n")); return;
+    }
+    if (n.nodeType === 1 && n.tagName === "BR"){ if (run == null) out.push(""); run = null; return; }
+    if (n.nodeType !== 1 && n.nodeType !== 3) return;
+    const d = document.createElement("div"); d.appendChild(n.cloneNode(true)); const v = edLine(d, null).t; if (run == null){ out.push(v); run = 1; } else out[out.length-1] += v;
+  }); run = null; };
+  walk(box); return out.join("\n");
+}
+/* закончить правку на странице: клавиатура убирается, набранное сохраняется */
+function edStop(){ const a = document.activeElement; if (a && a.closest && a.closest("#panel")) a.blur(); if (pFlush) pFlush(); }
+/* поле, которое iPhone не открывает сам (иначе он тащит страницу): касание принимает обёртка, курсор ставим мы */
+function tapFocus(t, wrap){
+  t.style.pointerEvents = "none";
+  wrap.addEventListener("click", e => { if (e.target.closest("a,button") || document.activeElement === t) return; t.style.pointerEvents = ""; t.focus({preventScroll:true}); try{ t.setSelectionRange(t.value.length, t.value.length); }catch(_){} liftSoon(120, true); });
+  t.addEventListener("blur", () => { t.style.pointerEvents = "none"; });
+}
 function edStart(box, e){
-  const {dir, id, col, text, again} = box._hl, O = text.split("\n"), snap = new Map();
+  /* put: сохраняет не в рубрику, а как скажет страница (Movies). movie: цитата с переводом правится на месте. plain: простой текст, строка = блок */
+  const {dir, id, col, text, again, put, movie, plain} = box._hl, O = text.split("\n"), snap = new Map();
+  if (movie) edSegMark(box, O);
   box.querySelectorAll("[data-ln]").forEach(el => snap.set(+el.dataset.ln, el.outerHTML));
   let g = document.caretRangeFromPoint ? document.caretRangeFromPoint(e.clientX, e.clientY) : null;
   if (!g && document.caretPositionFromPoint){ const c = document.caretPositionFromPoint(e.clientX, e.clientY); if (c){ g = document.createRange(); g.setStart(c.offsetNode, c.offset); } }
-  box.querySelectorAll("div[data-ln],hr").forEach(x => { x.contentEditable = "false"; if (snap.has(+x.dataset.ln)) snap.set(+x.dataset.ln, x.outerHTML); });
+  if (!plain) box.querySelectorAll(movie ? "hr" : "div[data-ln],hr").forEach(x => { x.contentEditable = "false"; if (snap.has(+x.dataset.ln)) snap.set(+x.dataset.ln, x.outerHTML); });
   box.contentEditable = "true"; document.body.classList.add("editing");
-  try{ document.execCommand("defaultParagraphSeparator", false, "p"); }catch(_){}
+  try{ document.execCommand("defaultParagraphSeparator", false, plain ? "div" : "p"); }catch(_){}
   box.focus({preventScroll:true});
   if (g && box.contains(g.startContainer)){ g.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(g); }
   let timer = 0, dirty = false, changed = false, last = text;
   const flush = () => {
     clearTimeout(timer); if (!dirty) return; dirty = false;
-    const x = itemRow(dir, id), v = edText(box, O, snap); if (!x || v === last) return; last = v; changed = true;
+    const x = put ? 1 : itemRow(dir, id), v = (plain ? edPlain : edText)(box, O, snap); if (!x || v === last) return; last = v; changed = true;
+    if (put) return put(v);
     const ed = nowStamp(), el = $("#edited");
     qPut({sheet:dir, key:id, values:{[col]:v, "Edited":ed}, row:x._row||0});
     if (el && box.isConnected) el.textContent = "Edited " + ed;
@@ -1879,20 +1951,27 @@ function edStart(box, e){
     const c = ev.clipboardData; if (!c) return; ev.preventDefault();
     let t = c.getData("text/plain").replace(/\r\n?/g, "\n"); const h = c.getData("text/html");
     if (h && /<a\s/i.test(h)) try{ t = pasteLinks(t, h); }catch(_){}
-    t.split(/\n+/).forEach((x, i) => { if (i) document.execCommand("insertParagraph"); if (x) document.execCommand("insertText", false, x); });
+    t.split(plain ? "\n" : /\n+/).forEach((x, i) => { if (i) document.execCommand("insertParagraph"); if (x) document.execCommand("insertText", false, x); });
+  };
+  /* Enter внутри цитаты или перевода: новая строка под всей цитатой, сама цитата не рвётся */
+  box.onbeforeinput = !movie ? null : ev => {
+    if (ev.inputType !== "insertParagraph" && ev.inputType !== "insertLineBreak") return;
+    const q = getSelection().anchorNode, n = q && (q.nodeType === 1 ? q : q.parentNode), b = n && n.closest("blockquote"), ln = b && b.closest("[data-ln]"); if (!ln) return;
+    ev.preventDefault(); const e2 = document.createElement(ln.tagName === "LI" ? "li" : "p"); e2.innerHTML = "<br>"; ln.after(e2);
+    const g2 = document.createRange(), s2 = getSelection(); g2.setStart(e2, 0); s2.removeAllRanges(); s2.addRange(g2); box.oninput();
   };
   box.onblur = () => {
-    flush();
+    flush(); if (put) flushPending();
     setTimeout(() => {
       if (box.isConnected && document.activeElement === box) return;
       const f = document.activeElement; if (!f || !f.matches("#view textarea, #view input")) document.body.classList.remove("editing");
       if (!box.isConnected || box.contentEditable !== "true") return;
-      box.oninput = box.onpaste = box.onblur = null; box.contentEditable = "false"; box.removeAttribute("contenteditable");
+      box.oninput = box.onpaste = box.onblur = box.onbeforeinput = null; box.contentEditable = "false"; box.removeAttribute("contenteditable");
       box.querySelectorAll("[contenteditable]").forEach(x => x.removeAttribute("contenteditable"));
       if (!changed) return;
       /* после правки текст рисуется заново, верхний видимый абзац остаётся на своём месте */
       const lim = $(".fsticky").getBoundingClientRect().bottom, B = edBlocks(box), i = B.findIndex(x => x.isConnected && x.getBoundingClientRect().bottom > lim), y = i < 0 ? 0 : B[i].getBoundingClientRect().top;
-      const skip = i < 0 ? 0 : B.slice(0, i).filter(x => x.tagName !== "HR" && !x.textContent.trim()).length;
+      const skip = i < 0 || plain ? 0 : B.slice(0, i).filter(x => x.tagName !== "HR" && !x.textContent.trim()).length;
       again();
       const nb = $("#panel .rtext"), z = nb && i >= 0 ? edBlocks(nb)[i - skip] : null; if (z) scrollBy(0, z.getBoundingClientRect().top - y);
     }, 80);
@@ -2319,7 +2398,7 @@ function viewFilm(id, tab){
   document.querySelectorAll(".mseg [data-m]").forEach(b => b.onclick = () => {
     if (b.getAttribute("aria-selected")==="true") return;
     clearTimeout(rposTimer); saveRpos(f.ID);
-    flushPending(); filmTab[id] = b.dataset.m; history.replaceState(null,"","#/film/"+encodeURIComponent(id)+"/"+b.dataset.m);
+    edStop(); flushPending(); filmTab[id] = b.dataset.m; history.replaceState(null,"","#/film/"+encodeURIComponent(id)+"/"+b.dataset.m);
     document.querySelectorAll(".mseg [data-m]").forEach(x => x.setAttribute("aria-selected", x===b));
     const old = $("#ridx"); if (old) old.remove();
     if (b.dataset.m==="research"){ const ix = document.createElement("div"); ix.className = "ridx"; ix.id = "ridx"; $(".fsticky").appendChild(ix); }
@@ -2424,7 +2503,7 @@ function panelResearch(P, f){
     const cur = resSec[f.ID], to = b.dataset.s;
     clearTimeout(rposTimer);
     if (to === cur) { const off = (RPOS[f.ID]||{})["^"+to] || 0; if (scrollY < stuckY() && off) scrollTo(0, stuckY() + off); return; }
-    flushPending(); saveRpos(f.ID);
+    edStop(); flushPending(); saveRpos(f.ID);
     resSec[f.ID] = to; ix.querySelectorAll("button").forEach(x => x.setAttribute("aria-selected", x===b));
     keepScroll(() => drawSection(P, f, to), (RPOS[f.ID]||{})[to]);
   };
@@ -2436,11 +2515,19 @@ function drawSection(P, f, sec){
   const text = row ? String(row["Text"]||"") : "";
   if (text.trim()){
     P.innerHTML = `<div class="rtext text">${renderText(text)}</div>`;
-    $(".rtext", P).onclick = e => { if (e.target.closest("a")) return; const b = e.target.closest("[data-ln]"); editSection(P, f, sec, b ? +b.dataset.ln : null, b ? b.getBoundingClientRect().top : null); };
+    /* правка прямо в показанном тексте, как в Script */
+    const box = $(".rtext", P);
+    box._hl = {text, movie:true, again:() => { if (box.isConnected && resSec[f.ID]===sec) drawSection(P, f, sec); }, put:v => {
+      const x = researchRow(f.ID, sec); if (!x) return; x["Text"] = v; markEdited(f.ID); queueUpdate("Research", x._row, x["Movie ID"], {"Text": v}, 1500); if (document.visibilityState === "hidden") flushPending();
+    }};
+    box.onclick = e => { if (edOn() || e.target.closest("a") || !getSelection().isCollapsed) return; edStart(box, e); };
   } else {
-    P.innerHTML = `<textarea class="paste" placeholder="Paste text here"></textarea>`;
-    const t = $("textarea", P);
-    t.onblur = () => saveSection(f, sec, t.value).then(() => { if (resSec[f.ID]===sec && document.body.contains(P)) drawSection(P, f, sec); });
+    P.innerHTML = `<div class="tapf"><textarea class="inl bare" rows="1" placeholder="Paste text here"></textarea></div>`;
+    const t = $("textarea", P); tapFocus(t, t.parentNode); t.oninput = () => autoGrow(t);
+    t.onblur = () => saveSection(f, sec, t.value).then(() => {
+      if (resSec[f.ID] !== sec || !t.isConnected || document.activeElement === t || !t.value.trim()) return;
+      const at = topLine(t); drawSection(P, f, sec); const el = at && P.querySelector(`[data-ln="${at.ln}"]`); if (el) scrollBy(0, el.getBoundingClientRect().top - at.y);
+    });
   }
 }
 /* курсор в нажатый абзац, абзац остаётся на том же месте экрана */
@@ -2460,15 +2547,6 @@ function caretAt(t, line, y){
     const target = t.getBoundingClientRect().top + Math.max(0, off);
     scrollBy(0, target - y);
   }
-}
-function editSection(P, f, sec, line, y){
-  const row = researchRow(f.ID, sec);
-  P.innerHTML = `<textarea class="inl rawedit"></textarea>`;
-  const t = $("textarea", P); t.value = row ? String(row["Text"]||"") : "";
-  autoGrow(t);
-  caretAt(t, line, y);
-  t.oninput = () => { autoGrow(t); if (row) { row["Text"] = t.value; markEdited(f.ID); queueUpdate("Research", row._row, row["Movie ID"], {"Text": t.value}, 1500); } };
-  t.onblur = () => { flushPending(); if (resSec[f.ID]===sec && document.body.contains(P)) drawSection(P, f, sec); };
 }
 async function saveSection(f, sec, text){
   if (!String(text).trim()) return;
@@ -2490,38 +2568,39 @@ function panelReview(P, f){
   P.innerHTML = `<div class="rvbar"><div class="lseg">${vers.map(x=>`<button data-v="${esc(x)}" aria-pressed="${x===cur}">${x==="Русский"?FLAG_RU+"RU":FLAG_US+"EN"}</button>`).join("")}</div>
     <button class="cbtn" id="copyRv" aria-label="Copy">${icon.copy}</button></div>
   <div class="rv">
-    <textarea class="inl" data-k="Text" rows="1"></textarea>
+    <div class="rtext pl" id="rvText"></div>
     <div class="tagl"><span>${en?"#MovieReview":"#ОбзорФильма"}</span><input data-k="Movie hashtag" value="${esc(v("Movie hashtag"))}" placeholder="#hashtag" autocapitalize="off" autocorrect="off" spellcheck="false"><span>${en?"#ReelRussian":"#ОскарОбзор"}</span></div>
   </div>
   <button class="rpl" id="replRv">${icon.paste} Replace</button>`;
-  $('textarea[data-k="Text"]', P).value = r && String(r["Text"]||"").trim() ? v("Text") : reviewSkel(en, f);
-  P.querySelectorAll("textarea.inl").forEach(autoGrow);
-  P.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { if (b.dataset.v === cur) return; clearTimeout(rposTimer); flushPending(); saveRpos(f.ID); kubVer[f.ID] = b.dataset.v; keepScroll(() => panelReview(P, f), (RPOS[f.ID]||{})[fkey(f.ID)]); });
+  /* текст правится прямо там, где показан, как в Script */
+  const box = $("#rvText", P), rowNow = () => rows("Review texts").find(x => fid(x)===String(f.ID) && x["Version"]===cur), now = {};
+  const show = () => { const x = now["Text"] ?? String((rowNow()||{})["Text"] ?? ""), t = x.trim() ? x : reviewSkel(en, f); box.innerHTML = plainHTML(t); box._hl = {text:t, plain:true, again:() => { if (box.isConnected) show(); }, put:v => save("Text", v)}; };
+  P.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { if (b.dataset.v === cur) return; clearTimeout(rposTimer); edStop(); flushPending(); saveRpos(f.ID); kubVer[f.ID] = b.dataset.v; keepScroll(() => panelReview(P, f), (RPOS[f.ID]||{})[fkey(f.ID)]); });
   $("#copyRv").onclick = () => {
+    if (pFlush) pFlush();
     const x = rows("Review texts").find(y => fid(y)===String(f.ID) && y["Version"]===cur) || {};
     copyText(`${linkPlain(reviewBody(x))}\n________________\n${tagLine(x, en)}`);
   };
   $("#replRv").onclick = async () => {
-    let t = "";
+    let t = ""; edStop();
     try{ t = await navigator.clipboard.readText(); }catch(e){ toast("Can't read clipboard"); return; }
     if (!String(t).trim()){ toast("Clipboard is empty"); return; }
-    const ta = $('textarea[data-k="Text"]', P);
-    ta.value = t; ta.dispatchEvent(new Event("input")); ta._lv(); flushPending(); toast("Replaced");
+    if (!box.isConnected) return;
+    save("Text", String(t).replace(/\r\n?/g, "\n")); show(); flushPending(); toast("Replaced");
   };
   let creating = null;
-  P.querySelectorAll("[data-k]").forEach(el => {
-    el.addEventListener("input", async () => {
-      if (el.tagName==="TEXTAREA") autoGrow(el);
-      const row = rows("Review texts").find(x => fid(x)===String(f.ID) && x["Version"]===cur);
-      if (row){ row[el.dataset.k] = el.value; markEdited(f.ID); queueUpdate("Review texts", row._row, row["Movie ID"], {[el.dataset.k]: el.value}, 1500); return; }
-      if (creating) return;
-      creating = api({action:"append", sheet:"Review texts", values:{"Movie ID":+f.ID, "Version":cur, [el.dataset.k]: el.value}})
-        .then(() => { markEdited(f.ID); saveCache(); P.querySelectorAll("[data-k]").forEach(o => { if (o.value) { const nr = rows("Review texts").find(x => fid(x)===String(f.ID) && x["Version"]===cur); if (nr) queueUpdate("Review texts", nr._row, nr["Movie ID"], {[o.dataset.k]: o.value}); } }); })
-        .catch(e => toast(e.message,3500)).finally(() => { creating = null; });
-    });
-    el.addEventListener("blur", () => flushPending());
-  });
-  linkView($('textarea[data-k="Text"]', P));
+  function save(k, val){
+    now[k] = val; const row = rowNow();
+    if (row){ row[k] = val; markEdited(f.ID); queueUpdate("Review texts", row._row, row["Movie ID"], {[k]: val}, 1500); if (document.visibilityState === "hidden") flushPending(); return; }
+    if (creating) return;
+    creating = api({action:"append", sheet:"Review texts", values:{"Movie ID":+f.ID, "Version":cur, [k]: val}})
+      .then(() => { markEdited(f.ID); saveCache(); const nr = rowNow(); if (nr) Object.keys(now).forEach(o => { if (String(nr[o] ?? "") !== now[o]){ nr[o] = now[o]; queueUpdate("Review texts", nr._row, nr["Movie ID"], {[o]: now[o]}); } }); })
+      .catch(e => toast(e.message,3500)).finally(() => { creating = null; });
+  }
+  show();
+  box.onclick = e => { if (edOn() || e.target.closest("a") || !getSelection().isCollapsed) return; edStart(box, e); };
+  const tag = $('[data-k="Movie hashtag"]', P); tapFocus(tag, tag.parentNode);
+  tag.addEventListener("input", () => save("Movie hashtag", tag.value)); tag.addEventListener("blur", () => flushPending());
 }
 
 /* ============ Notes: заметки к фильму ============ */
@@ -2639,7 +2718,7 @@ if (window.visualViewport){
 /* правка текста на странице (Script, Research, Description, Review): клавиатура iPhone ложится поверх страницы.
    Открылась клавиатура, поставлен курсор или идёт набор: строка с курсором поднимается над клавиатурой с запасом в три строки.
    Курсор и так виден: страница не двигается. На прокрутку пальцем не отвечает. */
-const editField = () => { const t = document.activeElement; return t && (t.tagName === "TEXTAREA" || t.isContentEditable) && t.closest("#panel") && !notesOpen() ? t : null; };
+const editField = () => { const t = document.activeElement; return t && (t.tagName === "TEXTAREA" || t.isContentEditable || t.matches(".tagl input")) && t.closest("#panel") && !notesOpen() ? t : null; };
 let liftTimer = 0, liftCheck = 0, liftPh = null;
 function liftCaret(smooth){
   const vv = window.visualViewport, t = editField(), V = $("#view"); if (!vv || !V) return;
@@ -2652,7 +2731,8 @@ function liftCaret(smooth){
   if (ce){ // правка прямо в тексте: страница сдвигается, только если строка с курсором спряталась под клавиатуру
     const g = s.getRangeAt(0), n = g.startContainer, q = g.getClientRects()[0] || (n.nodeType === 1 ? n : n.parentNode).getBoundingClientRect(), h = 28;
     d = Math.round(Math.min(q.bottom, q.top + h) + h - (vv.offsetTop + vv.height));
-  } else {
+  } else if (t.tagName === "INPUT") d = Math.round(t.getBoundingClientRect().bottom + 28 - (vv.offsetTop + vv.height));
+  else {
     const c = caretY(t), r = t.getBoundingClientRect(), y = Math.min(r.bottom, r.top + c.top + c.h - t.scrollTop);
     d = Math.round(y + c.h * (t.closest(".ds") ? 1 : 3) - (vv.offsetTop + vv.height));
   }
