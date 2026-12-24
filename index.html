@@ -457,14 +457,15 @@ textarea.paste,.rv .tagl input{font-size:16px}
 .hlbtn.tri svg{display:none}
 .rvbar .cbtn+.cbtn{margin-left:0}.cbtn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .shl{padding-top:8px}.shl mark{background:#ffe45c;color:#1c1b19;border-radius:0;padding:0}
-.shl .it{border-bottom:1px solid var(--line);padding:10px 0 13px;font-size:17px;line-height:1.45}
+.shl .it{padding:6px 0 10px;font-size:17px;line-height:1.45}
 .shl .it small{display:block;color:var(--muted);font-size:14px;line-height:1.4;margin-top:4px}
-.shl .it input{display:block;width:100%;box-sizing:border-box;margin-top:9px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:16px;padding:9px 12px}
-.shl .it input:placeholder-shown,.shl .nf:has(textarea:placeholder-shown){border-style:dashed}
-.shl .sh{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:13px;margin-top:14px}.shl .sh:first-child{margin-top:0}
+.shl .sh{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:13px;margin-top:18px}.shl .sh:first-child{margin-top:0}
 .shl .sh button{border:0;background:none;color:var(--ink);padding:9px 8px 5px 24px;margin-right:-8px;display:flex;cursor:pointer}.shl .sh svg{width:19px;height:19px}
-.shl .chp{display:flex;gap:8px}.shl .chp input:first-child{width:78px;flex:none;text-align:center;padding:9px 4px}.shl .chp input:last-child{flex:1;min-width:0}
-.shl .nf{position:relative;margin-top:9px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:9px 12px}.shl .nf .lview,.shl .nf textarea{line-height:1.45}
+.shl .chp{display:flex;gap:12px;align-items:flex-start}
+.shl .chp input{width:64px;flex:none;box-sizing:border-box;margin:0;border:0;border-radius:8px;background:#c9efcf;color:#14602a;font:inherit;font-size:16px;font-weight:600;text-align:center;padding:7px 2px;outline:none}
+.shl .chp input::placeholder{color:#14602a;opacity:.5}
+.shl .chp textarea.inl{flex:1;min-width:0;width:auto;font-size:17px;line-height:1.45;padding:6px 0}
+.shl .nf{position:relative;margin-top:7px}.shl .nf .lview,.shl .nf textarea{line-height:1.45}
 .hsec{font-size:13px;color:var(--muted);margin:18px 0 4px}.hsec:first-child{margin-top:0}
 .two+.fsticky{margin-top:8px;display:flow-root}
 .two .rt{width:112px;flex:none}
@@ -520,7 +521,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data49", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data50", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -1375,7 +1376,7 @@ function drawScript(P, dir, id, col, list){
   let bar = $("#scbar");
   if (!bar){ bar = document.createElement("div"); bar.className = "rvbar"; bar.id = "scbar"; $(".fsticky").appendChild(bar); }
   bar.innerHTML = `<div class="lseg"><button data-v="RU" aria-pressed="${!en}">${FLAG_RU}RU</button><button data-v="EN" aria-pressed="${en}">${FLAG_US}EN</button></div>
-    <button class="cbtn" id="penSc" aria-label="Highlights" aria-pressed="${!!list}">${icon.mark}</button><button class="cbtn" id="copySc" aria-label="Copy">${icon.copy}</button>`;
+    <button class="cbtn" id="penSc" aria-label="Highlights" aria-pressed="${!!list}">${icon.mark}</button><button class="cbtn" id="copySc" aria-label="Copy">${icon.copy}</button>${list ? `<button class="cbtn" id="pasteSc" aria-label="Paste answer">${icon.paste}</button>` : ""}`;
   const go = set => { clearTimeout(rposTimer); if (pFlush) pFlush(); savePpos(k); set(); keepScroll(() => drawPtext(P, dir, id, pcol(k)), (RPOS[k]||{})[pcol(k)]); };
   $("#penSc").onclick = () => go(() => { scrHL[k] = !list; });
   bar.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { if (b.getAttribute("aria-pressed")!=="true") go(() => { scrVer[k] = b.dataset.v; }); });
@@ -1705,11 +1706,11 @@ const HLASK = {
 Актёр: ИМЯ ФАМИЛИЯ | Имя персонажа
 Фильм: Название год (реж. Имя Фамилия)
 Событие: СОБЫТИЕ | ГОД ИЛИ ДАТА${en ? "\nТитры на английском языке." : ""}
-Верни только готовые титры, по одному в строке, с теми же номерами.`,
+Верни только готовые титры, каждый под своей меткой.`,
   p:() => `Найди доказательства. К каждому утверждению нужны 2-3 видео, желательно на YouTube, которые подтверждают его в контексте сценария. Если видео не существует, найди фото или статьи.
-Открой каждую ссылку и проверь, что там действительно об этом. Верни ссылки под теми же номерами, к каждой одна строка: что именно она подтверждает. Если подтверждения нет, так и напиши.`,
+Открой каждую ссылку и проверь, что там действительно об этом. Верни ссылки под теми же метками, к каждой одна строка: что именно она подтверждает. Если подтверждения нет, так и напиши.`,
   q:() => `Объясни мне эти места в контексте сценария: что это, откуда взялось, чем подтверждается. Дай контекст, доказательства и ссылки на источники.
-Это для моего понимания, а не для начитки: сценарий не меняй. Ответь под теми же номерами.`
+Это для моего понимания, а не для начитки: сценарий не меняй. Ответь под теми же метками.`
 };
 function hlSent(t, a, b){
   let x = 0, y = t.length, m; const re = /[.!?…]+[»”")]*\s+/g;
@@ -1722,14 +1723,14 @@ function drawScriptHL(P, dir, id, col){
   all.sort((x, y) => x.ln - y.ln || x.a - y.a);
   const of = k => all.filter(x => x.k === k), chap = x => { const m = x.w.match(/^([\d:]*)\|([\s\S]*)$/); return m ? [m[1], m[2]] : ["", linkPlain(x.v)]; };
   const box = x => { const i = all.indexOf(x);
-    if (x.k === "c"){ const [tm, nm] = chap(x); return `<div class="chp"><input type="text" inputmode="numeric" data-i="${i}" data-f="time" value="${esc(tm)}" placeholder="00:00" aria-label="Time" autocomplete="off"><input type="text" data-i="${i}" data-f="name" value="${esc(nm)}" placeholder="Название главы" aria-label="Chapter" autocomplete="off"></div>`; }
+    if (x.k === "c"){ const [tm, nm] = chap(x); return `<div class="chp"><input type="text" inputmode="numeric" data-i="${i}" data-f="time" value="${esc(tm)}" placeholder="00:00" aria-label="Time" autocomplete="off"><textarea class="inl" rows="1" data-i="${i}" data-f="name" aria-label="Chapter">${esc(nm)}</textarea></div>`; }
     const task = `<small>${x.s !== linkPlain(x.v) ? esc(x.s) + "<br>" : ""}${HLTASK[x.k]}</small>`;
-    return x.k === "t" ? task + `<input type="text" data-i="${i}" value="${esc(x.w)}" placeholder="Вставить готовый титр" aria-label="Title" autocomplete="off">`
-      : task + `<div class="nf"><textarea class="inl" rows="1" data-i="${i}" placeholder="${x.k === "p" ? "Вставить ссылки" : "Вставить объяснение"}" aria-label="${x.k === "p" ? "Links" : "Explanation"}">${esc(x.w)}</textarea></div>`; };
-  P.innerHTML = all.length ? `<div class="shl">${["c","t","p","q"].map(k => { const a = of(k); return a.length ? `<div class="sh">${HLN[k]}<button type="button" data-c="${k}" aria-label="Copy ${HLN[k]}">${icon.copy}</button></div>` + a.map(x => `<div class="it"><mark class="${k}">${esc(linkPlain(x.v))}</mark>${box(x)}</div>`).join("") : ""; }).join("")}</div>` : `<div class="empty">No highlights yet</div>`;
+    /* пустых окошек нет: ответ появляется под куском только после кнопки «вставить» */
+    return task + (x.w ? `<div class="nf"><textarea class="inl" rows="1" data-i="${i}" aria-label="${{t:"Title", p:"Links", q:"Explanation"}[x.k]}">${esc(x.w)}</textarea></div>` : ""); };
+  P.innerHTML = all.length ? `<div class="shl">${["c","t","p","q"].map(k => { const a = of(k); return a.length ? `<div class="sh">${HLN[k]}<button type="button" data-c="${k}" aria-label="Copy ${HLN[k]}">${icon.copy}</button></div>` + a.map(x => `<div class="it">${k === "c" ? "" : `<mark class="${k}">${esc(linkPlain(x.v))}</mark>`}${box(x)}</div>`).join("") : ""; }).join("")}</div>` : `<div class="empty">No highlights yet</div>`;
   P.onclick = null;
   P.querySelectorAll("[data-i]").forEach(inp => {
-    const x = all[+inp.dataset.i], pair = x.k === "c" ? inp.parentNode.querySelectorAll("input") : null; let timer = 0, dirty = false;
+    const x = all[+inp.dataset.i], pair = x.k === "c" ? inp.parentNode.querySelectorAll("[data-i]") : null; let timer = 0, dirty = false;
     const flush = () => {
       clearTimeout(timer); if (!dirty) return; dirty = false;
       const now = src().split("\n").map(hlParse), l = now[x.ln], e = l && l.r[x.n], row = itemRow(dir, id);
@@ -1750,19 +1751,92 @@ function drawScriptHL(P, dir, id, col){
       dirty = true; pFlush = flush; clearTimeout(timer); timer = setTimeout(flush, 500);
     });
     inp.addEventListener("blur", flush);
-    if (inp.tagName === "TEXTAREA"){ autoGrow(inp); linkView(inp); } else inp.onkeydown = e => { if (e.key === "Enter") inp.blur(); };
+    if (inp.tagName === "TEXTAREA"){ autoGrow(inp); if (x.k !== "c") linkView(inp); }
+    if (x.k === "c" || x.k === "t") inp.onkeydown = e => { if (e.key === "Enter") inp.blur(); };
   });
   /* куски одного цвета под своими абзацами, с номерами */
-  const list = k => { let last = -1; return of(k).map((x, i) => { const p = x.ln !== last ? `${i ? "\n" : ""}Абзац: ${linkPlain(L[x.ln].t).trim()}\n` : ""; last = x.ln; return `${p}${i+1}. ${linkPlain(x.v)}`; }).join("\n"); };
+  const list = k => { let last = -1; return of(k).map((x, i) => { const p = x.ln !== last ? `${i ? "\n" : ""}Абзац: ${linkPlain(L[x.ln].t).trim()}\n` : ""; last = x.ln; return `${p}[${HLN[k]} ${i+1}] ${linkPlain(x.v)}`; }).join("\n"); };
   const name = `Видео «${String((itemRow(dir, id)||{})["Title"]||"").trim()}».`, part = k => HLASK[k](col === "Script EN") + "\n\n" + list(k);
+  /* ответ потом раскладывает hlAnswers, поэтому метки обязательны */
+  const form = ks => { const e = `[${HLN[ks[0]]} 1]`; return `\n\n\nФОРМАТ ОТВЕТА (обязательно)
+Каждый ответ начинай с отдельной строки: метка в квадратных скобках и та же фраза, точно как в задании, например:
+${e} ${linkPlain(of(ks[0])[0].v)}
+Со следующей строки сам ответ. Метки не меняй, не пропускай и не объединяй.
+Ссылки пиши полным адресом, начиная с https://, не прячь их под слова.
+Ничего не пиши до первой метки и после последнего ответа.`; };
   const copy = ks => {
     if (pFlush) pFlush(); ks = ks.filter(k => of(k).length);
     if (!ks.length) return toast(all.length ? "Only chapters here. Copy them with the 00:00 icon." : "No highlights yet", 3000);
     if (ks[0] === "c") return copyText(of("c").map(x => { const [tm, nm] = chap(x); return `${tm || "00:00"} - ${nm}`.trim(); }).join("\n"));
-    copyText(ks.length === 1 ? name + " " + part(ks[0]) : `${name} Ниже ${ks.length} задания по сценарию.\n\n` + ks.map((k, i) => `ЗАДАНИЕ ${i+1}: ${HLN[k]}\n${part(k)}`).join("\n\n\n"));
+    copyText((ks.length === 1 ? name + " " + part(ks[0]) : `${name} Ниже ${ks.length} задания по сценарию.\n\n` + ks.map((k, i) => `ЗАДАНИЕ ${i+1}: ${HLN[k]}\n${part(k)}`).join("\n\n\n")) + form(ks));
   };
   P.querySelectorAll("[data-c]").forEach(b => b.onclick = () => copy([b.dataset.c]));
   $("#copySc").onclick = () => copy(["t","p","q"]); // всё для Клода; главы копирует свой значок
+  /* ответ нейросети целиком: каждый кусок сам встаёт под свою фразу */
+  $("#pasteSc").onclick = async () => {
+    if (pFlush) pFlush();
+    let t = ""; try{ t = await clipText(); }catch(e){ return toast("Can't read clipboard"); }
+    if (!P.isConnected || !$(".shl", P) && !$(".empty", P)) return;
+    if (!t.trim()) return toast("Clipboard is empty");
+    const now = src().split("\n").map(hlParse), M = []; // список собирается заново: сценарий мог измениться
+    now.forEach((l, ln) => l.r.forEach((e, n) => M.push({ln, n, a:e[0], k:e[2] || "p", v:linkPlain(l.t.slice(e[0], e[1])), e})));
+    M.sort((x, y) => x.ln - y.ln || x.a - y.a);
+    const {put, lost, found} = hlAnswers(t, M);
+    if (!found) return toast("No labels like [TITLE 1] in the clipboard. Copy the task again and paste the whole answer.", 5000);
+    if (!put.size) return toast("This answer is for another script. Nothing changed.", 5000);
+    const over = [...put].filter(([x, w]) => x.e[3] && x.e[3] !== w).length;
+    if (over && !confirm(`Replace ${over} existing answer${over > 1 ? "s" : ""}?`)) return;
+    put.forEach((w, x) => { x.e[3] = w; });
+    const v = now.map(l => hlBuild(l.t, l.r)).join("\n"), ed = nowStamp(), el = $("#edited"), row = itemRow(dir, id);
+    if (!row) return;
+    if (v.length > 49000) return toast("Too long: one table cell holds 50,000 characters. Not saved.", 5000);
+    qPut({sheet:dir, key:id, values:{[col]:v, "Edited":ed}, row:row._row||0});
+    if (el) el.textContent = "Edited " + ed;
+    drawScriptHL(P, dir, id, col); haptic();
+    /* чего нет в ответе: только для цветов, которые в нём были */
+    const ks = new Set([...put.keys()].map(x => x.k)), miss = [];
+    ks.forEach(k => M.filter(x => x.k === k).forEach((x, i) => { if (!put.has(x)) miss.push(`${HLN[k]} ${i+1}`); }));
+    toast(`Added ${put.size}` + (miss.length ? `. No answer: ${miss.slice(0, 6).join(", ")}${miss.length > 6 ? "..." : ""}` : "") + (lost ? `. Not matched: ${lost}` : ""), miss.length || lost ? 6000 : 2200);
+  };
+}
+/* буфер обмена вместе с адресами, спрятанными под словами */
+async function clipText(){
+  if (navigator.clipboard.read){
+    let it = null; try{ it = await navigator.clipboard.read(); }catch(e){ if (e.name === "NotAllowedError") throw e; }
+    if (it){
+      const get = async m => { for (const x of it) if (x.types.includes(m)) return (await x.getType(m)).text(); return ""; };
+      const t = (await get("text/plain")).replace(/\r\n?/g, "\n"); let h = ""; try{ h = await get("text/html"); }catch(_){}
+      if (t){ if (/<a\s/i.test(h)) try{ return pasteLinks(t, h); }catch(_){} return t; }
+    }
+  }
+  return (await navigator.clipboard.readText()).replace(/\r\n?/g, "\n");
+}
+/* разбор ответа: метки [TITLE 1], [proof 2], [? 3] и фраза рядом. M: куски сценария по порядку.
+   Место ищется по номеру, фраза проверяет его: фраза другого куска, ответ идёт к нему; незнакомая фраза, ответ не ставится */
+function hlAnswers(text, M){
+  const N = {title:"t", proof:"p", "?":"q"}, tight = /^[\s>#*_`•-]*\[\s*(TITLE|proof|\?)\s*(\d+)\s*\][\s*_`:.]*(.*)$/i, loose = /^[\s>#*_`•-]*(TITLE|proof|\?)\s*(\d+)(?=$|[\s*_`:.)])[\s*_`:.)]*(.*)$/i;
+  const L = text.split("\n"), re = L.some(x => tight.test(x)) ? tight : loose, A = []; let cur = null;
+  L.forEach(x => {
+    const m = x.match(re); if (m){ A.push(cur = {k:N[m[1].toLowerCase()], n:+m[2], h:m[3].trim(), b:[]}); return; }
+    if (cur && !/^[\s#*]*(ЗАДАНИЕ|TASK)\s*\d+/i.test(x) && !/^\s*(```\w*|([*_-])(\s*\2){2,})\s*$/.test(x)) cur.b.push(x);
+  });
+  const nz = x => linkPlain(x).toLowerCase().replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const near = (a, b) => { if (!a || !b) return false; if (a.includes(b) || b.includes(a)) return true; const x = new Set(a.split(" ")), y = b.split(" "); return y.filter(w => x.has(w)).length >= Math.max(x.size, y.length) * .6; };
+  const clean = (x, k) => { x = x.replace(/\*\*(.+?)\*\*/g, "$1").replace(/^\s*#{1,6}\s+/gm, "").replace(/^(\s*)[*-]\s+/gm, "$1• ").replace(/\n{3,}/g, "\n\n").replace(/\}\}/g, "} }").trim(); return k === "t" ? x.replace(/\s+/g, " ") : x; };
+  const put = new Map(); let lost = 0;
+  A.forEach(a => {
+    const O = M.filter(x => x.k === a.k); let w = clean(a.b.join("\n"), a.k), x = O[a.n - 1];
+    const h = nz(a.h);
+    if (!w){ // ответ в одной строке с меткой
+      if (!h || (a.k !== "t" && x && nz(x.v) === h)) return;
+      w = clean(a.h, a.k);
+    } else if (h && !(x && nz(x.v) === h)){
+      const same = O.filter(y => nz(y.v) === h && !put.has(y));
+      x = same.length ? same[0] : x && near(nz(x.v), h) ? x : null;
+    }
+    if (x) put.set(x, w); else lost++;
+  });
+  return {put, lost, found:A.length};
 }
 /* выделил текст пальцем: над ним (и над меню iPhone с Copy) появляется кнопка Highlight */
 let HLSEL = null, hlTimer = 0, hlHold = false;
