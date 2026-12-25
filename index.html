@@ -109,6 +109,22 @@
 .calseg2.many button{flex:1 0 auto;padding:7px 14px;white-space:nowrap}
 /* группа Projects: значок у месяца и окно со списком календарей */
 .cset{margin:-5px -5px -5px auto;padding:5px;border:0;background:none;color:var(--muted);display:flex;cursor:pointer}
+.pc+.cset{margin-left:9px}
+/* World: событие на несколько дней это палка под числами, у одновременных своя у каждого (не больше двух) */
+.cc{position:relative}
+.cc .per{position:absolute;left:0;right:0;top:48px;height:2px}
+.cc .per.l1{top:51px}
+.cc .per.a{left:calc(50% - 8px);border-radius:2px 0 0 2px}
+.cc .per.z{right:calc(50% - 8px);border-radius:0 2px 2px 0}
+.cc .per.a.z{border-radius:2px}
+.prl .fp{margin-left:auto;flex:none;color:var(--muted);font-size:14px;font-weight:400}
+.wev .f2{margin-bottom:12px}
+.wev .f2 .f{margin:0;min-width:0}
+.wev .f2 input{width:100%;min-width:0;-webkit-appearance:none;appearance:none;height:46px}
+.wev textarea{width:100%;min-height:104px;resize:none;overflow:hidden;display:block}
+.cols{display:flex;gap:14px;padding:2px 2px 16px}
+.cols button{width:30px;height:30px;border-radius:50%;border:0;padding:0;cursor:pointer;flex:none}
+.cols button[aria-pressed="true"]{box-shadow:0 0 0 2.5px var(--bg),0 0 0 4.5px var(--ink)}
 .pcal{display:flex;align-items:center;border-bottom:1px solid var(--line);font-size:17px;font-weight:600}
 .pcal button{border:0;background:none;font:inherit;color:inherit;padding:14px 4px;margin:0;display:flex;align-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .pcal .tg{flex:1;min-width:0;text-align:left;padding-left:10px;gap:10px}
@@ -553,7 +569,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data64", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data65", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -3108,20 +3124,39 @@ function pubState(row){
 /* Группа Projects: список календарей лежит в листе Calendars, одна строка = один календарь.
    Source: Movies (посты и обзоры фильмов из Schedule), название рубрики (даты из её листа) или пусто (свой календарь, записи в Schedule с Type Event и ID календаря в столбце Calendar).
    Shown: включён. Removed: убран из группы, записи при этом остаются, вернуть можно через Add calendar. */
-const CAL_DEF = [{ID:"movies", Group:"Projects", Name:"Movies", Source:"Movies", Shown:true}, {ID:"closeup", Group:"Projects", Name:"CloseUp", Source:"CloseUp", Shown:true}];
-const calAll = () => (headers("Calendars").length ? rows("Calendars") : CAL_DEF).filter(c => c["Group"] === "Projects");
-const calGroup = () => calAll().filter(c => !truthy(c["Removed"]));
-const calShown = () => calGroup().filter(c => truthy(c["Shown"]));
+const CAL_DEF = [["movies","Projects","Movies","Movies"], ["closeup","Projects","CloseUp","CloseUp"], ["premieres","World","Premieres","Premieres"], ["festivals","World","Festivals",""]]
+  .map(([ID, Group, Name, Source]) => ({ID, Group, Name, Source, Shown:true}));
+const calAll = g => (headers("Calendars").length ? rows("Calendars") : CAL_DEF).filter(c => c["Group"] === g);
+const calGroup = g => calAll(g).filter(c => !truthy(c["Removed"]));
+const calShown = g => calGroup(g).filter(c => truthy(c["Shown"]));
+const premOn = () => calShown("World").some(c => c["Source"] === "Premieres");
 const POSTED = [{key:"", label:"Scheduled", color:"#d6323a"}, {key:"TRUE", label:"Posted", color:"#2fa24a"}];
 const postedOf = row => POSTED[truthy(row["Posted"]) ? 1 : 0];
+function premEvents(){
+  const out = [], hidden = new Set(schedRows().filter(r => r["Type"]==="Premiere hidden").map(r => String(r["Movie ID"])));
+  rows("Movies").forEach(f => { const d = toISO(f["US release"]); if (d && !hidden.has(String(f.ID))) out.push({d, kind:"rel", f, title:f["Title"]}); });
+  schedRows().forEach(r => { if (r["Type"]==="Premiere"){ const d = toISO(r["Date"]); if (d) out.push({d, kind:"prem", row:r, title:r["Title"]}); } });
+  return out;
+}
+/* свои календари группы World (Festivals и другие): Schedule, Type Event, Date и End, Color, Note. lane: ряд палки, чтобы одновременные не легли друг на друга */
+const WCOL = ["#c98a1b","#2f6fd0","#2fa24a","#d6323a","#8e44c9","#e2698f","#1f9c9c"];
+function worldEvents(){
+  const own = new Set(calShown("World").filter(c => !c["Source"]).map(c => String(c["ID"]))), busy = [];
+  const out = schedRows().filter(r => r["Type"] === "Event" && own.has(String(r["Calendar"])) && toISO(r["Date"])).map(r => {
+    const d = toISO(r["Date"]), z = toISO(r["End"]); return {d, end:z > d ? z : d, kind:"wev", row:r, title:r["Title"], color:r["Color"] || WCOL[0]};
+  }).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.end < b.end ? 1 : a.end > b.end ? -1 : 0);
+  out.forEach(e => { if (e.end === e.d) return; let l = 0; while (busy[l] >= e.d) l++; busy[l] = e.end; e.lane = l; });
+  return out;
+}
+const nextDay = iso => plusDays(utc(iso), 1).toISOString().slice(0,10);
+const spanOf = (a, z) => { const f = x => MON3[+x.slice(5,7)-1] + " " + +x.slice(8); return a === z ? f(a) : a.slice(0,7) === z.slice(0,7) ? f(a) + " - " + +z.slice(8) : f(a) + " - " + f(z); };
 function calEvents(mode){
   const out = [];
   if (mode === "rel"){
-    const hidden = new Set(schedRows().filter(r => r["Type"]==="Premiere hidden").map(r => String(r["Movie ID"])));
-    rows("Movies").forEach(f => { const d = toISO(f["US release"]); if (d && !hidden.has(String(f.ID))) out.push({d, kind:"rel", f, title:f["Title"]}); });
-    schedRows().forEach(r => { if (r["Type"]==="Premiere"){ const d = toISO(r["Date"]); if (d) out.push({d, kind:"prem", row:r, title:r["Title"]}); } });
+    if (premOn()) out.push(...premEvents());
+    out.push(...worldEvents());
   } else {
-    calShown().forEach(c => {
+    calShown("Projects").forEach(c => {
       const src = String(c["Source"]||"");
       if (src === "Movies") schedRows().forEach(r => { const t = PUB_TYPES[r["Type"]], f = filmById(r["Movie ID"]), d = toISO(r["Date"]); if (t && f && d) out.push({d, kind:"pub", cal:c, row:r, f, title:f["Title"]}); });
       else if (DIRS.includes(src)) rows(src).forEach(r => { const d = toISO(r["Date"]); if (d) out.push({d, kind:"dir", cal:c, dir:src, row:r, title:r["Title"]}); });
@@ -3131,6 +3166,7 @@ function calEvents(mode){
   return out;
 }
 function evColor(e){
+  if (e.kind === "wev") return e.color;
   if (e.kind === "dir" || e.kind === "own") return postedOf(e.row).color;
   if (e.kind !== "pub") return PREMIERE;
   const st = pubState(e.row); return st ? st.color : (PUB_TYPES[e.row["Type"]].color || PREMIERE);
@@ -3158,7 +3194,7 @@ function viewCalendar(ym, day, mode){
   });
   $("#strip").onclick = e => {
     const k = e.target.closest(".pc [data-k]"); if (k){ const pc = k.parentNode; premList(+pc.dataset.y, +pc.dataset.m, k.dataset.k); return; }
-    if (e.target.closest(".cset")) return calsSheet();
+    if (e.target.closest(".cset")) return calsSheet(CAL.mode === "rel" ? "World" : "Projects");
     const c = e.target.closest("[data-d]"); if (!c) return;
     if (c.dataset.d === CAL.sel) { calAdd(); return; }
     CAL.sel = c.dataset.d; calUrl(); calDraw();
@@ -3174,16 +3210,17 @@ function monthPanel(y, m, byDay){
   let h = ""; for (let i=0; i<first; i++) h += `<div class="cc pad"></div>`;
   for (let d=1; d<=n; d++){
     const iso = isoOf(y,m,d), wd = (first + d - 1) % 7, es = byDay[iso] || [];
-    const dots = es.slice(0,4).map(e => `<i style="background:${evColor(e)}"></i>`).join("");
-    h += `<div class="cc${wd===0||wd===6?" we":""}${iso===today?" today":""}${iso===CAL.sel?" sel":""}" data-d="${iso}"><span class="n">${d}</span><span class="dots">${dots}</span></div>`;
+    const dots = es.filter(e => e.lane === undefined).slice(0,4).map(e => `<i style="background:${evColor(e)}"></i>`).join("");
+    h += `<div class="cc${wd===0||wd===6?" we":""}${iso===today?" today":""}${iso===CAL.sel?" sel":""}" data-d="${iso}"><span class="n">${d}</span><span class="dots">${dots}</span>${es.filter(e => e.lane < 2).map(e => `<i class="per l${e.lane}${iso===e.d?" a":""}${iso===e.end?" z":""}" style="background:${esc(e.color)}"></i>`).join("")}</div>`;
   }
-  return `<div class="mp"><div class="mt">${MONTHS_EN[m-1].slice(0,3)} ${y}${CAL.mode === "rel" ? premCounts(y, m) : CSET}</div>
+  return `<div class="mp"><div class="mt">${MONTHS_EN[m-1].slice(0,3)} ${y}${CAL.mode === "rel" && premOn() ? premCounts(y, m) : ""}${CSET}</div>
     <div class="wdh"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
     <div class="mgrid">${h}</div></div>`;
 }
 function calDraw(){
   if (!$("#strip")) return;
-  const byDay = {}; calEvents(CAL.mode).forEach(e => (byDay[e.d] = byDay[e.d] || []).push(e));
+  const byDay = {}, put = (d, e) => (byDay[d] = byDay[d] || []).push(e);
+  calEvents(CAL.mode).forEach(e => { put(e.d, e); if (e.end) for (let d = e.d, n = 0; d < e.end && n < 400; n++) put(d = nextDay(d), e); });
   const W = $("#gwrap").offsetWidth, st = $("#strip");
   st.innerHTML = [-1,0,1].map(k => { const [yy,mm] = addMonth(CAL.y, CAL.m, k); return monthPanel(yy, mm, byDay); }).join("");
   st.querySelectorAll(".mp").forEach(p => p.style.width = W + "px");
@@ -3192,11 +3229,12 @@ function calDraw(){
   const es = byDay[CAL.sel] || [];
   $("#clist").innerHTML = es.length ? es.map((e,i) => CAL.mode === "pub"
       ? `<button class="cit" data-i="${i}"><i class="cdot" style="background:${evColor(e)}"></i><span><b>${esc(e.title)}</b><span class="s">${esc(evSub(e))}</span></span></button>`
-      : `<button class="prl" data-i="${i}"><i class="cdot" style="background:${evColor(e)}"></i>${esc(e.title)}</button>`).join("")
-    : `<div class="cempty">${CAL.mode==="rel" ? "No premieres" : "Nothing planned"}</div>`;
+      : `<button class="prl" data-i="${i}"><i class="cdot" style="background:${esc(evColor(e))}"></i>${esc(e.title)}${e.kind === "wev" ? `<span class="fp">${spanOf(e.d, e.end)}</span>` : ""}</button>`).join("")
+    : `<div class="cempty">${CAL.mode==="rel" && calShown("World").every(c => c["Source"]) ? "No premieres" : "Nothing planned"}</div>`;
   $("#clist").querySelectorAll("[data-i]").forEach(b => b.onclick = () => {
     const e = es[+b.dataset.i];
     if (e.kind === "rel") relItem(e);
+    else if (e.kind === "wev") worldItem(e);
     else if (e.kind === "prem") premItem(e);
     else if (e.kind === "pub") calItem(e); else projItem(e);
   });
@@ -3240,10 +3278,10 @@ function setPubState(row, key){
 }
 /* плюс или повторное нажатие на день */
 function calAdd(){
-  if (CAL.mode === "rel") return premAdd();
+  if (CAL.mode === "rel") return worldAdd();
   /* вкладки: у Movies Post и Review, у остальных включённых календарей по одной */
-  const tabs = []; calShown().forEach(c => { if (c["Source"] === "Movies") Object.keys(PUB_TYPES).forEach(k => tabs.push({type:k, label:PUB_TYPES[k].label})); else tabs.push({cal:c, label:c["Name"]}); });
-  if (!tabs.length) return calsSheet();
+  const tabs = []; calShown("Projects").forEach(c => { if (c["Source"] === "Movies") Object.keys(PUB_TYPES).forEach(k => tabs.push({type:k, label:PUB_TYPES[k].label})); else tabs.push({cal:c, label:c["Name"]}); });
+  if (!tabs.length) return calsSheet("Projects");
   let type = tabs[0].type, tab = tabs[0];
   const bs = bsheet(`<h3 style="text-align:center">${dayTitle(CAL.sel)}</h3>
     <div class="calseg2${tabs.length > 4 ? " many" : ""}">${tabs.map((t, i) => `<button type="button" data-t="${i}" aria-selected="${!i}">${esc(t.label)}</button>`).join("")}</div>
@@ -3321,32 +3359,32 @@ function projItem(e){
     dirSave(e.dir, id, {"Date": ""}); bs.close(); calDraw();
   };
 }
-/* список календарей группы Projects: включить, выключить, убрать, добавить */
-function calsSheet(){
-  const bs = bsheet(`<div id="cals"></div>`), box = $("#cals", bs.sh);
+/* список календарей группы (Projects или World): включить, выключить, убрать, добавить */
+function calsSheet(group){
+  const bs = bsheet(`<div id="cals"></div>`), box = $("#cals", bs.sh); if (group === "World") kbSheet(bs);
   const put = (c, values) => { qPut({sheet:"Calendars", key:c["ID"], values, row:c._row||0}); haptic(); calDraw(); };
   const online = () => headers("Calendars").length > 0 || (toast("No connection. Try again."), false);
   const list = () => {
-    const g = calGroup();
-    box.innerHTML = `<h3 style="text-align:center">Projects</h3>${g.map((c, i) => `<div class="pcal"><button type="button" data-rm="${i}" aria-label="Remove ${esc(c["Name"])}"><span class="rnd"></span></button><button type="button" class="tg${truthy(c["Shown"]) ? " on" : ""}" data-tg="${i}" role="switch" aria-checked="${truthy(c["Shown"])}"><span>${esc(c["Name"])}</span><span class="ksw"></span></button></div>`).join("")}
+    const g = calGroup(group);
+    box.innerHTML = `<h3 style="text-align:center">${group}</h3>${g.map((c, i) => `<div class="pcal"><button type="button" data-rm="${i}" aria-label="Remove ${esc(c["Name"])}"><span class="rnd"></span></button><button type="button" class="tg${truthy(c["Shown"]) ? " on" : ""}" data-tg="${i}" role="switch" aria-checked="${truthy(c["Shown"])}"><span>${esc(c["Name"])}</span><span class="ksw"></span></button></div>`).join("")}
       <div class="pcal add"><button type="button" class="tg" style="padding-left:4px;gap:14px" data-add><span class="rnd p" style="flex:none"></span>Add calendar</button></div>`;
     box.querySelectorAll("[data-tg]").forEach(b => b.onclick = () => {
       if (!online()) return; const on = !b.classList.contains("on");
-      b.classList.toggle("on", on); b.setAttribute("aria-checked", on); put(calGroup()[+b.dataset.tg], {"Shown": on});
+      b.classList.toggle("on", on); b.setAttribute("aria-checked", on); put(calGroup(group)[+b.dataset.tg], {"Shown": on});
     });
     box.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
       if (!online()) return; const c = g[+b.dataset.rm];
-      if (!await confirmBox(`Remove ${c["Name"]} from Projects? Its entries stay.`)) return;
+      if (!await confirmBox(`Remove ${c["Name"]} from ${group}? Its entries stay.`)) return;
       put(c, {"Removed": true}); list();
     });
     $("[data-add]", box).onclick = () => { if (online()) add(); };
   };
   const add = () => {
     /* убранные раньше календари и рубрики, которых в группе ещё нет */
-    const all = calAll(), gone = all.filter(c => truthy(c["Removed"])), fresh = DIRS.filter(d => !all.some(c => c["Source"] === d));
-    const make = (name, src) => { qPut({sheet:"Calendars", key:Date.now().toString(36), isNew:true, values:{"Group":"Projects", "Name":name, "Source":src, "Shown":true, "Removed":false}}); haptic(); calDraw(); list(); };
+    const all = calAll(group), gone = all.filter(c => truthy(c["Removed"])), fresh = group !== "Projects" ? [] : DIRS.filter(d => !all.some(c => c["Source"] === d));
+    const make = (name, src) => { qPut({sheet:"Calendars", key:Date.now().toString(36), isNew:true, values:{"Group":group, "Name":name, "Source":src, "Shown":true, "Removed":false}}); haptic(); calDraw(); list(); };
     bs.sh.classList.add("tall");
-    box.innerHTML = `<h3 style="text-align:center">Add calendar</h3><form><label class="f"><span>New project</span><input type="text" autocomplete="off" placeholder="Name"></label></form>
+    box.innerHTML = `<h3 style="text-align:center">Add calendar</h3><form><label class="f"><span>${group === "World" ? "New calendar" : "New project"}</span><input type="text" autocomplete="off" placeholder="Name"></label></form>
       <div class="addlist">${gone.map((c, i) => `<button type="button" data-g="${i}">${esc(c["Name"])}</button>`).join("")}${fresh.map(d => `<button type="button" data-f="${d}">${d}</button>`).join("")}</div>
       <button type="button" class="btn primary" style="display:none;width:100%;margin-top:14px" data-ok>Add</button>`;
     const inp = $("input", box), ok = $("[data-ok]", box), lst = $(".addlist", box);
@@ -3354,7 +3392,7 @@ function calsSheet(){
     tapFocus(inp, inp.parentNode);
     const create = () => {
       const n = inp.value.trim(); if (!n) return;
-      if (all.some(c => norm(c["Name"]) === norm(n)) || DIRS.some(d => norm(d) === norm(n))){ toast("This calendar already exists"); return; }
+      if (all.some(c => norm(c["Name"]) === norm(n)) || (group === "Projects" && DIRS.some(d => norm(d) === norm(n)))){ toast("This calendar already exists"); return; }
       inp.blur(); make(n, "");
     };
     $("form", box).onsubmit = ev => { ev.preventDefault(); create(); }; ok.onclick = create;
@@ -3394,11 +3432,83 @@ function calItem(e){
   $('[data-a="del"]', bs.sh).onclick = () => removeRow(e.row, bs.close);
 }
 /* премьеры: только название и дата, без карточки фильма */
-function premAdd(){
-  const bs = bsheet(`<h3 style="text-align:center">New premiere</h3><form>
-    <label class="f"><span>Title</span><input type="text" data-p="t" autocomplete="off"></label>
+const PREMF = () => `<form><label class="f"><span>Title</span><input type="text" data-p="t" autocomplete="off"></label>
     <label class="f"><span>Date</span><input type="date" data-p="d" value="${esc(CAL.sel)}"></label>
-    <button class="btn primary" style="width:100%;margin-top:6px">Add</button></form>`);
+    <button class="btn primary" style="width:100%;margin-top:6px">Add</button></form>`;
+/* плюс или второе нажатие на день в World: по вкладке на каждый включённый календарь */
+function worldAdd(){
+  const cs = calShown("World"); if (!cs.length) return calsSheet("World");
+  if (cs.length === 1 && cs[0]["Source"]) return premAdd(bsheet(`<h3 style="text-align:center">New premiere</h3>${PREMF()}`));
+  const bs = bsheet(`<h3 style="text-align:center">${dayTitle(CAL.sel)}</h3>
+    ${cs.length > 1 ? `<div class="calseg2${cs.length > 3 ? " many" : ""}">${cs.map((c, i) => `<button type="button" data-t="${i}" aria-selected="${!i}">${esc(c["Name"])}</button>`).join("")}</div>` : ""}<div id="waf"></div>`), box = $("#waf", bs.sh);
+  bs.sh.classList.add("tall"); kbSheet(bs);
+  const fill = c => {
+    if (c["Source"]){ box.innerHTML = PREMF(); const t = $('[data-p="t"]', box); tapFocus(t, t.parentNode); return premAdd(bs); }
+    const v = {"Date":CAL.sel, "End":CAL.sel, "Color":WCOL[0], "Title":"", "Note":""};
+    box.innerHTML = `<form class="wev">${wevFields(v)}<button class="btn primary" style="width:100%">Add</button></form>`;
+    wevBind(box, bs, v, () => {});
+    $("form", box).onsubmit = ev => {
+      ev.preventDefault(); v["Title"] = v["Title"].trim();
+      if (!v["Title"] || !v["Date"]){ toast("Title and date are needed"); return; }
+      qPut({sheet:"Schedule", key:Date.now().toString(36), isNew:true, values:Object.assign({"Type":"Event", "Calendar":c["ID"], "Created":new Date().toISOString()}, v)});
+      haptic(); bs.close(); calGo(v["Date"]);
+    };
+  };
+  bs.sh.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { bs.sh.querySelectorAll("[data-t]").forEach(x => x.setAttribute("aria-selected", x===b)); fill(cs[+b.dataset.t]); });
+  fill(cs[0]);
+}
+/* поля события World: название, даты, цвет, заметка. Одни и те же в окне добавления и в окне события */
+const wevFields = v => `<label class="f"><span>Title</span><input type="text" data-w="Title" autocomplete="off" value="${esc(v["Title"])}"></label>
+  <div class="f2"><label class="f"><span>From</span><input type="date" data-w="Date" value="${esc(v["Date"])}"></label><label class="f"><span>To</span><input type="date" data-w="End" value="${esc(v["End"])}"></label></div>
+  <div style="font-size:13.5px;color:var(--muted);margin-bottom:4px">Color</div><div class="cols">${WCOL.map(c => `<button type="button" data-c="${c}" aria-label="Color" aria-pressed="${c === v["Color"]}" style="background:${c}"></button>`).join("")}</div>
+  <label class="f"><span>Notes</span><textarea data-w="Note" rows="3">${esc(v["Note"])}</textarea></label>`;
+function wevBind(box, bs, v, change){
+  const f = h => $(`[data-w="${h}"]`, box), t = f("Title"), n = f("Note"), a = f("Date"), z = f("End");
+  const grow = () => { n.style.height = "auto"; n.style.height = Math.max(104, n.scrollHeight + 2) + "px"; bs.kb && bs.kb(); };
+  tapFocus(t, t.parentNode); tapFocus(n, n.parentNode); grow();
+  t.oninput = () => { v["Title"] = t.value; change({"Title":t.value}, 700); };
+  n.oninput = () => { v["Note"] = n.value; grow(); change({"Note":n.value}, 700); };
+  /* конец не раньше начала */
+  a.onchange = () => { if (!a.value){ a.value = v["Date"]; return; } v["Date"] = a.value; if (z.value < a.value) z.value = v["End"] = a.value; change({"Date":v["Date"], "End":v["End"]}, 0); };
+  z.onchange = () => { if (!z.value || z.value < a.value) z.value = a.value; v["End"] = z.value; change({"End":z.value}, 0); };
+  box.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { v["Color"] = b.dataset.c; box.querySelectorAll("[data-c]").forEach(x => x.setAttribute("aria-pressed", x===b)); haptic(); change({"Color":v["Color"]}, 0); });
+}
+/* окно события World: всё сохраняется само */
+function worldItem(e){
+  const id = e.row["ID"], cur = () => findRow(DATA, "Schedule", id), v = {"Title":String(e.row["Title"]||""), "Date":e.d, "End":e.end, "Color":e.color, "Note":String(e.row["Note"]||"")};
+  const bs = bsheet(`<h3 style="text-align:center">${esc(e.title)}</h3><div class="wev">${wevFields(v)}</div>
+    <div class="addlist"><button type="button" data-a="del" style="color:var(--accent);border:0">Remove from calendar</button></div>`);
+  bs.sh.classList.add("tall"); kbSheet(bs);
+  let wait = {}, tm = 0;
+  const flush = () => {
+    clearTimeout(tm); const x = cur(), put = wait; wait = {}; if (!x || !Object.keys(put).length) return;
+    if ("Title" in put && !put["Title"].trim()) delete put["Title"]; // пустое название не сохраняем
+    if (Object.keys(put).length) qPut({sheet:"Schedule", key:id, values:put, row:x._row > 0 ? x._row : 0}); calDraw();
+  };
+  wevBind($(".wev", bs.sh), bs, v, (p, ms) => { Object.assign(wait, p); if ("Title" in p && p["Title"].trim()) $("h3", bs.sh).textContent = p["Title"]; clearTimeout(tm); if (ms) tm = setTimeout(flush, ms); else flush(); });
+  bs.sh.addEventListener("focusout", flush); addEventListener("pagehide", flush);
+  bs.onClose = () => { flush(); removeEventListener("pagehide", flush); };
+  $('[data-a="del"]', bs.sh).onclick = async () => {
+    flush(); if (!await confirmBox("Remove from calendar?")) return;
+    const x = cur(); wait = {}; qPut({sheet:"Schedule", key:id, del:true, row:x && x._row > 0 ? x._row : 0}); bs.close(); calDraw();
+  };
+}
+/* клавиатура в выезжающем окне: окно стоит над ней, строка с полем видна, страница под окном не едет */
+function kbSheet(bs){
+  const vv = window.visualViewport; if (!vv) return;
+  bs.kb = () => {
+    const kb = Math.round(innerHeight - vv.height - vv.offsetTop), t = document.activeElement, on = kb > 120 && bs.sh.contains(t) && t.matches("input,textarea");
+    bs.bg.style.paddingBottom = on ? kb + "px" : ""; bs.sh.style.minHeight = on ? "0" : ""; bs.sh.style.maxHeight = on ? Math.round(vv.height - 12) + "px" : "";
+    if (!on) return;
+    const b = bs.sh.getBoundingClientRect(), r = t.getBoundingClientRect();
+    if (r.bottom > b.bottom - 14) bs.sh.scrollTop += Math.min(r.bottom - b.bottom + 14, Math.max(0, r.top - b.top - 40));
+    else if (r.top < b.top + 30) bs.sh.scrollTop -= b.top + 30 - r.top;
+  };
+  const go = () => setTimeout(bs.kb, 60);
+  vv.addEventListener("resize", bs.kb); vv.addEventListener("scroll", bs.kb); bs.sh.addEventListener("focusin", go); bs.sh.addEventListener("focusout", go);
+  const gone = setInterval(() => { if (bs.bg.isConnected) return; clearInterval(gone); vv.removeEventListener("resize", bs.kb); vv.removeEventListener("scroll", bs.kb); }, 1000);
+}
+function premAdd(bs){
   $("form", bs.sh).onsubmit = ev => {
     ev.preventDefault();
     const title = $('[data-p="t"]', bs.sh).value.trim(), d = $('[data-p="d"]', bs.sh).value;
@@ -3414,14 +3524,14 @@ const WATCH_ST = "Посмотрел";
 function premWatched(e){ return e.kind === "rel" ? truthy((stageRow(e.f.ID) || {})[WATCH_ST]) : truthy(e.row["Watched"]); }
 function premCounts(y, m){
   const pre = isoOf(y, m, 1).slice(0, 8), today = todayISO(); let t = 0, w = 0, x = 0;
-  calEvents("rel").forEach(e => { if (!e.d.startsWith(pre)) return; t++; if (premWatched(e)) w++; else if (e.d < today) x++; });
+  premEvents().forEach(e => { if (!e.d.startsWith(pre)) return; t++; if (premWatched(e)) w++; else if (e.d < today) x++; });
   return `<span class="pc" data-y="${y}" data-m="${m}"><i class="g" data-k="g">${t}</i><i class="w" data-k="w">${w}</i><i class="x" data-k="x">${x}</i></span>`;
 }
 /* нажатие на кружок: окно со списком премьер месяца (все / посмотрел / пропущено), глаз отмечается прямо там.
    Отмеченный фильм остаётся в списке до закрытия окна, чтобы можно было исправить случайное нажатие */
 function premList(y, m, k){
   const pre = isoOf(y, m, 1).slice(0, 8), today = todayISO(), mon = MONTHS_EN[m-1];
-  const all = calEvents("rel").filter(e => e.d.startsWith(pre)).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : String(a.title).localeCompare(String(b.title)));
+  const all = premEvents().filter(e => e.d.startsWith(pre)).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : String(a.title).localeCompare(String(b.title)));
   const list = k === "w" ? all.filter(premWatched) : k === "x" ? all.filter(e => !premWatched(e) && e.d < today) : all;
   const head = k === "g" ? `<h3>${mon} premieres</h3>` : `<h3 style="margin-bottom:2px">${k === "w" ? "Watched" : "Missed"}</h3><p class="bsub">${list.length} of ${all.length} in ${mon}</p>`;
   const bs = bsheet(head + (list.length ? `<div class="plw">${list.map((e, i) => `<div class="pr"><span class="pd">${+e.d.slice(8)} ${mon.slice(0,3)}</span><span class="pt">${esc(e.title)}</span><button type="button" class="eyeb" data-i="${i}" aria-label="Watched" aria-pressed="${premWatched(e)}">${EYE}</button></div>`).join("")}</div>` : `<p class="cempty">Nothing here</p>`));
