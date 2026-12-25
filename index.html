@@ -104,6 +104,21 @@
 .calseg button,.calseg2 button{flex:1;border:0;background:none;font:inherit;font-size:14.5px;font-weight:700;padding:7px 0;border-radius:8px;color:var(--muted);cursor:pointer}
 .calseg button[aria-selected="true"],.calseg2 button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .calseg2{display:flex;background:var(--surface2);border-radius:10px;padding:3px;margin:0 0 10px}
+.calseg2.many{overflow-x:auto;scrollbar-width:none}
+.calseg2.many::-webkit-scrollbar{display:none}
+.calseg2.many button{flex:1 0 auto;padding:7px 14px;white-space:nowrap}
+/* группа Projects: значок у месяца и окно со списком календарей */
+.cset{margin:-5px -5px -5px auto;padding:5px;border:0;background:none;color:var(--muted);display:flex;cursor:pointer}
+.pcal{display:flex;align-items:center;border-bottom:1px solid var(--line);font-size:17px;font-weight:600}
+.pcal button{border:0;background:none;font:inherit;color:inherit;padding:14px 4px;margin:0;display:flex;align-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pcal .tg{flex:1;min-width:0;text-align:left;padding-left:10px;gap:10px}
+.pcal .tg>span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcal .rnd{width:22px;height:22px;border-radius:50%;border:1.6px solid var(--muted);position:relative;flex:none;display:block}
+.pcal .rnd:after,.pcal .rnd.p:before{content:"";position:absolute;left:50%;top:50%;width:10px;height:1.8px;background:var(--muted);transform:translate(-50%,-50%)}
+.pcal .rnd.p:before{width:1.8px;height:10px}
+.pcal .ksw:after{background:#9a9a9a}
+.pcal .on .ksw:after{background:#2fa24a}
+.pcal.add{border:0;color:var(--muted)}
 .addlist button,.addlist label{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;font-size:16px;padding:12px 4px;color:var(--ink);cursor:pointer}
 .addlist input[type=date]{flex:none;width:9.5em;min-width:0;padding:5px 10px;font-size:15px;white-space:nowrap;text-align:center;-webkit-appearance:none;appearance:none}
 .addlist input[type=date]::-webkit-date-and-time-value{text-align:center;white-space:nowrap}
@@ -538,7 +553,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data63", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data64", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -1297,17 +1312,18 @@ function viewWeeks(dir){
     : `<div class="empty">Nothing here yet. Tap + to add.</div>`);
 }
 /* новая запись или правка: шаблонное окно */
-function dirForm(dir, row){
+function dirForm(dir, row, day){
   if (!headers(dir).length){ toast("No connection. Try again."); return; }
   const preset = row ? {} : {"ID": Date.now().toString(36)};
   Object.defineProperty(preset, "Edited", {enumerable:true, get:nowStamp});
   const bg = sheetForm({title:(row ? "" : "New ") + dir, sheet:dir, row, preset, hide:headers(dir).includes("Window") ? [...SYSCOL, ...PCOLS] : SYSCOL, need:"Title",
     onDone: () => { if (row && !itemRow(dir, row.ID)) goBack(); else rerender(); }});
-  if (headers(dir).includes("Window")) weekField(bg, row);
+  if (headers(dir).includes("Window")) weekField(bg, row, day);
+  else if (day && $('[data-h="Date"]', bg)) $('[data-h="Date"]', bg).value = day;
 }
 /* неделя и день в окне CloseUp: два поля рядом, оба открывают календарь */
-function weekField(bg, row){
-  const lab = $('[data-h="Date"]', bg).closest("label"), st = {d:row ? toISO(row["Date"]) : "", w:row ? itemWeek(row) : null};
+function weekField(bg, row, day){
+  const lab = $('[data-h="Date"]', bg).closest("label"), st = {d:row ? toISO(row["Date"]) : day || "", w:row ? itemWeek(row) : day ? weekOf(day) : null};
   const box = document.createElement("div");
   box.innerHTML = `<div class="f2"><div><span data-l></span><button type="button" data-v="w"></button></div><div><span>${row && truthy(row["Posted"]) ? "Posted" : "Scheduled"}</span><button type="button" data-v="d"></button></div></div>
     ${["Date","Week","Window"].map(h => `<input type="text" data-h="${h}" style="display:none">`).join("")}`;
@@ -3089,6 +3105,15 @@ function pubState(row){
   let st = t.states[0]; t.states.forEach(x => { if (truthy(r[x.col])) st = x; });
   return st;
 }
+/* Группа Projects: список календарей лежит в листе Calendars, одна строка = один календарь.
+   Source: Movies (посты и обзоры фильмов из Schedule), название рубрики (даты из её листа) или пусто (свой календарь, записи в Schedule с Type Event и ID календаря в столбце Calendar).
+   Shown: включён. Removed: убран из группы, записи при этом остаются, вернуть можно через Add calendar. */
+const CAL_DEF = [{ID:"movies", Group:"Projects", Name:"Movies", Source:"Movies", Shown:true}, {ID:"closeup", Group:"Projects", Name:"CloseUp", Source:"CloseUp", Shown:true}];
+const calAll = () => (headers("Calendars").length ? rows("Calendars") : CAL_DEF).filter(c => c["Group"] === "Projects");
+const calGroup = () => calAll().filter(c => !truthy(c["Removed"]));
+const calShown = () => calGroup().filter(c => truthy(c["Shown"]));
+const POSTED = [{key:"", label:"Scheduled", color:"#d6323a"}, {key:"TRUE", label:"Posted", color:"#2fa24a"}];
+const postedOf = row => POSTED[truthy(row["Posted"]) ? 1 : 0];
 function calEvents(mode){
   const out = [];
   if (mode === "rel"){
@@ -3096,18 +3121,25 @@ function calEvents(mode){
     rows("Movies").forEach(f => { const d = toISO(f["US release"]); if (d && !hidden.has(String(f.ID))) out.push({d, kind:"rel", f, title:f["Title"]}); });
     schedRows().forEach(r => { if (r["Type"]==="Premiere"){ const d = toISO(r["Date"]); if (d) out.push({d, kind:"prem", row:r, title:r["Title"]}); } });
   } else {
-    schedRows().forEach(r => { const t = PUB_TYPES[r["Type"]], f = filmById(r["Movie ID"]), d = toISO(r["Date"]); if (t && f && d) out.push({d, kind:"pub", row:r, f, title:f["Title"]}); });
+    calShown().forEach(c => {
+      const src = String(c["Source"]||"");
+      if (src === "Movies") schedRows().forEach(r => { const t = PUB_TYPES[r["Type"]], f = filmById(r["Movie ID"]), d = toISO(r["Date"]); if (t && f && d) out.push({d, kind:"pub", cal:c, row:r, f, title:f["Title"]}); });
+      else if (DIRS.includes(src)) rows(src).forEach(r => { const d = toISO(r["Date"]); if (d) out.push({d, kind:"dir", cal:c, dir:src, row:r, title:r["Title"]}); });
+      else if (!src) schedRows().forEach(r => { const d = toISO(r["Date"]); if (r["Type"] === "Event" && String(r["Calendar"]) === String(c["ID"]) && d) out.push({d, kind:"own", cal:c, row:r, title:r["Title"]}); });
+    });
   }
   return out;
 }
 function evColor(e){
+  if (e.kind === "dir" || e.kind === "own") return postedOf(e.row).color;
   if (e.kind !== "pub") return PREMIERE;
   const st = pubState(e.row); return st ? st.color : (PUB_TYPES[e.row["Type"]].color || PREMIERE);
 }
 function evSub(e){
+  if (e.kind === "dir" || e.kind === "own") return e.cal["Name"] + " · " + postedOf(e.row).label;
   if (e.kind !== "pub") return "";
   const t = PUB_TYPES[e.row["Type"]], st = pubState(e.row);
-  return t.label + (st ? " · " + st.label : "");
+  return e.cal["Name"] + " · " + t.label + (st ? " · " + st.label : "");
 }
 function viewCalendar(ym, day, mode){
   setTop("Calendar", false);
@@ -3119,13 +3151,14 @@ function viewCalendar(ym, day, mode){
   CAL.sel = day ? isoOf(y,m,+day) : (todayISO().startsWith(isoOf(y,m,1).slice(0,8)) ? todayISO() : isoOf(y,m,1));
   $("#view").innerHTML = `<div class="cal2"><div class="chead"><div class="gwrap" id="gwrap"><div class="strip" id="strip"></div></div></div>
     <div class="clist" id="clist"></div></div>
-    <div class="calseg" role="tablist"><button data-cm="pub" aria-selected="${CAL.mode==="pub"}">Publications</button><button data-cm="rel" aria-selected="${CAL.mode==="rel"}">Premieres</button></div>`;
+    <div class="calseg" role="tablist"><button data-cm="pub" aria-selected="${CAL.mode==="pub"}">Projects</button><button data-cm="rel" aria-selected="${CAL.mode==="rel"}">World</button></div>`;
   document.querySelectorAll("[data-cm]").forEach(b => b.onclick = () => {
     CAL.mode = b.dataset.cm; document.querySelectorAll("[data-cm]").forEach(x => x.setAttribute("aria-selected", x===b));
     calUrl(); calDraw();
   });
   $("#strip").onclick = e => {
     const k = e.target.closest(".pc [data-k]"); if (k){ const pc = k.parentNode; premList(+pc.dataset.y, +pc.dataset.m, k.dataset.k); return; }
+    if (e.target.closest(".cset")) return calsSheet();
     const c = e.target.closest("[data-d]"); if (!c) return;
     if (c.dataset.d === CAL.sel) { calAdd(); return; }
     CAL.sel = c.dataset.d; calUrl(); calDraw();
@@ -3135,6 +3168,7 @@ function viewCalendar(ym, day, mode){
 }
 function calUrl(){ history.replaceState(null, "", `#/calendar/${CAL.y}-${CAL.m}/${+CAL.sel.slice(8)}${CAL.mode==="rel"?"/r":""}`); }
 const addMonth = (y, m, k) => { m += k; while (m < 1){ m += 12; y--; } while (m > 12){ m -= 12; y++; } return [y, m]; };
+const CSET = `<button type="button" class="cset" aria-label="Calendars"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg></button>`;
 function monthPanel(y, m, byDay){
   const first = new Date(y, m-1, 1).getDay(), n = new Date(y, m, 0).getDate(), today = todayISO();
   let h = ""; for (let i=0; i<first; i++) h += `<div class="cc pad"></div>`;
@@ -3143,7 +3177,7 @@ function monthPanel(y, m, byDay){
     const dots = es.slice(0,4).map(e => `<i style="background:${evColor(e)}"></i>`).join("");
     h += `<div class="cc${wd===0||wd===6?" we":""}${iso===today?" today":""}${iso===CAL.sel?" sel":""}" data-d="${iso}"><span class="n">${d}</span><span class="dots">${dots}</span></div>`;
   }
-  return `<div class="mp"><div class="mt">${MONTHS_EN[m-1].slice(0,3)} ${y}${CAL.mode === "rel" ? premCounts(y, m) : ""}</div>
+  return `<div class="mp"><div class="mt">${MONTHS_EN[m-1].slice(0,3)} ${y}${CAL.mode === "rel" ? premCounts(y, m) : CSET}</div>
     <div class="wdh"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
     <div class="mgrid">${h}</div></div>`;
 }
@@ -3156,14 +3190,15 @@ function calDraw(){
   st.classList.remove("anim"); st.style.transform = `translateY(${-st.children[0].offsetHeight}px)`;
   $("#gwrap").style.height = st.children[1].offsetHeight + "px";
   const es = byDay[CAL.sel] || [];
-  $("#clist").innerHTML = es.length ? es.map((e,i) => e.kind === "pub"
+  $("#clist").innerHTML = es.length ? es.map((e,i) => CAL.mode === "pub"
       ? `<button class="cit" data-i="${i}"><i class="cdot" style="background:${evColor(e)}"></i><span><b>${esc(e.title)}</b><span class="s">${esc(evSub(e))}</span></span></button>`
       : `<button class="prl" data-i="${i}"><i class="cdot" style="background:${evColor(e)}"></i>${esc(e.title)}</button>`).join("")
     : `<div class="cempty">${CAL.mode==="rel" ? "No premieres" : "Nothing planned"}</div>`;
   $("#clist").querySelectorAll("[data-i]").forEach(b => b.onclick = () => {
     const e = es[+b.dataset.i];
     if (e.kind === "rel") relItem(e);
-    else if (e.kind === "prem") premItem(e); else calItem(e);
+    else if (e.kind === "prem") premItem(e);
+    else if (e.kind === "pub") calItem(e); else projItem(e);
   });
 }
 /* листание месяцев как в iPhone: вверх следующий месяц, вниз прошлый; соседние месяцы уже нарисованы сверху и снизу */
@@ -3206,11 +3241,15 @@ function setPubState(row, key){
 /* плюс или повторное нажатие на день */
 function calAdd(){
   if (CAL.mode === "rel") return premAdd();
-  let type = Object.keys(PUB_TYPES)[0];
+  /* вкладки: у Movies Post и Review, у остальных включённых календарей по одной */
+  const tabs = []; calShown().forEach(c => { if (c["Source"] === "Movies") Object.keys(PUB_TYPES).forEach(k => tabs.push({type:k, label:PUB_TYPES[k].label})); else tabs.push({cal:c, label:c["Name"]}); });
+  if (!tabs.length) return calsSheet();
+  let type = tabs[0].type, tab = tabs[0];
   const bs = bsheet(`<h3 style="text-align:center">${dayTitle(CAL.sel)}</h3>
-    <div class="calseg2">${Object.keys(PUB_TYPES).map(k => `<button type="button" data-t="${k}" aria-selected="${k===type}">${PUB_TYPES[k].label}</button>`).join("")}</div>
+    <div class="calseg2${tabs.length > 4 ? " many" : ""}">${tabs.map((t, i) => `<button type="button" data-t="${i}" aria-selected="${!i}">${esc(t.label)}</button>`).join("")}</div>
     <div class="addlist" id="addl"></div>`);
   const fill = () => {
+    if (tab.cal) return addProj(tab.cal, $("#addl", bs.sh), bs);
     const used = new Set(schedRows().filter(r => r["Type"]===type).map(r => String(r["Movie ID"])));
     const films = rows("Movies").filter(f => !used.has(String(f.ID))).sort(byEdited);
     $("#addl", bs.sh).innerHTML = films.length ? films.map(f => `<button type="button" data-f="${esc(f.ID)}">${esc(f["Title"])}</button>`).join("") : `<div class="cempty">All movies are already in the calendar</div>`;
@@ -3223,8 +3262,106 @@ function calAdd(){
       calSave({action:"append", sheet:"Schedule", values}, () => { const a = DATA["Schedule"].rows; const i = a.indexOf(local); if (i >= 0) a.splice(i, 1); });
     });
   };
-  bs.sh.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { type = b.dataset.t; bs.sh.querySelectorAll("[data-t]").forEach(x => x.setAttribute("aria-selected", x===b)); fill(); });
+  bs.sh.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { tab = tabs[+b.dataset.t]; type = tab.type; bs.sh.querySelectorAll("[data-t]").forEach(x => x.setAttribute("aria-selected", x===b)); fill(); });
   fill();
+}
+/* запись из рубрики или своего календаря на выбранный день */
+function calGo(v){ CAL.y = +v.slice(0,4); CAL.m = +v.slice(5,7); CAL.sel = v; calUrl(); calDraw(); }
+function dirSave(dir, id, values){ const x = itemRow(dir, id); if (x) qPut({sheet:dir, key:id, values:Object.assign(values, {"Edited":nowStamp()}), row:x._row||0}); }
+const dirDate = (dir, v) => Object.assign({"Date":v}, headers(dir).includes("Window") ? weekVals(weekOf(v)) : {});
+function addProj(c, box, bs){
+  const dir = String(c["Source"]||""), day = CAL.sel;
+  if (dir){
+    /* записи без дня: сначала те, что стоят на этой неделе, дальше по неделям */
+    const wk = weekOf(day).start, list = rows(dir).filter(r => !toISO(r["Date"])).map(r => { const w = itemWeek(r); return {r, w, k:w ? (w.start === wk ? "0" : w.start) : "9999"}; }).sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : 0);
+    box.innerHTML = `<button type="button" data-new style="color:var(--accent)">New ${esc(dir)}</button>` + list.map(({r, w}) => `<button type="button" data-id="${esc(r.ID)}">${esc(r["Title"])}${w ? `<span style="flex:none;color:var(--muted);font-size:14px">${w.n} week</span>` : ""}</button>`).join("");
+    $("[data-new]", box).onclick = () => { bs.close(); dirForm(dir, null, day); };
+    box.querySelectorAll("[data-id]").forEach(b => b.onclick = () => { dirSave(dir, b.dataset.id, dirDate(dir, day)); haptic(); bs.close(); calDraw(); });
+    return;
+  }
+  bs.sh.classList.add("tall");
+  box.innerHTML = `<form><label class="f" style="display:block;border:0;font-size:inherit"><span>Title</span><input type="text" autocomplete="off"></label><button class="btn primary" style="display:block;width:100%;text-align:center;color:var(--accent-ink);font-weight:700">Add</button></form>`;
+  tapFocus($("input", box), $("input", box).parentNode);
+  $("form", box).onsubmit = ev => {
+    ev.preventDefault();
+    const title = $("input", box).value.trim(); if (!title){ toast("Title is needed"); return; }
+    const values = {"ID": Date.now().toString(36), "Date": day, "Type": "Event", "Title": title, "Calendar": c["ID"], "Created": new Date().toISOString()};
+    const local = Object.assign({_row:-1, _local:true}, values); schedRows().push(local);
+    haptic(); bs.close(); calDraw();
+    calSave({action:"append", sheet:"Schedule", values}, () => { const a = DATA["Schedule"].rows, i = a.indexOf(local); if (i >= 0) a.splice(i, 1); });
+  };
+}
+/* окно записи рубрики или своего календаря */
+function projItem(e){
+  const own = e.kind === "own", id = e.row["ID"], cur = () => own ? e.row : itemRow(e.dir, id) || e.row;
+  const bs = bsheet(`<h3 style="margin-bottom:2px">${esc(e.title)}</h3><p class="bsub">${esc(e.cal["Name"])} · ${dayTitle(e.d)}</p>
+    <div class="stseg">${POSTED.map((x, i) => `<button type="button" data-k="${i}" aria-selected="${postedOf(e.row) === x}"><i style="background:${x.color}"></i>${x.label}</button>`).join("")}</div>
+    <div class="addlist">
+      <label>Move to <input type="date" data-a="move" value="${esc(e.d)}"></label>
+      ${own ? "" : `<button type="button" data-a="open">Open ${esc(e.dir)}<span>›</span></button>`}
+      <button type="button" data-a="del" style="color:var(--accent)">Remove from calendar</button></div>`);
+  bs.sh.querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
+    const v = POSTED[+b.dataset.k].key;
+    if (own){
+      if (notSaved(e.row)) return;
+      const old = e.row["Posted"]; e.row["Posted"] = v;
+      calSave({action:"update", sheet:"Schedule", row:e.row._row, expect:id, values:{"Posted": v}}, () => { e.row["Posted"] = old; });
+    } else dirSave(e.dir, id, {"Posted": v});
+    bs.sh.querySelectorAll("[data-k]").forEach(x => x.setAttribute("aria-selected", x===b)); haptic(); calDraw();
+  });
+  $('[data-a="move"]', bs.sh).onchange = ev => {
+    const v = ev.target.value; if (!v) return;
+    if (own) return moveRow(e.row, v, bs.close);
+    dirSave(e.dir, id, dirDate(e.dir, v)); bs.close(); calGo(v);
+  };
+  if (!own) $('[data-a="open"]', bs.sh).onclick = () => { bs.close(); nav(`#/d/${e.dir}/${encodeURIComponent(id)}`); };
+  $('[data-a="del"]', bs.sh).onclick = async () => {
+    if (own) return removeRow(e.row, bs.close);
+    if (!await confirmBox(`Remove from calendar? The ${e.dir} entry stays.`)) return;
+    dirSave(e.dir, id, {"Date": ""}); bs.close(); calDraw();
+  };
+}
+/* список календарей группы Projects: включить, выключить, убрать, добавить */
+function calsSheet(){
+  const bs = bsheet(`<div id="cals"></div>`), box = $("#cals", bs.sh);
+  const put = (c, values) => { qPut({sheet:"Calendars", key:c["ID"], values, row:c._row||0}); haptic(); calDraw(); };
+  const online = () => headers("Calendars").length > 0 || (toast("No connection. Try again."), false);
+  const list = () => {
+    const g = calGroup();
+    box.innerHTML = `<h3 style="text-align:center">Projects</h3>${g.map((c, i) => `<div class="pcal"><button type="button" data-rm="${i}" aria-label="Remove ${esc(c["Name"])}"><span class="rnd"></span></button><button type="button" class="tg${truthy(c["Shown"]) ? " on" : ""}" data-tg="${i}" role="switch" aria-checked="${truthy(c["Shown"])}"><span>${esc(c["Name"])}</span><span class="ksw"></span></button></div>`).join("")}
+      <div class="pcal add"><button type="button" class="tg" style="padding-left:4px;gap:14px" data-add><span class="rnd p" style="flex:none"></span>Add calendar</button></div>`;
+    box.querySelectorAll("[data-tg]").forEach(b => b.onclick = () => {
+      if (!online()) return; const on = !b.classList.contains("on");
+      b.classList.toggle("on", on); b.setAttribute("aria-checked", on); put(calGroup()[+b.dataset.tg], {"Shown": on});
+    });
+    box.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
+      if (!online()) return; const c = g[+b.dataset.rm];
+      if (!await confirmBox(`Remove ${c["Name"]} from Projects? Its entries stay.`)) return;
+      put(c, {"Removed": true}); list();
+    });
+    $("[data-add]", box).onclick = () => { if (online()) add(); };
+  };
+  const add = () => {
+    /* убранные раньше календари и рубрики, которых в группе ещё нет */
+    const all = calAll(), gone = all.filter(c => truthy(c["Removed"])), fresh = DIRS.filter(d => !all.some(c => c["Source"] === d));
+    const make = (name, src) => { qPut({sheet:"Calendars", key:Date.now().toString(36), isNew:true, values:{"Group":"Projects", "Name":name, "Source":src, "Shown":true, "Removed":false}}); haptic(); calDraw(); list(); };
+    bs.sh.classList.add("tall");
+    box.innerHTML = `<h3 style="text-align:center">Add calendar</h3><form><label class="f"><span>New project</span><input type="text" autocomplete="off" placeholder="Name"></label></form>
+      <div class="addlist">${gone.map((c, i) => `<button type="button" data-g="${i}">${esc(c["Name"])}</button>`).join("")}${fresh.map(d => `<button type="button" data-f="${d}">${d}</button>`).join("")}</div>
+      <button type="button" class="btn primary" style="display:none;width:100%;margin-top:14px" data-ok>Add</button>`;
+    const inp = $("input", box), ok = $("[data-ok]", box), lst = $(".addlist", box);
+    inp.oninput = () => { const t = !!inp.value.trim(); ok.style.display = t ? "block" : "none"; lst.style.display = t ? "none" : ""; };
+    tapFocus(inp, inp.parentNode);
+    const create = () => {
+      const n = inp.value.trim(); if (!n) return;
+      if (all.some(c => norm(c["Name"]) === norm(n)) || DIRS.some(d => norm(d) === norm(n))){ toast("This calendar already exists"); return; }
+      inp.blur(); make(n, "");
+    };
+    $("form", box).onsubmit = ev => { ev.preventDefault(); create(); }; ok.onclick = create;
+    box.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { put(gone[+b.dataset.g], {"Removed": false, "Shown": true}); list(); });
+    box.querySelectorAll("[data-f]").forEach(b => b.onclick = () => make(b.dataset.f, b.dataset.f));
+  };
+  list();
 }
 const notSaved = row => { if (row._row > 0) return false; toast("Still saving, try again in a second"); return true; };
 function moveRow(row, v, close){

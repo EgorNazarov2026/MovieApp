@@ -10,7 +10,9 @@ var FILM_KEY = 'Movie ID';
 var STATUS_SHEET = 'Status';
 var CAL_NAME = 'Movie App';                 // календарь Google, куда уходят публикации
 var APP_URL = 'https://egornazarov2026.github.io/MovieApp/#/film/';
+var DIR_URL = 'https://egornazarov2026.github.io/MovieApp/#/d/';
 var NEED_SYNC = false;
+var DIR_SHEETS = ['CloseUp', 'Game', 'DUK', 'ShortList', 'TechMe']; // рубрики, даты которых идут в календарь
 /* рубрики, у которых на каждый проект заводится папка на Google Drive: Movie App / CloseUp / 1 НАЗВАНИЕ / ... */
 var PROJECT_DIRS = ['CloseUp'];
 var SUBFOLDERS = ['1 ThumbNail', '2 images', '3 video', '4 text', '5 sound', '6 other'];
@@ -50,7 +52,8 @@ function doPost(e) {
 }
 
 function run_(req, res, touched) {
-  if (['Schedule', 'Status', 'Movies'].indexOf(req.sheet) !== -1 || req.action === 'newFilm' || req.action === 'deleteFilm') NEED_SYNC = true;
+  if (dirSync_(req)) NEED_SYNC = true;
+  if (['Schedule', 'Status', 'Movies', 'Calendars'].indexOf(req.sheet) !== -1 || req.action === 'newFilm' || req.action === 'deleteFilm') NEED_SYNC = true;
   switch (req.action) {
     case 'update':     touch_(touched, req.sheet, req.row, req.values); updateRow_(req.sheet, req.row, req.expect, req.values); if (req.values && req.values['Title'] !== undefined) wantFolder_(req.sheet, req.expect); break;
     case 'append':     touch_(touched, req.sheet, null, req.values); appendRow_(req.sheet, req.values); wantFolder_(req.sheet, req.values && req.values['ID']); break;
@@ -64,6 +67,14 @@ function run_(req, res, touched) {
     case 'migrateResearch': res.migrated = migrateResearch_(); break;
     default: throw new Error('Unknown action: ' + req.action);
   }
+}
+
+/* рубрика меняет календарь, только если тронули название, день или отметку Posted: сохранение текстов календарь не ждёт */
+function dirSync_(req) {
+  if (DIR_SHEETS.indexOf(req.sheet) === -1) return false;
+  if (req.action === 'append' || req.action === 'delete') return true;
+  var v = req.values || {};
+  return req.action === 'update' && ['Title', 'Date', 'Posted'].some(function (k) { return v[k] !== undefined; });
 }
 
 /* ---------- чтение ---------- */
@@ -370,9 +381,9 @@ function authorize() {
   DriveApp.getFolderById(IMG_FOLDER_ID).getName();
 }
 
-/* ---------- Google Календарь: публикации (Post, Review) из вкладки Schedule ----------
+/* ---------- Google Календарь: все календари группы Projects (лист Calendars) ----------
    Связь в одну сторону: таблица → календарь «Movie App».
-   Каждое событие помечено тегами movieapp=1 и sid=<ID строки Schedule>, по ним находим, меняем и удаляем. */
+   Каждое событие помечено тегами movieapp=1 и sid=<ID строки Schedule или Рубрика|ID>, по ним находим, меняем и удаляем. */
 
 var PUB_CAL = {
   'Post':   function (st) { return st.posted ? {dot: '🟢', label: 'Post', color: CalendarApp.EventColor.GREEN} : {dot: '🔴', label: 'Post', color: CalendarApp.EventColor.RED}; },
@@ -398,14 +409,40 @@ function dayOf_(v) {
   return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
 }
 
+/* календари группы Projects из листа Calendars, кроме убранных. Выключатель Shown действует только в приложении */
+function projectCals_() {
+  if (!SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Calendars')) return [{id: 'movies', name: 'Movies', source: 'Movies'}];
+  return table_('Calendars').filter(function (c) {
+    return c['ID'] && c['Group'] === 'Projects' && c['Removed'] !== true && String(c['Removed']).toUpperCase() !== 'TRUE';
+  }).map(function (c) { return {id: String(c['ID']), name: String(c['Name']), source: String(c['Source'] || '')}; });
+}
+
 function syncCalendar_() {
   var cal = calendar_();
   var films = {}; table_('Movies').forEach(function (f) { films[String(f['ID'])] = f; });
   var stat = {}; table_(STATUS_SHEET).forEach(function (r) {
     stat[String(r[FILM_KEY])] = {posted: r['Разместил кубики'] === true, planned: r['Только запланировал в календарь'] === true};
   });
-  var want = {};
+  var want = {}, group = projectCals_(), own = {}, movies = false;
+  var yes = function (v) { return v === true || String(v).toUpperCase() === 'TRUE'; };
+  var plain = function (sid, title, d, name, posted, desc) {
+    want[sid] = {title: (yes(posted) ? '🟢' : '🔴') + ' ' + title + ' · ' + name, date: d, color: yes(posted) ? CalendarApp.EventColor.GREEN : CalendarApp.EventColor.RED, desc: desc};
+  };
+  group.forEach(function (c) {
+    if (c.source === 'Movies') movies = true;
+    else if (!c.source) own[c.id] = c.name;
+    else if (DIR_SHEETS.indexOf(c.source) !== -1) table_(c.source).forEach(function (r) {
+      var d = dayOf_(r['Date']);
+      if (d && r['ID'] && r['Title']) plain(c.source + '|' + r['ID'], r['Title'], d, c.name, r['Posted'], DIR_URL + c.source + '/' + encodeURIComponent(r['ID']));
+    });
+  });
   table_('Schedule').forEach(function (r) {
+    if (r['Type'] === 'Event') {
+      var name = own[String(r['Calendar'])], day = dayOf_(r['Date']);
+      if (name && day && r['ID']) plain(String(r['ID']), r['Title'], day, name, r['Posted'], '');
+      return;
+    }
+    if (!movies) return;
     var make = PUB_CAL[r['Type']], f = films[String(r[FILM_KEY])], d = dayOf_(r['Date']);
     if (!make || !f || !d || !r['ID']) return;
     var k = make(stat[String(r[FILM_KEY])] || {});
