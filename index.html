@@ -464,7 +464,9 @@ textarea.paste,.rv .tagl input{font-size:16px}
 .vd:before{content:"";width:7px;height:7px;border-radius:50%;background:#d6323a;margin-right:6px}
 .vd.on:before{background:#2fa24a}
 @media (max-width:359px){.vrow{gap:10px}.vth{width:84px}.vrow .names .ru{font-size:12.5px}}
-.vwk{flex:none;width:46px;text-align:center}
+.vwk{flex:none;width:46px;text-align:center;margin-bottom:10px}
+.vrow .marks{right:0;width:46px;bottom:12px;gap:0;justify-content:center}.vrow .mk,.vrow .mk svg{width:11px;height:11px}.vrow .mk svg{stroke-width:3}
+.cust{margin:0;padding:0 0 13px;justify-content:space-between}.cust .more{margin:0;border:0;background:none;padding:2px 0;font-family:inherit;cursor:pointer}
 .vwk b{display:block;font-family:"Unbounded",system-ui,sans-serif;font-weight:700;font-size:25px;line-height:1}
 .vwk i{display:block;font-style:normal;font-size:12px;color:var(--muted);margin-top:4px}
 .cthumb{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;margin:14px 0 16px;background:var(--surface2);-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;cursor:pointer}
@@ -569,7 +571,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data65", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data66", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -1308,7 +1310,7 @@ function itemWeek(r){
   return k < 0 ? null : weekOf(isoOf(+m[3], k+1, +m[2]));
 }
 const weekVals = w => ({"Week": w ? w.n + " week" : "", "Window": w ? w.full : ""});
-const SYSCOL = ["ID","Edited","Folder","Num","Week","Window","Thumbnail","Thumb file","Posted"];
+const SYSCOL = ["ID","Edited","Folder","Num","Week","Window","Thumbnail","Thumb file","Posted","Status"];
 const itemRow = (dir, id) => rows(dir).find(r => String(r.ID)===String(id));
 const itemSub = r => [r["Format"], r["Topic"], dayName(r["Date"])].filter(Boolean).join(" · ");
 function viewDir(dir){
@@ -1324,7 +1326,7 @@ function viewWeeks(dir){
   const list = rows(dir).map(r => { const w = itemWeek(r), d = toISO(r["Date"]); return {r, w, d, k:(w ? w.start : "9999") + (d || "9999")}; })
     .sort((a,b) => a.k < b.k ? -1 : a.k > b.k ? 1 : (+a.r["Num"]||1e9) - (+b.r["Num"]||1e9));
   $("#view").innerHTML = dirBar(dir) + (list.length ? `<div class="flist">${list.map(({r,w,d}) => `<a class="frow vrow" href="#/d/${dir}/${encodeURIComponent(r.ID)}"><div class="vth">${thumbHTML(dir, r, 400, "")}</div>
-    <div class="names"><div class="ru">${esc(r["Title"])}</div><div class="en">${d ? `<span class="vd${truthy(r["Posted"]) ? " on" : ""}">${shortDay(d)}</span>` : "No date"}</div></div>${w ? `<div class="vwk"><b>${w.n}</b><i>week</i></div>` : ""}</a>`).join("")}</div>`
+    <div class="names"><div class="ru">${esc(r["Title"])}</div><div class="en">${d ? `<span class="vd${truthy(r["Posted"]) ? " on" : ""}">${shortDay(d)}</span>` : "No date"}</div></div>${w ? `<div class="vwk"><b>${w.n}</b><i>week</i></div>` : ""}${cuMarks(r)}</a>`).join("")}</div>`
     : `<div class="empty">Nothing here yet. Tap + to add.</div>`);
 }
 /* новая запись или правка: шаблонное окно */
@@ -1387,6 +1389,27 @@ function dayPick(iso, week, done){
   draw();
 }
 /* ============ карточка CloseUp ============ */
+/* статусы CloseUp: сделанное лежит в столбце Status через запятую. Scheduled и Posted туда не пишутся:
+   это тот же столбец Posted, что у переключателя рядом с датой, поэтому они всегда совпадают */
+const CUST = ["Research","Script","Material","Voice over","Editing","Description","Thumbnails","Scheduled","Posted","Archived"], CUROW = 4, CULIST = 3;
+const cuDone = r => String(r["Status"] ?? "").split(",").map(x => x.trim()).filter(Boolean);
+const cuOn = (r, n) => n==="Posted" ? truthy(r["Posted"]) : n==="Scheduled" ? !truthy(r["Posted"]) : cuDone(r).includes(n);
+/* что записать по нажатию; Scheduled, который уже отмечен, остается отмеченным */
+function cuSet(r, n){
+  if (n==="Scheduled") return truthy(r["Posted"]) ? {"Posted":""} : null;
+  if (n==="Posted") return {"Posted": truthy(r["Posted"]) ? "" : "TRUE"};
+  const on = cuDone(r).includes(n) ? cuDone(r).filter(x => x!==n) : [...cuDone(r), n];
+  return {"Status": [...CUST.filter(x => on.includes(x)), ...on.filter(x => !CUST.includes(x))].join(", ")};
+}
+const cuMarks = r => `<div class="marks">${CUST.slice(0,CULIST).map(n => `<i class="mk ${cuOn(r,n)?"on":""}" title="${n}">${CK}</i>`).join("")}</div>`;
+const cuRow = r => CUST.slice(0,CUROW).map(n => `<button class="stc ${cuOn(r,n)?"on":""}" data-cu="${n}">${CK}<span>${n}</span></button>`).join("") + `<button type="button" class="more" data-cumore>More ›</button>`;
+function cuSheet(get, set){
+  const r = get(); if (!r) return;
+  const bs = bsheet(`<h3 style="margin-bottom:2px">Status</h3><p class="bsub ttl-u">${esc(r["Title"])}</p>
+    <div class="slist">${CUST.map(n => `<div class="srow ${cuOn(r,n)?"on":""}" data-n="${n}"><span class="sbox">${icon.check}</span><span class="sname">${n}</span></div>`).join("")}</div>`);
+  const all = bs.sh.querySelectorAll(".srow");
+  all.forEach(el => el.onclick = () => { set(el.dataset.n); const x = get(); if (x) all.forEach(e => e.classList.toggle("on", cuOn(x, e.dataset.n))); });
+}
 function thumbHTML(dir, r, w=1000, none=`<div class="cadd">+ Thumbnail</div>`){
   const loc = IMG.get(dir+"|"+r.ID+"|Thumbnail"), src = r["Thumbnail"];
   if (loc) return `<img src="${esc(loc)}" alt="">`;
@@ -1398,6 +1421,7 @@ function viewProject(dir, r){
   $("#view").innerHTML = `<div class="cthumb" id="cthumb">${thumbHTML(dir, r)}</div>
   <div class="chd">${r["Num"] ? `<span>${esc(r["Num"])}</span>` : ""}<h1>${esc(String(r["Title"]).toUpperCase())}</h1></div>
   ${String(r["Occasion"]||"").trim() ? `<div class="occ"><small>Occasion</small><div class="rtext">${renderText(r["Occasion"])}</div></div>` : ""}
+  <div class="strow2 cust" id="cust"></div>
   <div class="two" id="two"></div>
   <div class="fsticky"><div class="mseg" role="tablist">${PMAIN.map(m => `<button data-m="${m}">${m}</button>`).join("")}</div></div>
   <section class="panel" id="panel"></section>
@@ -1408,7 +1432,13 @@ function viewProject(dir, r){
     $("#two").innerHTML = `<div><small>${w ? w.n + " week" : "Week"}</small>${w ? w.span : "<i>Set week</i>"}</div>
       <div class="rt ${on ? "on" : ""}"><small role="switch" aria-checked="${on}" aria-label="Posted"><span>${on ? "Posted" : "Scheduled"}</span><span class="ksw"></span></small>${shortDay(toISO(x["Date"])) || "<i>Set date</i>"}</div>`;
   };
-  line();
+  const st = () => { const x = get(); if (x && $("#cust")) $("#cust").innerHTML = cuRow(x); };
+  const setSt = n => { const x = get(), v = x && cuSet(x, n); if (!v) return; haptic(); save(v); if ($("#two")){ st(); line(); } };
+  line(); st();
+  $("#cust").onclick = e => {
+    if (e.target.closest("[data-cumore]")) return cuSheet(get, setSt);
+    const b = e.target.closest("[data-cu]"); if (b) setSt(b.dataset.cu);
+  };
   $("#two").onclick = e => {
     const x = get(); if (!x) return;
     const sw = e.target.closest("[role=switch]");
