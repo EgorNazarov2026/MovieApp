@@ -13,8 +13,8 @@ var APP_URL = 'https://egornazarov2026.github.io/MovieApp/#/film/';
 var DIR_URL = 'https://egornazarov2026.github.io/MovieApp/#/d/';
 var NEED_SYNC = false;
 var DIR_SHEETS = ['CloseUp', 'Game', 'DUK', 'ShortList', 'TechMe']; // рубрики, даты которых идут в календарь
-/* рубрики, у которых на каждый проект заводится папка на Google Drive: Movie App / CloseUp / 1 НАЗВАНИЕ / ... */
-var PROJECT_DIRS = ['CloseUp'];
+/* рубрики, у которых на каждый проект заводится папка на Google Drive: Movie App / CloseUp / 1 НАЗВАНИЕ / ..., у ShortList так же, номера свои */
+var PROJECT_DIRS = ['CloseUp', 'ShortList'];
 var SUBFOLDERS = ['1 ThumbNail', '2 images', '3 video', '4 text', '5 sound', '6 other'];
 var NEED_FOLDERS = {};
 
