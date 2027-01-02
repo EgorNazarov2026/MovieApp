@@ -591,7 +591,7 @@ textarea.paste,.rv .tagl input{font-size:16px}
 "use strict";
 /* ============ настройки ============ */
 const DEFAULT_API = "https://script.google.com/macros/s/AKfycbxWVsbntJdQxdsBbm7NXI6M3eOA-ZxP7HVCBQmaBVqKUMCXVEGe7NxqGGbMbIted1Xc/exec";
-const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data69", LS_TIME = "movieapp.time";
+const LS_API = "movieapp.api", LS_KEY = "movieapp.key", LS_DATA = "movieapp.data70", LS_TIME = "movieapp.time";
 const SPRAVKI_ORDER = ["Критика и зрители","Создание и съёмки","Темы и ракурс","Сюжет и финал","Связи"];
 const SPRAVKA_TAB = {"Критика и зрители":"Critics","Создание и съёмки":"Making of","Темы и ракурс":"Themes","Сюжет и финал":"Plot","Связи":"Connections"};
 const LABEL = {"Русский":"Russian","Английский":"English"};
@@ -834,6 +834,7 @@ function idb(mode, fn){
     o.onsuccess = () => { const db = o.result, t = db.transaction("img", mode), r = fn(t.objectStore("img")); t.oncomplete = () => { db.close(); res(r && r.result || null); }; t.onerror = t.onabort = () => { db.close(); res(null); }; };
   }catch(e){ res(null); } });
 }
+const PROMPT_DIRS = ["CloseUp","ShortList"]; // рубрики, которые вместе с фильмами стоят в выборе на странице Prompts
 const keyOf = sheet => headers(sheet)[0] || "ID";
 const findRow = (D, sheet, key) => { const t = D && D[sheet]; if (!t) return null; const k = t.headers[0]; return t.rows.find(r => String(r[k])===String(key)) || null; };
 /* поставить в очередь: новая запись, правка или удаление */
@@ -845,6 +846,7 @@ function qPut({sheet, key, values={}, isNew=false, del=false, row=0}){
   if (!qStore()) toast("Phone storage is full. Keep the app open until saved.", 4000);
   applyQ(); saveCache(); qSoon(0);
   if (sheet === "Movies" && "Edited" in values) markEdited(key); // порядок в списке фильмов
+  if (PROMPT_DIRS.includes(sheet) && !del){ TOUCH[k] = Date.now(); try{ localStorage.setItem(LS_TOUCH, JSON.stringify(TOUCH)); }catch(e){} } // порядок в Prompts
   return e;
 }
 function qImage(sheet, key, field, d){
@@ -3736,22 +3738,30 @@ function newPrompt(){
   const pr = rows("Prompts");
   sheetForm({title:"New prompt", sheet:"Prompts", preset:{"No.":(Math.max(0,...pr.map(p=>+p["No."]||0))+1)}, hide:["No."], onDone:rerender});
 }
+/* фильмы, CloseUp и ShortList одним списком, сверху последнее измененное */
+function promptItems(){
+  return ["Movies", ...PROMPT_DIRS].flatMap(sheet => rows(sheet).map(r => ({sheet, r, key:sheet + "|" + r.ID,
+    name:String((sheet==="Movies" && r["Original title"]) || r["Title"] || ""), ms:Math.max(editedMs(r), sheet==="Movies" ? 0 : +TOUCH[sheet + "|" + r.ID] || 0)})))
+    .filter(x => x.name).sort((a,b) => (b.ms - a.ms) || (a.sheet==="Movies" && b.sheet==="Movies" ? (+b.r.ID) - (+a.r.ID) : 0));
+}
 function viewPrompts(){
+  if (pFlush) pFlush(); // только что набранное в сценарии попадает в промпт
   setTop("Prompts", false);
-  const films = rows("Movies").slice().sort(byEdited);
+  const items = promptItems();
   const pr = rows("Prompts").slice().sort((a,b)=>(+a["No."]||0)-(+b["No."]||0));
-  const sel = (films[0]||{}).ID || "";
-  $("#view").innerHTML = `<div class="pfilm"><select id="pf" aria-label="Movie">${films.map(f=>`<option value="${esc(f.ID)}" ${String(f.ID)===String(sel)?"selected":""}>${esc(f["Original title"]||f["Title"])}</option>`).join("")}</select></div>
+  $("#view").innerHTML = `<div class="pfilm"><select id="pf" aria-label="Title">${items.map((x,i) => `<option value="${esc(x.key)}" ${i ? "" : "selected"}>${esc(x.name)}</option>`).join("")}</select></div>
   <div class="plist">${pr.map((p,i)=>`<button class="prow" data-i="${i}">${esc(p["Title"])}</button>`).join("") || `<div class="empty">No prompts yet</div>`}</div>`;
   const REVIEW_IN = /^(ИСПРАВЬ ТЕКСТ|ПЕРЕВЕДИ)$/;
   const fill = p => {
-    const t = String(p["Prompt text"]||""), f = filmById($("#pf").value); if (!f) return t;
+    const t = String(p["Prompt text"]||""), it = items.find(x => x.key === $("#pf").value); if (!it) return t;
+    const f = it.r, movie = it.sheet === "Movies";
     if (REVIEW_IN.test(String(p["Title"]||"").trim())){
+      if (!movie){ const x = linkPlain(hlPlain(f["Script"])); return x.trim() ? t.replace(/Provided Input/g, () => x) : null; }
       const x = rows("Review texts").find(y => fid(y)===String(f.ID) && y["Version"]==="Русский");
       if (!x || reviewEmpty(x, false, f)) return null;
       return t.replace(/Provided Input/g, () => linkPlain(reviewBody(x)));
     }
-    const name = (f["Original title"]||f["Title"]) + (f["Year"]?` (${f["Year"]})`:""); return t.replace(/Provided Input/g, name);
+    const name = it.name + (movie && f["Year"] ? ` (${f["Year"]})` : ""); return t.replace(/Provided Input/g, () => name);
   };
   document.querySelectorAll("#view .prow").forEach(b => {
     let timer = 0, long = false;
@@ -3760,7 +3770,7 @@ function viewPrompts(){
     b.addEventListener("pointerdown", start);
     ["pointerup","pointerleave","pointercancel"].forEach(ev => b.addEventListener(ev, stop));
     b.addEventListener("contextmenu", e => e.preventDefault());
-    b.onclick = e => { if (long) { e.preventDefault(); long = false; return; } const txt = fill(pr[+b.dataset.i]); if (txt === null) { toast("Russian review is empty"); return; } b.classList.remove("flash"); void b.offsetWidth; b.classList.add("flash"); copyText(txt); };
+    b.onclick = e => { if (long) { e.preventDefault(); long = false; return; } const txt = fill(pr[+b.dataset.i]); if (txt === null) { toast($("#pf").value.startsWith("Movies|") ? "Russian review is empty" : "Script is empty"); return; } b.classList.remove("flash"); void b.offsetWidth; b.classList.add("flash"); copyText(txt); };
   });
 }
 /* ============ экран: настройки ============ */
